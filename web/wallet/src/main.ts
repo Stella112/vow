@@ -1,70 +1,14 @@
 import {
-  Unsure, config, createWallet, money, outcome, paymentEnding, plan, readRequest, savingEnding,
+  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, readBook, readRequest, savingEnding,
   type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
+import { lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
 import { approve, createPasskey, type Answer } from "./passkey.ts";
-import { hush, speak } from "./speech.ts";
+import { hush } from "./speech.ts";
+import { announce, button, el, keep, load, now, passkeyId, reader, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import { amount, parseAmount, type Ending } from "./words.ts";
 
 const SHOPS = import.meta.env.VITE_SHOPS_URL as string;
-const main = document.querySelector<HTMLElement>("#main")!;
-const status = document.querySelector<HTMLElement>("#status")!;
-const reader = document.querySelector<HTMLInputElement>("#reader")!;
-
-// ----- what this browser remembers. Nothing here is secret. -----
-
-/** `pass` lets the fee payer know a wallet it made. It cannot move money. */
-interface Saved { wallet: string; passkey: string; pass: string }
-const load = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
-const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
-const saved = (): Saved | null => { const s = load("vow"); return s ? (JSON.parse(s) as Saved) : null; };
-const passkeyId = (s: Saved) => Uint8Array.from(atob(s.passkey), (c) => c.charCodeAt(0));
-
-// ----- small helpers -----
-
-type Child = Node | string;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
-const button = (text: string, click: () => void, important = false) =>
-  el("button", { type: "button", className: important ? "main" : "", onclick: click }, text);
-
-function announce(text: string) {
-  status.textContent = "";
-  // A change after the screen has settled is read out by VoiceOver and TalkBack.
-  setTimeout(() => (status.textContent = text), 150);
-}
-const voiceFailed = () => announce("The voice did not work. The words are on the screen.");
-let voiceUsed = false;
-/** From a "Hear" button. With a screen reader, that voice says it instead of ours. */
-const talk = (text: string) => {
-  if (reader.checked) return announce(text);
-  voiceUsed = true;
-  speak(text, voiceFailed);
-};
-
-let screenNumber = 0;
-/** Shows a screen and moves focus to its heading. Returns a check for "still on this screen?". */
-function show(title: string, ...children: Child[]) {
-  hush();
-  status.textContent = "";
-  const mine = ++screenNumber;
-  const heading = el("h1", { tabIndex: -1 }, title);
-  main.replaceChildren(heading, ...children);
-  document.title = `${title} - VOW`;
-  heading.focus();
-  return () => mine === screenNumber;
-}
-
-const why = (error: unknown) => {
-  const e = error as Error;
-  if (e.name === "NotAllowedError") return "The finger or face check was cancelled. Nothing was approved.";
-  return e.message || "Something went wrong. Nothing was approved.";
-};
-
 const REASONS: Record<number, string> = {
   702: "The approval was too old.",
   703: "The time limit was too long.",
@@ -88,8 +32,8 @@ function welcome() {
     try {
       const passkey = await createPasskey();
       announce("Making your wallet. This takes about ten seconds.");
-      const { wallet, pass } = await createWallet(passkey.key);
-      keep("vow", JSON.stringify({ wallet, pass, passkey: btoa(String.fromCharCode(...passkey.id)) } satisfies Saved));
+      const made = await createWallet(passkey.key);
+      keep("vow", JSON.stringify({ ...made, passkey: btoa(String.fromCharCode(...passkey.id)), key: btoa(String.fromCharCode(...passkey.key)) } satisfies Saved));
       start();
     } catch (error) {
       make.disabled = false;
@@ -116,23 +60,54 @@ async function home(me: Saved) {
     hide.textContent = hidden() ? "Show my balance" : "Hide my balance";
   };
   const hide = button("Hide my balance", () => { keep("hide", hidden() ? "no" : "yes"); hush(); paint(); announce(words.textContent!); });
-  const here = show("Your wallet", words,
+  const alarm = el("div");
+  const here = show("Your wallet", alarm, words,
     button("Hear my balance", () => (hidden() ? announce("Your balance is hidden. Show it first.") : talk(text || "Still reading your balance.")), true),
     hide,
+    button("Pay a person", () => payPerson(me)),
+    button("People and apps", () => void peopleAndApps(me, back)),
+    button("Lost phone", () => void lostPhone(me, back)),
     el("h2", {}, "Try it"),
     el("a", { className: "button", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
     el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
     button("Put 200 dollars in savings", () => void saving(me)),
   );
   try {
-    const m = await money(me.wallet);
+    const [m, book] = await Promise.all([money(me.wallet), readBook(me.wallet)]);
     if (!here()) return;
+    // This phone is waiting to become the owner, or is not the owner any more.
+    if (book.owner !== me.key) return newKey(me, book, back);
     text = balanceText(m);
     paint();
-    announce(words.textContent!);
+    const warning = warnOfRecovery(me, book, back);
+    if (warning) alarm.append(warning.box);
+    announce(`${warning ? `${warning.text} ` : ""}${words.textContent}`);
   } catch {
     if (here()) announce("Stellar could not be reached. Your balance is not known right now.");
   }
+}
+
+const back = (me: Saved | null) => (me ? void home(me) : start());
+
+function payPerson(me: Saved) {
+  const to = el("input", { type: "text", id: "to", autocomplete: "off", spellcheck: false });
+  const price = el("input", { type: "text", id: "price", inputMode: "decimal", autocomplete: "off" });
+  const next = () => {
+    const [who, n] = [to.value.trim(), parseAmount(price.value)];
+    const wrong = !isAddress(who) ? to : !n ? price : null;
+    if (wrong) {
+      announce(wrong === to ? "That is not a Stellar address." : "Type the amount as a number, for example 50.");
+      wrong.focus();
+      return;
+    }
+    const step = payPersonStep(who, n!);
+    void ready(me, step, (m) => paymentEnding(step, n!, m), n!);
+  };
+  show("Pay a person", el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
+    el("label", { htmlFor: "to" }, "Their Stellar address"), to,
+    el("label", { htmlFor: "price" }, "How much, in dollars?"), price,
+    el("button", { type: "submit", className: "main" }, "Next: hear the ending")),
+  button("Cancel", () => cancelled(me)));
 }
 
 async function saving(me: Saved) {
@@ -179,7 +154,7 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
     return;
   }
   if (!here()) return;
-  if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The shop or app failed in the practice run, so nothing was sent.");
+  if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The other side failed in the practice run, so nothing was sent. A person must be able to hold this test coin.");
 
   const warning = "Warning. In the practice run, this did not end the way the sentence says. If you approve, the wallet checks the real ending and undoes it if it is different.";
   const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : p.sentence;
@@ -212,11 +187,8 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
   announce(all);
 }
 
-/** True from the yes until the end is known. Nothing may cover this screen. */
-let busy = false;
-
 function waiting() {
-  busy = true;
+  now.busy = true;
   show("Waiting for Stellar", el("p", {}, "You approved. It cannot be cancelled now. Keep this page open."));
 }
 
@@ -228,7 +200,7 @@ async function follow(me: Saved, p: Plan, answer: Answer) {
     hash = await p.finish!(answer, me.pass);
   } catch (error) {
     if (!(error instanceof Unsure)) {
-      busy = false;
+      now.busy = false;
       return problem(me, why(error));
     }
   }
@@ -257,7 +229,7 @@ const ENDS: Record<Outcome, [title: string, text: string]> = {
 };
 
 function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
-  busy = false;
+  now.busy = false;
   const [title, text] = ENDS[end];
   show(title,
     el("p", { className: `sentence ${end}` }, text),
@@ -267,8 +239,7 @@ function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
     ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []),
     button("Back to my wallet", () => void home(me), end !== "unknown"));
   announce(text);
-  // Only for somebody who already chose our voice, so that it never talks over a screen reader.
-  if (voiceUsed && !reader.checked) speak(text, voiceFailed);
+  talkUnasked(text);
 }
 
 function problem(me: Saved | null, text: string) {
@@ -281,14 +252,22 @@ function problem(me: Saved | null, text: string) {
 
 /** A request arrives after the #, which browsers do not send to any server. */
 let waitingRequest = "";
+let recoveryLink: [wallet: string, code: string] | null = null;
 function takeRequest() {
   const found = /^#request=([\w-]{1,4000})$/.exec(location.hash);
+  const lost = /^#recover=(C[A-Z2-7]{55})\.([0-9a-f]{64})$/.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);
   if (found) waitingRequest = found[1]!;
+  if (lost) recoveryLink = [lost[1]!, lost[2]!];
 }
 
 function start() {
   const me = saved();
+  if (recoveryLink) {
+    const link = recoveryLink;
+    recoveryLink = null;
+    return me ? problem(me, "This phone already has a wallet. Open the recovery link on the new phone.") : recoverHere(...link, back);
+  }
   if (!me) {
     welcome();
     if (waitingRequest) announce("Create your wallet first. The shop's request will wait.");
@@ -312,10 +291,10 @@ reader.addEventListener("change", () => {
 });
 addEventListener("hashchange", () => {
   takeRequest();
-  if (busy) waitingRequest = "";
-  else if (waitingRequest) start();
+  if (now.busy) [waitingRequest, recoveryLink] = ["", null];
+  else if (waitingRequest || recoveryLink) start();
 });
-addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
+addEventListener("beforeunload", (e) => { if (now.busy) e.preventDefault(); });
 if (!("PublicKeyCredential" in window)) {
   show("This browser cannot be used", el("p", {}, "VOW needs passkeys. Try Safari or Chrome on a phone with a screen lock."));
 } else {

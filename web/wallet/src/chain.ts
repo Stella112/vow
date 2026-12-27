@@ -1,11 +1,11 @@
 // Talks to Stellar testnet. A dry run ("practice run") is only a guess: the contract is the proof.
 import {
-  Account, Address, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
+  Account, Address, Contract, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
   buildAuthorizationEntryPreimage, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import config from "../../../shared/config.json";
 import type { Answer } from "./passkey.ts";
-import { sentence, type Ending } from "./words.ts";
+import { changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
 
 export { config };
 const server = new rpc.Server(config.rpc);
@@ -119,16 +119,48 @@ function permissions(calls: xdr.SorobanAuthorizedInvocation[]): May[] {
   });
 }
 
-async function names(end: Ending, wallet: string) {
-  const all = [...new Set([...end.coins.map((c) => c[0]), ...end.gets.flatMap((g) => [g.who, g.coin]), ...end.lines.map((l) => l.app)])];
-  const found = await Promise.all(all.map(async (a): Promise<[string, string]> => {
+/** The 20 digits the contract makes from an address. */
+async function codeOf(a: string): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(address(a).toXdr())));
+  const code = (hash.slice(0, 16).reduce((n, b) => n * 256n + BigInt(b), 0n) % 10n ** 20n).toString().padStart(20, "0");
+  return code.match(/.{4}/g)!.join(" ");
+}
+
+async function namesOf(addresses: string[], wallet: string) {
+  const found = await Promise.all([...new Set(addresses)].map(async (a): Promise<[string, string]> => {
     const known = (await read(wallet, "name", [address(a)])).value as string | null | undefined;
-    if (known) return [a, known];
-    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(address(a).toXdr())));
-    const code = (hash.slice(0, 16).reduce((n, b) => n * 256n + BigInt(b), 0n) % 10n ** 20n).toString().padStart(20, "0");
-    return [a, `SOMEBODY NEW, code ${code.match(/.{4}/g)!.join(" ")}`];
+    return [a, known || `SOMEBODY NEW, code ${await codeOf(a)}`];
   }));
-  return new Map(found);
+  const book = new Map(found);
+  return (a: string) => book.get(a)!;
+}
+
+const DISAGREE = "The page and the wallet contract disagree about the sentence. Do not approve.";
+
+/** An approval of exactly one call on the wallet, ready to be signed by the passkey. */
+async function approvable(wallet: string, f: string, args: xdr.ScVal[], used: rpc.Api.SimulateTransactionSuccessResponse) {
+  const draft = used.result!.auth[0]!;
+  if (draft.credentials.type !== "sorobanCredentialsAddressV2" || draft.rootInvocation.subInvocations.length) throw new Error("Unexpected approval from Stellar");
+  const { address: who, nonce } = draft.credentials.addressV2;
+  if (Address.fromScAddress(who).toString() !== wallet) throw new Error("Unexpected approval from Stellar");
+  const until = used.latestLedger + 60;
+  const approval = (signature: xdr.ScVal) => new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(new xdr.SorobanAddressCredentials({ address: who, nonce, signatureExpirationLedger: until, signature })),
+    rootInvocation: new xdr.SorobanAuthorizedInvocation({
+      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: who, functionName: f, args })),
+      subInvocations: [],
+    }),
+  });
+  const preimage = buildAuthorizationEntryPreimage(approval(xdr.ScVal.scvVoid()), until, config.passphrase);
+  const payload = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
+  const field: ["symbol", "bytes"] = ["symbol", "bytes"];
+  const type = { authenticator_data: field, client_data: field, signature: field };
+  return { payload, sign: (answer: Answer) => approval(nativeToScVal(answer, { type })) };
+}
+
+async function sendCall(wallet: string, pass: string, f: string, args: xdr.ScVal[], data: xdr.SorobanTransactionData, entry?: xdr.SorobanAuthorizationEntry) {
+  const { hash } = await payer("send", { wallet, pass, f, args: args.map((a) => a.toXdr("base64")), auth: entry?.toXdr("base64"), data: data.toXdr("base64") });
+  return hash!;
 }
 
 export async function plan(wallet: string, step: Step, end: Ending): Promise<Plan> {
@@ -138,9 +170,9 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
 
   // 1. The sentence, from the contract and from our own writer.
   const strict = args(end, []);
-  const [said, book] = await Promise.all([read(wallet, "say", [strict[1]!]), names(end, wallet)]);
-  const ours = sentence(end, (a) => book.get(a)!);
-  if (said.value !== ours) throw new Error("The page and the wallet contract disagree about the sentence. Do not pay.");
+  const [said, book] = await Promise.all([read(wallet, "say", [strict[1]!]), namesOf([...end.coins.map((c) => c[0]), ...end.gets.flatMap((g) => [g.who, g.coin]), ...end.lines.map((l) => l.app)], wallet)]);
+  const ours = sentence(end, book);
+  if (said.value !== ours) throw new Error(DISAGREE);
 
   // 2. A practice run that allows everything, only to learn what the call needs. It is never signed or sent.
   const open: Ending = {
@@ -158,24 +190,10 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
   if (!rpc.Api.isSimulationSuccess(sized)) return { sentence: ours, practice: "blocked", reason: reasonIn(sized.error), ...fixed };
   const same = rpc.Api.isSimulationSuccess(real);
   const used = same ? real : sized;
-  const draft = used.result!.auth[0]!;
-  if (draft.credentials.type !== "sorobanCredentialsAddressV2" || draft.rootInvocation.subInvocations.length) throw new Error("Unexpected approval from Stellar");
-  const { address: who, nonce } = draft.credentials.addressV2;
-  const until = used.latestLedger + 60;
-  const approval = (signature: xdr.ScVal) => new xdr.SorobanAuthorizationEntry({
-    credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(new xdr.SorobanAddressCredentials({ address: who, nonce, signatureExpirationLedger: until, signature })),
-    rootInvocation: new xdr.SorobanAuthorizedInvocation({
-      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: who, functionName: "run", args: signedArgs })),
-      subInvocations: [],
-    }),
-  });
-  const preimage = buildAuthorizationEntryPreimage(approval(xdr.ScVal.scvVoid()), until, config.passphrase);
-  const payload = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
+  const { payload, sign } = await approvable(wallet, "run", signedArgs, used);
 
   const finish = async (answer: Answer, pass: string) => {
-    const field: ["symbol", "bytes"] = ["symbol", "bytes"];
-    const type = { authenticator_data: field, client_data: field, signature: field };
-    const entry = approval(nativeToScVal(answer, { type }));
+    const entry = sign(answer);
     const checked = await simulate(wallet, "run", signedArgs, [entry]);
     let data: xdr.SorobanTransactionData;
     if (rpc.Api.isSimulationSuccess(checked)) {
@@ -193,10 +211,7 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
       builder.setResourceFee(BigInt(used.minResourceFee) * 2n + 200_000n);
       data = builder.build();
     }
-    const { hash } = await payer("send", {
-      wallet, pass, f: "run", args: signedArgs.map((a) => a.toXdr("base64")), auth: entry.toXdr("base64"), data: data.toXdr("base64"),
-    });
-    return hash!;
+    return sendCall(wallet, pass, "run", signedArgs, data, entry);
   };
   return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn((real as rpc.Api.SimulateTransactionErrorResponse).error), ...fixed, payload, finish };
 }
@@ -218,11 +233,20 @@ async function payer(path: string, body: object): Promise<Record<string, string>
   return reply;
 }
 
-export async function createWallet(key: Uint8Array): Promise<{ wallet: string; pass: string }> {
-  const { wallet, pass, made, money } = await payer("create", { key: btoa(String.fromCharCode(...key)) });
+const base64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+
+export async function createWallet(key: Uint8Array): Promise<{ wallet: string; pass: string; code: string }> {
+  const { wallet, pass, code, made, money } = await payer("create", { key: base64(key) });
   const ends = await Promise.all([settled(made!), settled(money!)]);
-  if (!wallet || !pass || ends.some((ok) => !ok)) throw new Error("Stellar did not make the wallet. Try again.");
-  return { wallet, pass };
+  if (!wallet || !pass || !code || ends.some((ok) => !ok)) throw new Error("Stellar did not make the wallet. Try again.");
+  return { wallet, pass, code };
+}
+
+/** The SIMULATED recovery person asks the wallet for this new key. */
+export async function askRecovery(wallet: string, code: string, key: Uint8Array): Promise<string> {
+  const { hash, pass } = await payer("recover", { wallet, code, key: base64(key) });
+  if (!(await settled(hash!))) throw new Error("The wallet did not take the request. Try again.");
+  return pass!;
 }
 
 /** Asks for up to 30 seconds. Null means there is no answer yet. */
@@ -236,7 +260,7 @@ async function patiently<T>(look: () => Promise<T | null>): Promise<T | null> {
   return null;
 }
 
-const settled = (hash: string) => patiently(async () => {
+export const settled = (hash: string) => patiently(async () => {
   const { status } = await server.getTransaction(hash);
   return status === "NOT_FOUND" ? null : status === "SUCCESS";
 });
@@ -264,3 +288,116 @@ export async function outcome(wallet: string, p: Plan, hash?: string): Promise<O
   });
   return found ?? "unknown";
 }
+
+// ----- people, apps and a lost phone -----
+
+export interface Waiting { id: number; sentence: string; ready: number }
+export interface Book {
+  /** The passkey that owns the wallet now, base64. */
+  owner: string;
+  people: [address: string, name: string][];
+  apps: [address: string, name: string][];
+  waiting: Waiting[];
+  recovery?: { key: string; ready: number };
+  changeWait: number;
+  recoveryWait: number;
+  ledgerTime: number;
+}
+
+/** Everything the wallet contract remembers, read from its own storage and not from this browser. */
+export async function readBook(wallet: string): Promise<Book> {
+  const [{ entries }, ledger] = await Promise.all([server.getLedgerEntries(new Contract(wallet).getFootprint()), server.getLatestLedger()]);
+  const data = entries[0]?.val.value as xdr.ContractDataEntry | undefined;
+  if (data?.val.type !== "scvContractInstance") throw new Error("The wallet could not be read");
+  const names: [string, string][] = [];
+  const isApp = new Set<string>();
+  const one = new Map<string, xdr.ScVal>();
+  for (const { key, val } of data.val.value.storage ?? []) {
+    const [kind, who] = scValToNative(key) as [string, string];
+    if (kind === "Name") names.push([who, String(scValToNative(val))]);
+    else if (kind === "App") isApp.add(who);
+    else one.set(kind, val);
+  }
+  const setup = scValToNative(one.get("Setup")!);
+  const recovery = one.has("Recovery") ? scValToNative(one.get("Recovery")!) : undefined;
+  const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
+  const changes = one.has("Changes") ? (one.get("Changes")!.value as xdr.ScMapEntry[]) : [];
+  const waiting = await Promise.all(changes.map(async ({ key, val }) => ({
+    id: Number(scValToNative(key)),
+    ready: Number(scValToNative(field(val, "ready"))),
+    // An app that changed its code since can no longer be read aloud, only cancelled.
+    sentence: await read(wallet, "say_change", [field(val, "change")]).then((r) => String(r.value), () => "A change the wallet no longer accepts."),
+  })));
+  names.sort((a, b) => a[1].localeCompare(b[1]));
+  return {
+    owner: base64(scValToNative(one.get("Owner")!)),
+    people: names.filter(([a]) => !isApp.has(a)),
+    apps: names.filter(([a]) => isApp.has(a)),
+    waiting,
+    recovery: recovery && { key: base64(recovery.key), ready: Number(recovery.ready) },
+    changeWait: Number(setup.change_wait), recoveryWait: Number(setup.recovery_wait), ledgerTime: Number(ledger.closeTime),
+  };
+}
+
+/** Apps this page knows how to describe. The wallet reads their code fingerprints itself. */
+export const KNOWN: NewApp[] = [
+  { at: config.lumens, name: "lumens", can: ["transfer"], coin: true, decimals: 7 },
+  { at: config.blendPool, name: "Blend", can: ["submit"], coin: false, decimals: 7, reader: config.blendReader },
+];
+
+export interface Call {
+  payload: Uint8Array<ArrayBuffer>;
+  staleAt: number;
+  finish: (answer: Answer, pass: string) => Promise<string>;
+}
+
+const REFUSED: Record<number, string> = {
+  710: "The wallet could not read this app.",
+  714: "The wallet does not accept this change. It may already know that person or app.",
+  715: "The wallet does not accept this name. Use letters, single spaces, hyphens and apostrophes.",
+  716: "That name or that address is already taken.",
+  717: "The wait is not over yet.",
+  718: "This is not waiting any more.",
+};
+const refusal = (error: string) => new Error(REFUSED[reasonIn(error) ?? 0] ?? "The wallet did not accept this in the practice run. Nothing was sent.");
+
+/** The sentence for a change, from the contract, checked against our own writer. */
+export async function sayChange(wallet: string, change: Change): Promise<string> {
+  const sim = await simulate(wallet, "say_change", spec.funcArgsToScVals("say_change", { change }));
+  if (!rpc.Api.isSimulationSuccess(sim)) throw refusal(sim.error);
+  const v = change.values[0];
+  const about = typeof v === "string" ? [v] : "who" in v ? [v.who] : [v.at, ...(v.reader ? [v.reader] : [])];
+  const [name, codes] = await Promise.all([namesOf(about, wallet), Promise.all(about.map(codeOf))]);
+  const said = String(scValToNative(sim.result!.retval));
+  if (said !== changeSentence(change, name, (a) => codes[about.indexOf(a)]!)) throw new Error(DISAGREE);
+  return said;
+}
+
+/** One of `propose`, `cancel` and `stop_recovery`, which the owner approves with the passkey. */
+export async function planCall(wallet: string, f: "propose" | "cancel" | "stop_recovery", values: object): Promise<Call> {
+  const args = spec.funcArgsToScVals(f, values);
+  const practice = await simulate(wallet, f, args);
+  if (!rpc.Api.isSimulationSuccess(practice)) throw refusal(practice.error);
+  const { payload, sign } = await approvable(wallet, f, args, practice);
+  return {
+    payload,
+    staleAt: performance.now() + 200_000,
+    finish: async (answer, pass) => {
+      const entry = sign(answer);
+      const checked = await simulate(wallet, f, args, [entry]);
+      if (!rpc.Api.isSimulationSuccess(checked)) throw refusal(checked.error);
+      return sendCall(wallet, pass, f, args, checked.transactionData.build(), entry);
+    },
+  };
+}
+
+/** `apply` and `finish_recovery`: anybody may send these once the wait is over. */
+export async function sendOpen(wallet: string, pass: string, f: "apply" | "finish_recovery", values: object): Promise<string> {
+  const args = spec.funcArgsToScVals(f, values);
+  const practice = await simulate(wallet, f, args);
+  if (!rpc.Api.isSimulationSuccess(practice)) throw refusal(practice.error);
+  return sendCall(wallet, pass, f, args, practice.transactionData.build());
+}
+
+export const isAddress = (a: string) => StrKey.isValidContract(a) || StrKey.isValidEd25519PublicKey(a);
+export const payPersonStep = (to: string, n: bigint): Step => ({ to: config.coin, f: "transfer", args: [{ address: "WALLET" }, { address: to }, { i128: String(n) }] });

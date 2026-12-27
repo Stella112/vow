@@ -1,0 +1,69 @@
+{
+  "network": "Stellar testnet",
+  "when": "2026-12-27T16:18:01.472Z",
+  "passkey": "SIMULATED by software keys",
+  "recovery_person": "SIMULATED by our own throwaway key",
+  "waits": "20 seconds on this wallet only. The page's wallets wait 1 day and 3 days",
+  "contracts": {
+    "wallet": "CCRQ2S375EDXFW7FUZ3ELFY4WEABIETL4M7PKEGOGCNI5VBAWR2VI35R"
+  },
+  "sentences": {
+    "before": "SOMEBODY NEW, code 3431 1330 8504 1525 2819 gets 1 dollars. You pay at most 1 dollars and keep at least 99. Nothing else changes.",
+    "change": "Give the name Ada to SOMEBODY NEW, code 3431 1330 8504 1525 2819.",
+    "after": "Ada gets 1 dollars. You pay at most 1 dollars and keep at least 99. Nothing else changes."
+  },
+  "steps": [
+    {
+      "name": "The owner proposes the name Ada",
+      "link": "https://stellar.expert/explorer/testnet/tx/2235293bc79b3cdd97fd621e2553d6be1772f6c2e18352252826984354ecadfc"
+    },
+    {
+      "name": "Making it count without waiting",
+      "result": "refused in the dry run, error 717, nothing sent"
+    },
+    {
+      "name": "The owner proposes another name",
+      "link": "https://stellar.expert/explorer/testnet/tx/4f729f3db2c12a6fdc18e90b52e3a4ca87661761cda24d0d22c6bb3bf912c3e6"
+    },
+    {
+      "name": "The owner cancels that one",
+      "link": "https://stellar.expert/explorer/testnet/tx/c2f4b81c4e65ad80f3c79feb714f77d948b50e3e37f4b8c63ae566eb984e4494"
+    },
+    {
+      "name": "After the wait, Ada counts",
+      "link": "https://stellar.expert/explorer/testnet/tx/a5cab9b628fa57e9644fe2bd117bbdd54da0525eff6df7bdc0189d0895cbf8a1"
+    },
+    {
+      "name": "The owner pays Ada",
+      "link": "https://stellar.expert/explorer/testnet/tx/33eff06fe9914968e739343fd337116565bdd056450750ea0ee4e3cd1d16ca9e"
+    },
+    {
+      "name": "The recovery person asks for a new key",
+      "link": "https://stellar.expert/explorer/testnet/tx/d63969d55ee5286230566dd0a2fa88cac2104e20e12d9b73e9bd3f32e910c009"
+    },
+    {
+      "name": "The old phone stops it",
+      "link": "https://stellar.expert/explorer/testnet/tx/2b399b6a24b9f81862711a8bd7ec86b61df5d551bbae13cec1ded0a4912c2581"
+    },
+    {
+      "name": "The recovery person asks again",
+      "link": "https://stellar.expert/explorer/testnet/tx/69d24be197bf8fccb428e27b76ca5af1648f3dc09258f841475611a19605d85c"
+    },
+    {
+      "name": "Finishing without waiting",
+      "result": "refused in the dry run, error 717, nothing sent"
+    },
+    {
+      "name": "After the wait, the new key takes over",
+      "link": "https://stellar.expert/explorer/testnet/tx/1528c3677da0f150e00135d299cf4842b818bf162676efc1c12297315695e878"
+    },
+    {
+      "name": "The old phone tries to pay",
+      "result": "refused in the dry run, nothing sent"
+    },
+    {
+      "name": "The new phone pays",
+      "link": "https://stellar.expert/explorer/testnet/tx/7e9bb22700c06385a27a2bec37db82c2b86ec7741cc5b8d239015f24b1aef302"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+import { expect } from "@playwright/test";
+import config from "../../shared/config.json" with { type: "json" };
+import { accessible, addPasskey, balance, heading, newWallet, press, test } from "./helpers.ts";
+
+const QUICK = "http://localhost:5175/"; // waits of 20 seconds instead of days
+const ADA = config.thief; // an account that can hold the test coin
+
+test("a person gets a name after the wait, and is paid by name", async ({ page }) => {
+  await newWallet(page, QUICK);
+  await press(page, "People and apps");
+  await expect(page.getByText("You have not named anybody.")).toBeVisible();
+  await accessible(page);
+  const propose = async (name: string, who: string) => {
+    await press(page, "Add a person");
+    await page.getByLabel("Their name").fill(name);
+    await page.getByLabel("Their Stellar address").fill(who);
+    await press(page, "Next: hear the change");
+  };
+  await propose("Ada 50 dollars", ADA);
+  await heading(page, "That did not work");
+  await expect(page.locator("main")).toContainText("does not accept this name");
+  await press(page, "Back");
+  await propose("Ada", "nonsense");
+  await expect(page.getByRole("status")).toHaveText("That is not a Stellar address.");
+  await press(page, "Cancel");
+
+  for (const [name, who] of [["Ada", ADA], ["Bola", config.payer]] as const) {
+    await propose(name, who);
+    await heading(page, "Add a person");
+    await expect(page.locator("#sentence")).toHaveText(new RegExp(`^Give the name ${name} to SOMEBODY NEW, code( \\d{4}){5}\\. This counts after 20 seconds, and you can cancel it until then\\.$`));
+    if (name === "Ada") await accessible(page);
+    await press(page, "Approve this");
+    await heading(page, "Done");
+    await press(page, "Back");
+  }
+  const bola = page.getByRole("listitem").filter({ hasText: "Give the name Bola" });
+  await bola.getByRole("button", { name: "Cancel this change" }).click();
+  await expect(page.locator("#sentence")).toContainText("Cancel this change: Give the name Bola");
+  await press(page, "Approve this");
+  await heading(page, "Done");
+  await press(page, "Back");
+  await expect(bola).toHaveCount(0);
+  await accessible(page);
+
+  await expect(async () => {
+    await press(page, "Back to my wallet");
+    await press(page, "People and apps");
+    await expect(page.getByRole("button", { name: "Make it count" })).toBeVisible({ timeout: 6000 });
+  }).toPass();
+  await press(page, "Make it count");
+  await heading(page, "Done");
+  await press(page, "Back");
+  await expect(page.getByRole("button", { name: "Forget Ada" })).toBeVisible();
+  await press(page, "Back to my wallet");
+  await press(page, "Pay a person");
+  await accessible(page);
+  await page.getByLabel("Their Stellar address").fill(ADA);
+  await page.getByLabel("How much, in dollars?").fill("5.5");
+  await press(page, "Next: hear the ending");
+  await expect(page.locator("#sentence")).toHaveText("Ada gets 5.5 dollars. You pay at most 5.5 dollars and keep at least 494.5. Nothing else changes.");
+  await press(page, "Approve this ending");
+  await heading(page, "Paid");
+});
+
+test("a lost phone: stopped by the old phone once, then recovered", async ({ page, browser }) => {
+  await newWallet(page, QUICK);
+  await press(page, "Lost phone");
+  await expect(page.locator("main")).toContainText("Simulated: in this demo");
+  await accessible(page);
+  const link = await page.getByLabel("Your recovery link").inputValue();
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await addPasskey(phone);
+  const ask = async () => {
+    await phone.goto(QUICK);
+    await phone.goto(link);
+    await heading(phone, "Get your wallet back");
+    await press(phone, "Make a new key on this phone");
+    await heading(phone, "Your new key");
+  };
+  await ask();
+  await accessible(phone);
+
+  await press(page, "Back to my wallet");
+  await expect(page.locator("main")).toContainText("Somebody asked for a new key for this wallet");
+  await expect(page.getByRole("status")).toContainText("If this was not you, stop it.");
+  await accessible(page);
+  await press(page, "Stop the new key");
+  await press(page, "Approve this");
+  await heading(page, "Done");
+  await press(phone, "Check again");
+  await heading(phone, "Not your wallet's phone");
+  await press(phone, "Forget this wallet on this phone");
+  await heading(phone, "Welcome to VOW");
+
+  await ask();
+  await expect(async () => {
+    await press(phone, "Check again");
+    await expect(phone.getByRole("button", { name: "Take over the wallet" })).toBeVisible({ timeout: 6000 });
+  }).toPass();
+  await press(phone, "Take over the wallet");
+  await heading(phone, "Done");
+  await press(phone, "Back");
+  await balance(phone, "You have 500 dollars. You have 0 dollars in Demo Savings.");
+  await press(phone, "Put 200 dollars in savings");
+  await press(phone, "Approve this ending");
+  await heading(phone, "Paid");
+  await press(page, "Back");
+  await heading(page, "Not your wallet's phone");
+});
+
+test("the real waits are days, and Blend can be proposed", async ({ page }) => {
+  await newWallet(page);
+  await press(page, "Lost phone");
+  await expect(page.locator("main")).toContainText("takes over after 3 days");
+  await press(page, "Back to my wallet");
+  await press(page, "People and apps");
+  await press(page, "Add Blend");
+  await expect(page.locator("#sentence")).toHaveText(/^Add the app Blend, code( \d{4}){5}\. The wallet may ask it to: submit\. It is not a coin\. Its numbers have 7 decimal places\. Your savings there are read by SOMEBODY NEW, code( \d{4}){5}\. This counts after 1 day, and you can cancel it until then\.$/);
+  await press(page, "Approve this");
+  await heading(page, "Done");
+  await press(page, "Back");
+  await expect(page.getByRole("listitem").filter({ hasText: "Add the app Blend" })).toContainText("Counts from");
+  await expect(page.getByRole("button", { name: "Make it count" })).toHaveCount(0);
+});

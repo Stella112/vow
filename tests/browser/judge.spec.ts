@@ -1,42 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test as base, type Page } from "@playwright/test";
-
-/** A page with a SIMULATED passkey, that fails on any page error or blocked resource. */
-const test = base.extend<{ page: Page; networkFaults: boolean }>({
-  networkFaults: [false, { option: true }],
-  page: async ({ page, networkFaults }, use) => {
-    const wrong: string[] = [];
-    page.on("pageerror", (e) => wrong.push(e.message));
-    page.on("console", (m) => { if (m.type() === "error") wrong.push(m.text()); });
-    const devtools = await page.context().newCDPSession(page);
-    await devtools.send("WebAuthn.enable");
-    await devtools.send("WebAuthn.addVirtualAuthenticator", {
-      options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
-    });
-    await use(page);
-    expect(wrong.filter((w) => !networkFaults || !w.includes("net::ERR_FAILED"))).toEqual([]);
-  },
-});
-
-const heading = (page: Page, text: string) => expect(page.getByRole("heading", { level: 1, name: text, exact: true })).toBeVisible();
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-
-async function accessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
-  const small = await page.locator("button, a.button, a.plain, label.check, input[type=text]").evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().height < 48).map((x) => x.textContent));
-  expect(small, "touch areas under 48 pixels").toEqual([]);
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-}
-
-async function newWallet(page: Page) {
-  await page.goto("/");
-  await heading(page, "Welcome to VOW");
-  await press(page, "Create my wallet");
-  await heading(page, "Your wallet");
-  await balance(page, "You have 500 dollars. You have 0 dollars in Demo Savings.");
-}
-const balance = (page: Page, text: string) => expect(page.locator("p.sentence")).toHaveText(text);
+import { expect, type Page } from "@playwright/test";
+import { accessible, balance, heading, newWallet, press, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
   await press(page, "Put 200 dollars in savings");

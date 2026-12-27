@@ -34,3 +34,27 @@ export function sentence(end: Ending, name: (address: string) => string): string
     "Nothing else changes.",
   ].join("");
 }
+
+export interface NewApp { at: string; name: string; can: string[]; coin: boolean; decimals: number; reader?: string }
+export type Change =
+  | { tag: "AddName"; values: [{ who: string; name: string }] }
+  | { tag: "RemoveName"; values: [string] }
+  | { tag: "AddApp"; values: [NewApp] }
+  | { tag: "RemoveApp"; values: [string] };
+
+/** The second writer for changes. `code` is the 20 digits of an address. */
+export function changeSentence(change: Change, name: (address: string) => string, code: (address: string) => string): string {
+  const [v] = change.values;
+  switch (change.tag) {
+    case "AddName": return `Give the name ${change.values[0].name} to ${name(change.values[0].who)}.`;
+    case "RemoveName": return `Forget the name ${name(v as string)}.`;
+    case "RemoveApp": return `Remove the app ${name(v as string)}.`;
+    case "AddApp": {
+      const app = change.values[0];
+      const reader = app.reader ? `Your savings there are read by ${name(app.reader)}.`
+        : app.coin ? "No savings are read there."
+        : "Warning: nothing reads your savings there, so this wallet cannot protect them.";
+      return `Add the app ${app.name}, code ${code(app.at)}. The wallet may ask it to: ${app.can.join(", ")}. ${app.coin ? "It is a coin with" : "It is not a coin. Its numbers have"} ${app.decimals} decimal places. ${reader}`;
+    }
+  }
+}

@@ -1,12 +1,12 @@
 // The fee payer must refuse all of this before it ever signs. No network is needed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
 import { feeAccount } from "../../server/accounts.ts";
 import { handle, passFor, tooMany } from "../../server/payer.ts";
 
-const env = { DEPLOYER_SECRET: Keypair.random().secret(), ISSUER_SECRET: Keypair.random().secret() };
+const env = { DEPLOYER_SECRET: Keypair.random().secret(), ISSUER_SECRET: Keypair.random().secret(), RECOVERY_SECRET: Keypair.random().secret() };
 const wallet = StrKey.encodeContract(Buffer.alloc(32, 7));
 const other = StrKey.encodeContract(Buffer.alloc(32, 8));
 const one = nativeToScVal(1, { type: "u32" });
@@ -30,7 +30,7 @@ async function ask(body: unknown, { origin = "https://wallet.example", path = "/
   const request = new Request(`https://wallet.example${path}`, { method, headers: { origin }, body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined });
   const reply = await handle(request, env, `visitor ${visitor++}`);
   const text = await reply.text();
-  assert.ok(!text.includes(env.DEPLOYER_SECRET) && !text.includes(env.ISSUER_SECRET), "a secret leaked");
+  assert.ok(!text.includes(env.DEPLOYER_SECRET) && !text.includes(env.ISSUER_SECRET) && !text.includes(env.RECOVERY_SECRET), "a secret leaked");
   return [reply.status, JSON.parse(text).error as string] as const;
 }
 
@@ -66,6 +66,34 @@ test("refuses other sites, other methods, other paths, big and broken bodies", a
   assert.equal((await ask("x".repeat(60_001)))[0], 413);
   assert.deepEqual(await ask("{"), [400, "Not JSON"]);
   assert.deepEqual(await ask({ key: "AAAA" }, { path: "/api/create" }), [400, "Bad passkey"]);
+});
+
+test("recovery needs the owner's own link", async () => {
+  const path = "/api/recover";
+  const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64");
+  const code = await passFor(wallet, env, "recovery");
+  assert.notEqual(code, pass);
+  assert.deepEqual(await ask({ wallet, key }, { path }), [400, "This recovery link is not right"]);
+  assert.deepEqual(await ask({ wallet, key, code: pass }, { path }), [400, "This recovery link is not right"]);
+  assert.deepEqual(await ask({ wallet: other, key, code }, { path }), [400, "This recovery link is not right"]);
+  assert.deepEqual(await ask({ wallet, key: "AAAA", code }, { path }), [400, "Bad passkey"]);
+});
+
+test("a lost connection to Stellar: the very same transaction is sent again, never a second one", async (t) => {
+  let reads = 0;
+  const sent: string[] = [];
+  t.mock.method(rpc.Server.prototype, "getAccount", async (id: string) => {
+    if (++reads === 1) throw new Error("connection lost");
+    return new Account(id, "1");
+  });
+  t.mock.method(rpc.Server.prototype, "sendTransaction", async (tx: { toXDR(): string; hash(): Uint8Array }) => {
+    sent.push(tx.toXDR());
+    if (sent.length === 1) throw new Error("connection lost");
+    return { status: "DUPLICATE", hash: "abc" };
+  });
+  assert.deepEqual(await ask(good()), [200, undefined]);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0], sent[1]);
 });
 
 test("limits how often somebody may ask", () => {

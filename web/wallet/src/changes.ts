@@ -1,0 +1,220 @@
+// "People and apps" and "Lost phone". A change is heard first, then approved, then it waits.
+import {
+  KNOWN, Unsure, askRecovery, config, isAddress, planCall, readBook, sayChange, sendOpen, settled,
+  type Book, type Call,
+} from "./chain.ts";
+import { approve, createPasskey } from "./passkey.ts";
+import { hush } from "./speech.ts";
+import { announce, button, el, keep, now, passkeyId, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import type { Change } from "./words.ts";
+
+type Back = (me: Saved | null) => void;
+
+function duration(seconds: number): string {
+  const [n, unit] = seconds % 86_400 === 0 ? [seconds / 86_400, "day"] : [seconds, "second"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+const when = (seconds: number) => new Date(seconds * 1000).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+function failed(text: string, again: () => void) {
+  now.busy = false;
+  show("That did not work", el("p", { className: "alarm" }, text), button("Back", again, true));
+  announce(text);
+}
+
+/** Sends something and says how it ended. No money moves in any of these. */
+async function send(make: () => Promise<string>, done: string, again: () => void) {
+  now.busy = true;
+  show("Waiting for Stellar", el("p", {}, "Keep this page open."));
+  announce("Waiting for Stellar.");
+  let hash: string;
+  try {
+    hash = await make();
+  } catch (error) {
+    return failed(error instanceof Unsure ? "The answer was lost, so it is not known if this counted. Look at the list before you try again." : why(error), again);
+  }
+  const ok = await settled(hash);
+  now.busy = false;
+  const [title, text] = ok ? ["Done", done] : ok === false ? ["Not done", "The wallet refused it. Nothing changed."] : ["Not known yet", "Stellar has not answered. Look at the list before you try again."];
+  show(title, el("p", { className: "sentence" }, text), button("Hear this", () => talk(text)),
+    el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)"),
+    button("Back", again, true));
+  announce(text);
+  talkUnasked(text);
+}
+
+/** Shows what will be approved, and asks for the finger or face. */
+async function confirm(me: Saved, title: string, prepare: () => Promise<[text: string, call: Call]>, done: string, again: () => void) {
+  const here = show("Checking the change", el("p", {}, "The wallet is asked what this means."), button("Cancel", again));
+  let text: string;
+  let call: Call;
+  try {
+    [text, call] = await prepare();
+  } catch (error) {
+    if (here()) failed(why(error), again);
+    return;
+  }
+  if (!here()) return;
+  const yes = button("Approve this", async () => {
+    hush();
+    if (performance.now() > call.staleAt) return void confirm(me, title, prepare, done, again);
+    yes.disabled = true;
+    try {
+      const answer = await approve(passkeyId(me), call.payload);
+      if (stay()) void send(() => call.finish(answer, me.pass), done, again);
+    } catch (error) {
+      if (!stay()) return;
+      yes.disabled = false;
+      announce(why(error));
+    }
+  }, true);
+  const stay = show(title, el("p", { className: "sentence", id: "sentence" }, text),
+    button("Hear this change", () => talk(text)), yes, button("Cancel", again), button("Repeat", () => talk(text)));
+  announce(text);
+}
+
+// ----- people and apps -----
+
+export async function peopleAndApps(me: Saved, back: Back) {
+  const again = () => void peopleAndApps(me, back);
+  const here = show("People and apps", el("p", {}, "Asking your wallet."), button("Back to my wallet", () => back(me)));
+  let book: Book;
+  try {
+    book = await readBook(me.wallet);
+  } catch {
+    if (here()) failed("Stellar could not be reached.", () => back(me));
+    return;
+  }
+  if (!here()) return;
+  const wait = duration(book.changeWait);
+  const change = (title: string, c: Change) => () => void confirm(me, title, async () => {
+    const text = await sayChange(me.wallet, c);
+    return [`${text} This counts after ${wait}, and you can cancel it until then.`, await planCall(me.wallet, "propose", { change: c })];
+  }, `Your wallet is waiting. The change counts after ${wait}, and you can cancel it until then.`, again);
+
+  const list = (items: [string, string][], verb: string, tag: "RemoveName" | "RemoveApp", none: string) => items.length === 0 ? el("p", {}, none)
+    : el("ul", { className: "book" }, ...items.map(([at, name]) => el("li", {}, el("span", {}, name), button(`${verb} ${name}`, change(`${verb} ${name}`, { tag, values: [at] })))));
+  const pending = book.waiting.map((w) => el("li", {}, el("p", {}, w.sentence),
+    ...(w.ready <= book.ledgerTime
+      ? [el("p", { className: "note" }, "The wait is over."), button("Make it count", () => void send(() => sendOpen(me.wallet, me.pass, "apply", { id: w.id }), "It counts now.", again), true)]
+      : [el("p", { className: "note" }, `Counts from ${when(w.ready)}.`)]),
+    button("Cancel this change", () => void confirm(me, "Cancel a change", async () => [`Cancel this change: ${w.sentence}`, await planCall(me.wallet, "cancel", { id: w.id })], "The change is cancelled.", again))));
+  const more = KNOWN.filter((app) => !book.apps.some(([at]) => at === app.at));
+
+  show("People and apps",
+    ...(pending.length ? [el("h2", {}, "Waiting"), el("ul", { className: "book" }, ...pending)] : []),
+    el("h2", {}, "People"),
+    list(book.people, "Forget", "RemoveName", "You have not named anybody. A person without a name is called SOMEBODY NEW."),
+    button("Add a person", () => addPerson(change, again), true),
+    el("h2", {}, "Apps and coins"),
+    list(book.apps, "Remove", "RemoveApp", "Your wallet knows no apps."),
+    ...more.map((app) => button(`Add ${app.name}`, change(`Add ${app.name}`, { tag: "AddApp", values: [app] }))),
+    button("Back to my wallet", () => back(me)));
+  announce(`${book.people.length} people, ${book.apps.length} apps and coins, ${book.waiting.length} waiting.`);
+}
+
+function addPerson(change: (title: string, c: Change) => () => void, again: () => void) {
+  const name = el("input", { type: "text", id: "name", autocomplete: "off", maxLength: 32 });
+  const who = el("input", { type: "text", id: "who", autocomplete: "off", spellcheck: false });
+  const next = () => {
+    if (!name.value.trim()) {
+      announce("Type a name.");
+      return name.focus();
+    }
+    if (!isAddress(who.value.trim())) {
+      announce("That is not a Stellar address.");
+      return who.focus();
+    }
+    change("Add a person", { tag: "AddName", values: [{ who: who.value.trim(), name: name.value.trim() }] })();
+  };
+  show("Add a person", el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
+    el("label", { htmlFor: "name" }, "Their name"), name,
+    el("label", { htmlFor: "who" }, "Their Stellar address"), who,
+    el("button", { type: "submit", className: "main" }, "Next: hear the change")), button("Cancel", again));
+}
+
+// ----- lost phone -----
+
+const SIMULATED = "Simulated: in this demo, our own test server plays the person you trust with recovery.";
+
+/** On the phone that still owns the wallet, when somebody asks for a new key. */
+export function warnOfRecovery(me: Saved, book: Book, back: Back) {
+  if (!book.recovery) return null;
+  const text = `Warning. Somebody asked for a new key for this wallet. It can take over from ${when(book.recovery.ready)}. If this was not you, stop it.`;
+  const stop = button("Stop the new key", () => void confirm(me, "Stop the new key",
+    async () => ["Stop the new key. This phone keeps the wallet.", await planCall(me.wallet, "stop_recovery", {})], "Stopped. This phone keeps the wallet.", () => back(me)), true);
+  return { text, box: el("div", {}, el("p", { className: "alarm" }, text), stop) };
+}
+
+export async function lostPhone(me: Saved, back: Back) {
+  const here = show("Lost phone", el("p", {}, "Asking your wallet."), button("Back to my wallet", () => back(me)));
+  let book: Book;
+  try {
+    book = await readBook(me.wallet);
+  } catch {
+    if (here()) failed("Stellar could not be reached.", () => back(me));
+    return;
+  }
+  if (!here()) return;
+  const link = `${location.origin}/#recover=${me.wallet}.${me.code}`;
+  const wait = duration(book.recoveryWait);
+  const text = `Keep your recovery link somewhere that is not this phone. If you lose this phone, open the link on a new one. The new phone takes over after ${wait}. Until then, this phone can stop it.`;
+  const field = el("input", { type: "text", id: "link", readOnly: true, value: link });
+  const copy = button("Copy my recovery link", async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      announce("Copied. Paste it somewhere safe.");
+    } catch {
+      field.focus();
+      field.select();
+      announce("It could not be copied. The link is selected.");
+    }
+  }, true);
+  const warning = warnOfRecovery(me, book, back);
+  show("Lost phone", ...(warning ? [warning.box] : []), el("p", {}, text), button("Hear this", () => talk(text)), copy,
+    el("label", { htmlFor: "link" }, "Your recovery link"), field,
+    el("p", { className: "note" }, "Anybody with this link can ask for a new key. Do not share it."),
+    el("p", { className: "note" }, SIMULATED), button("Back to my wallet", () => back(me)));
+  if (warning) announce(warning.text);
+}
+
+/** On a new phone, opened from the recovery link. */
+export function recoverHere(wallet: string, code: string, back: Back) {
+  const text = "This makes a new key on this phone and asks your wallet to accept it. The wallet waits first, and your old phone can stop it.";
+  const make = button("Make a new key on this phone", async () => {
+    if (!keep("test", "1")) return announce("This browser cannot remember your wallet. Leave private browsing or allow site data.");
+    make.disabled = true;
+    announce("Your device will ask for your finger, face or screen lock.");
+    try {
+      const passkey = await createPasskey();
+      announce("Asking your wallet.");
+      const pass = await askRecovery(wallet, code, passkey.key);
+      const text64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+      const me: Saved = { wallet, pass, code, passkey: text64(passkey.id), key: text64(passkey.key) };
+      keep("vow", JSON.stringify(me));
+      back(me);
+    } catch (error) {
+      make.disabled = false;
+      announce(why(error));
+    }
+  }, true);
+  show("Get your wallet back", el("p", {}, text), button("Hear this", () => talk(text)), make,
+    el("p", { className: "note" }, SIMULATED), button("Not now", () => back(null)));
+}
+
+/** This phone's key does not own the wallet: it is waiting, or was stopped, or was replaced. */
+export function newKey(me: Saved, book: Book, back: Back) {
+  const mine = book.recovery?.key === me.key;
+  const over = mine && book.recovery!.ready <= book.ledgerTime;
+  const text = !mine ? "This phone's key does not own the wallet. It was stopped or replaced from another phone."
+    : over ? "The wait is over. This phone can take over the wallet now."
+    : `This phone is waiting to take over the wallet. It can from ${when(book.recovery!.ready)}. The old phone can still stop it.`;
+  show(mine ? "Your new key" : "Not your wallet's phone", el("p", { className: "sentence" }, text), button("Hear this", () => talk(text)),
+    ...(over ? [button("Take over the wallet", () => void send(() => sendOpen(me.wallet, me.pass, "finish_recovery", {}), "This phone owns the wallet now. The old phone's key does not work any more.", () => back(me)), true)] : []),
+    button("Check again", () => back(me)),
+    ...(mine ? [] : [button("Forget this wallet on this phone", () => {
+      try { localStorage.removeItem("vow"); } catch { /* nothing was kept */ }
+      back(null);
+    })]));
+  announce(text);
+}

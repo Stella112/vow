@@ -10,6 +10,9 @@ import config from "../shared/config.json" with { type: "json" };
 export interface Env {
   DEPLOYER_SECRET: string;
   ISSUER_SECRET: string;
+  RECOVERY_SECRET: string;
+  /** Only for tests: waits of seconds instead of days. The page always reads the real waits from the wallet. */
+  VOW_WAIT_SECONDS?: string;
 }
 
 const SIGNED = ["run", "propose", "cancel", "stop_recovery"];
@@ -53,11 +56,12 @@ function needRoom(what: string, most: number) {
   if (tooMany(what, most, Date.now(), everybody)) throw new Refused("Too many people at once. Wait a minute", 429);
 }
 
-/** Proves that this server made a wallet. A stranger's copy of our contract has none. */
-export async function passFor(wallet: string, env: Env): Promise<string> {
+/** `pass`: proves that this server made the wallet. A stranger's copy of our contract has none.
+ * `recovery`: the code in the owner's recovery link. */
+export async function passFor(wallet: string, env: Env, what: "pass" | "recovery" = "pass"): Promise<string> {
   const text = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", text.encode(env.DEPLOYER_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mark = await crypto.subtle.sign("HMAC", key, text.encode(`VOW wallet ${wallet}`));
+  const mark = await crypto.subtle.sign("HMAC", key, text.encode(`VOW ${what} ${wallet}`));
   return Array.from(new Uint8Array(mark), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -69,14 +73,29 @@ async function submit(env: Env, operation: xdr.Operation, options: { data?: xdr.
   try {
     return await trySubmit(env, operation, options);
   } catch (error) {
+    // For the server's own log. It holds public transaction data only.
+    console.error("submit failed:", error instanceof Error ? error.message : error);
     throw error instanceof Refused ? error : new Refused("Stellar did not answer", 502);
+  }
+}
+
+/** For things that are safe to repeat: reading, and sending the very same signed transaction,
+ * which Stellar can only count once. */
+async function patiently<T>(ask: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (attempt === 3) throw error;
+      await new Promise((r) => setTimeout(r, 700 * attempt));
+    }
   }
 }
 
 async function trySubmit(env: Env, operation: xdr.Operation, { data, signer }: { data?: xdr.SorobanTransactionData; signer?: Keypair }) {
   for (let attempt = 1; ; attempt++) {
     const payer = await feeAccount(env.DEPLOYER_SECRET, turn++);
-    const account = await server.getAccount(payer.publicKey());
+    const account = await patiently(() => server.getAccount(payer.publicKey()));
     const builder = new TransactionBuilder(account, {
       fee: String(Number(BASE_FEE) * 100),
       networkPassphrase: config.passphrase,
@@ -85,29 +104,36 @@ async function trySubmit(env: Env, operation: xdr.Operation, { data, signer }: {
     const draft = builder.build();
     const tx = data ? draft : await server.prepareTransaction(draft);
     tx.sign(payer, ...(signer ? [signer] : []));
-    const sent = await server.sendTransaction(tx);
-    if (sent.status === "PENDING") return sent.hash;
+    const sent = await patiently(() => server.sendTransaction(tx));
+    if (sent.status === "PENDING" || sent.status === "DUPLICATE") return sent.hash;
     // That account is busy with somebody else's transaction. This one was not taken, so try the next.
     const busy = sent.status === "TRY_AGAIN_LATER" || JSON.stringify(sent).includes("tx_bad_seq");
-    if (!busy || attempt === 4) throw new Refused(`Stellar did not accept it: ${sent.status}`, 502);
+    if (!busy || attempt === 4) throw new Refused(`Stellar did not accept it: ${sent.status} ${sent.errorResult?.result.type ?? ""}`, 502);
   }
 }
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 const hexBytes = (hex: string) => Uint8Array.from(hex.match(/../g)!, (h) => parseInt(h, 16));
 
+function passkey(key: unknown): Uint8Array {
+  need(typeof key === "string" && key.length < 100, "Bad passkey");
+  const raw = bytes(key);
+  need(raw.length === 65 && raw[0] === 4, "Bad passkey");
+  return raw;
+}
+
 /** Makes a wallet that belongs to this passkey and this site, with test money in it. */
 async function create(body: Record<string, unknown>, origin: string, env: Env) {
-  need(typeof body.key === "string" && body.key.length < 100, "Bad passkey");
-  const owner = bytes(body.key);
-  need(owner.length === 65 && owner[0] === 4, "Bad passkey");
+  const owner = passkey(body.key);
   needRoom("create", 20);
+  const seconds = Number(env.VOW_WAIT_SECONDS);
+  const [change_wait, recovery_wait] = seconds > 0 ? [BigInt(seconds), BigInt(seconds)] : [DAY, 3n * DAY];
   const text = new TextEncoder();
   const site = new Uint8Array(await crypto.subtle.digest("SHA-256", text.encode(new URL(origin).hostname)));
   const app = (at: string, name: string, can: string[], coin: boolean, reader?: string) => ({ at, name, can, coin, decimals: 7, reader });
   const constructorArgs = spec.funcArgsToScVals("__constructor", {
     owner,
-    setup: { site, origin: text.encode(origin), recovery: config.recovery, change_wait: DAY, recovery_wait: 3n * DAY },
+    setup: { site, origin: text.encode(origin), recovery: config.recovery, change_wait, recovery_wait },
     apps: [
       app(config.coin, "dollars", ["transfer"], true),
       app(config.savings, "Demo Savings", ["deposit", "withdraw", "borrow"], false, config.savings),
@@ -138,7 +164,24 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   });
   // The page waits for Stellar's answer to both.
   const [made, money] = await Promise.all([submit(env, operation), submit(env, mint, { signer: issuer })]);
-  return { wallet, pass: await passFor(wallet, env), made, money };
+  return { wallet, pass: await passFor(wallet, env), code: await passFor(wallet, env, "recovery"), made, money };
+}
+
+/** SIMULATED recovery person: our own throwaway key asks for the new passkey for whoever has the
+ * owner's recovery link. The wallet still waits, and the old phone can stop it. */
+async function recover(body: Record<string, unknown>, env: Env) {
+  const { wallet, code } = body;
+  need(typeof wallet === "string" && StrKey.isValidContract(wallet), "Not a wallet");
+  need(code === (await passFor(wallet, env, "recovery")), "This recovery link is not right");
+  const key = passkey(body.key);
+  needRoom("recover", 20);
+  const operation = Operation.invokeContractFunction({
+    contract: wallet,
+    source: config.recovery,
+    function: "ask_recovery",
+    args: [nativeToScVal(key, { type: "bytes" })],
+  });
+  return { hash: await submit(env, operation, { signer: Keypair.fromSecret(env.RECOVERY_SECRET) }), pass: await passFor(wallet, env) };
 }
 
 /** Sends one call to one of our wallets. The approval must be the wallet's own, for exactly this call. */
@@ -185,9 +228,10 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (request.headers.get("origin") !== url.origin) throw new Refused("Only for the wallet page", 403);
     const text = await request.text();
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
-    const making = url.pathname === "/api/create";
-    if (!making && url.pathname !== "/api/send") throw new Refused("Not found", 404);
-    if (tooMany(`${url.pathname} ${who}`, making ? 6 : 15)) {
+    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15 };
+    const limit = most[url.pathname];
+    if (!limit) throw new Refused("Not found", 404);
+    if (tooMany(`${url.pathname} ${who}`, limit)) {
       throw new Refused("Too many requests. Wait a minute", 429);
     }
     let body: Record<string, unknown>;
@@ -197,7 +241,8 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
       throw new Refused("Not JSON");
     }
     need(body && typeof body === "object", "Not JSON");
-    return reply(making ? await create(body, url.origin, env) : await send(body, env));
+    if (url.pathname === "/api/create") return reply(await create(body, url.origin, env));
+    return reply(url.pathname === "/api/recover" ? await recover(body, env) : await send(body, env));
   } catch (error) {
     if (error instanceof Refused) return reply({ error: error.message }, error.status);
     // Bad XDR and network faults end here. Never echo details: they could hold a secret.
