@@ -19,3 +19,11 @@ All made on 27 December 2026.
 | `admin` and `get_admin` are both checked | Blend uses `get_admin` |
 | Official prebuilt Stellar CLI in `.tools/`, not `cargo install` | Too little free disk to compile it. Its SHA-256 matched the one GitHub publishes |
 | Tests are one program, and the 20,000 attacks run in 8 parts with fixed seeds | Faster. The number of attacks is unchanged |
+| Used payment numbers are kept in storage that never forgets | Temporary storage would forget them, and the plan says the same number can never be paid twice |
+| "Your savings end at 200 or more, and fall by at most 0" instead of "may fall to 200" | Clearer when the owner is putting money in |
+| The page asks the contract whether a payment number was used | The only honest answer after a lost connection |
+| Time limits are counted from Stellar's clock | A phone's clock can be wrong |
+| The fee payer knows its own wallets by a mark it gave them | Checking only the code let strangers' copies in |
+| Our voice says the result by itself only if the owner has already used it | Otherwise it would talk over VoiceOver or TalkBack |
+| The code trick in the page is refused in the practice run, so it has no Stellar record | The deploy script has one, sent on purpose |
+| Fee payer bundled as `_worker.js` | Can be put online by drag and drop, with nothing to install |

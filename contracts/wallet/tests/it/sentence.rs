@@ -51,6 +51,9 @@ fn a_stranger_is_called_somebody_new() {
     let said = text(&w.client().say(&end));
     println!("{said}");
     assert!(said.starts_with("SOMEBODY NEW, code "));
+    // Twelve digits could be matched by a thief trying addresses. Twenty is out of reach.
+    let code = said.split(" gets ").next().unwrap();
+    assert_eq!(code.chars().filter(char::is_ascii_digit).count(), 20);
 }
 
 /// Changes one field at a time. If two sentences were equal, something would be left unsaid.

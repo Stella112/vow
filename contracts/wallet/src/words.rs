@@ -36,17 +36,18 @@ fn amount(out: &mut Bytes, n: i128, decimals: u32) {
     }
 }
 
-/// Twelve digits made from the whole address, in groups of four so they can be heard.
+/// Twenty digits made from the whole address, in groups of four so they can be heard.
+/// Fewer could be matched by a thief who tries many addresses.
 fn code(e: &Env, out: &mut Bytes, who: &Address) {
     let hash = e.crypto().sha256(&who.clone().to_xdr(e)).to_array();
-    let mut n = 0u64;
-    for byte in &hash[..8] {
-        n = (n << 8) | u64::from(*byte);
+    let mut n = 0u128;
+    for byte in &hash[..16] {
+        n = (n << 8) | u128::from(*byte);
     }
-    n %= 1_000_000_000_000;
+    n %= 100_000_000_000_000_000_000;
     out.extend_from_slice(b", code");
-    let mut place = 100_000_000_000u64;
-    for i in 0..12 {
+    let mut place = 10_000_000_000_000_000_000u128;
+    for i in 0..20 {
         if i % 4 == 0 {
             out.push_back(b' ');
         }

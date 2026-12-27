@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
-import { handle, tooMany } from "../../server/payer.ts";
+import { feeAccount } from "../../server/accounts.ts";
+import { handle, passFor, tooMany } from "../../server/payer.ts";
 
 const env = { DEPLOYER_SECRET: Keypair.random().secret(), ISSUER_SECRET: Keypair.random().secret() };
 const wallet = StrKey.encodeContract(Buffer.alloc(32, 7));
@@ -22,7 +23,8 @@ function entry({ who = wallet, at = "", f = "cancel", args = [one], v2 = true, s
   return new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: call(f) }).toXdr("base64");
 }
 const data = (fee = 100n, work = 1000) => new SorobanDataBuilder().setResources(work, 0, 0).setResourceFee(fee).build().toXdr("base64");
-const good = () => ({ wallet, f: "cancel", args: [one.toXdr("base64")], auth: entry(), data: data() }) as Record<string, unknown>;
+const pass = await passFor(wallet, env);
+const good = () => ({ wallet, pass, f: "cancel", args: [one.toXdr("base64")], auth: entry(), data: data() }) as Record<string, unknown>;
 
 async function ask(body: unknown, { origin = "https://wallet.example", path = "/api/send", method = "POST" } = {}) {
   const request = new Request(`https://wallet.example${path}`, { method, headers: { origin }, body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined });
@@ -34,6 +36,8 @@ async function ask(body: unknown, { origin = "https://wallet.example", path = "/
 
 test("refuses everything that is not one signed call to a wallet", async () => {
   const cases: [string, Record<string, unknown>, string][] = [
+    ["a wallet this server did not make", { pass: "0".repeat(64) }, "Not one of our wallets"],
+    ["no pass", { pass: undefined }, "Not one of our wallets"],
     ["the payer's own authority", { auth: entry({ source: true }) }, "Wrong kind of approval"],
     ["the old signature type", { auth: entry({ v2: false }) }, "Wrong kind of approval"],
     ["somebody else's approval", { auth: entry({ who: other }) }, "Somebody else's approval"],
@@ -44,6 +48,7 @@ test("refuses everything that is not one signed call to a wallet", async () => {
     ["no approval", { auth: undefined }, "Missing approval"],
     ["an approval where none belongs", { f: "apply" }, "This call takes no approval"],
     ["a function outside the list", { f: "transfer" }, "Not an allowed call"],
+    ["the pass of another wallet", { wallet: other }, "Not one of our wallets"],
     ["an account as wallet", { wallet: Keypair.random().publicKey() }, "Not a wallet"],
     ["a high fee", { data: data(30_000_001n) }, "Fee too high"],
     ["a negative fee", { data: data(-1n) }, "Fee too high"],
@@ -68,6 +73,27 @@ test("limits how often somebody may ask", () => {
   assert.equal(tooMany("a", 3, 1000), true);
   assert.equal(tooMany("b", 3, 1000), false);
   assert.equal(tooMany("a", 3, 62_000), false);
+});
+
+test("many visitors cannot reset the limit for everybody", () => {
+  const all = new Map<string, number[]>();
+  assert.equal(tooMany("everybody", 1, 1000, all), false);
+  for (let i = 0; i < 6000; i++) tooMany(`ip ${i}`, 4, 1000);
+  assert.equal(tooMany("everybody", 1, 1000, all), true);
+  // An old visitor is forgotten, a busy one is not.
+  assert.equal(tooMany("busy", 1, 70_000), false);
+  for (let i = 0; i < 6000; i++) tooMany(`later ${i}`, 4, 70_000);
+  assert.equal(tooMany("busy", 1, 70_001), true);
+});
+
+test("bad requests do not use up the limit for everybody", async () => {
+  for (let i = 0; i < 70; i++) assert.equal((await ask({}))[0], 400);
+});
+
+test("eight fee accounts take turns", async () => {
+  const names = await Promise.all(Array.from({ length: 9 }, async (_, i) => (await feeAccount(env.DEPLOYER_SECRET, i)).publicKey()));
+  assert.equal(new Set(names).size, 8);
+  assert.equal(names[8], names[0]);
 });
 
 test("the public settings hold no secret", () => {

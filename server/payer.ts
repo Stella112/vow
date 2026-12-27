@@ -1,9 +1,10 @@
 // The fee payer. It pays network fees with a throwaway testnet key and can do nothing else for
 // anybody: the owner's signature covers every argument, so nothing signed can be changed here.
 import {
-  Address, BASE_FEE, Contract, Keypair, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
+  Account, Address, BASE_FEE, Keypair, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
   contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
+import { feeAccount } from "./accounts.ts";
 import config from "../shared/config.json" with { type: "json" };
 
 export interface Env {
@@ -35,18 +36,46 @@ function need(ok: unknown, message: string): asserts ok {
 }
 
 // Kept in memory, so each running copy counts for itself. Enough for a demo, not for real use.
-const seen = new Map<string, number[]>();
-export function tooMany(who: string, most: number, now = Date.now()): boolean {
+const visitors = new Map<string, number[]>();
+const everybody = new Map<string, number[]>();
+export function tooMany(who: string, most: number, now = Date.now(), seen = visitors): boolean {
+  if (seen.size > 5_000) {
+    for (const [key, times] of seen) if (now - times.at(-1)! >= 60_000) seen.delete(key);
+  }
   const recent = (seen.get(who) ?? []).filter((t) => now - t < 60_000);
   if (recent.length >= most) return true;
   recent.push(now);
-  if (seen.size > 5_000) seen.clear();
   seen.set(who, recent);
   return false;
 }
+/** Counted only for requests that are about to cost money, so rubbish cannot lock others out. */
+function needRoom(what: string, most: number) {
+  if (tooMany(what, most, Date.now(), everybody)) throw new Refused("Too many people at once. Wait a minute", 429);
+}
 
-async function submit(payer: Keypair, operation: xdr.Operation, data?: xdr.SorobanTransactionData) {
+/** Proves that this server made a wallet. A stranger's copy of our contract has none. */
+export async function passFor(wallet: string, env: Env): Promise<string> {
+  const text = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", text.encode(env.DEPLOYER_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mark = await crypto.subtle.sign("HMAC", key, text.encode(`VOW wallet ${wallet}`));
+  return Array.from(new Uint8Array(mark), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Other running copies start somewhere else.
+let turn = Math.floor(Math.random() * 1000);
+
+/** Any fault here may come after Stellar already has the transaction, so it is always a 502: "not sure". */
+async function submit(env: Env, operation: xdr.Operation, options: { data?: xdr.SorobanTransactionData; signer?: Keypair } = {}) {
+  try {
+    return await trySubmit(env, operation, options);
+  } catch (error) {
+    throw error instanceof Refused ? error : new Refused("Stellar did not answer", 502);
+  }
+}
+
+async function trySubmit(env: Env, operation: xdr.Operation, { data, signer }: { data?: xdr.SorobanTransactionData; signer?: Keypair }) {
   for (let attempt = 1; ; attempt++) {
+    const payer = await feeAccount(env.DEPLOYER_SECRET, turn++);
     const account = await server.getAccount(payer.publicKey());
     const builder = new TransactionBuilder(account, {
       fee: String(Number(BASE_FEE) * 100),
@@ -55,19 +84,13 @@ async function submit(payer: Keypair, operation: xdr.Operation, data?: xdr.Sorob
     if (data) builder.setSorobanData(data);
     const draft = builder.build();
     const tx = data ? draft : await server.prepareTransaction(draft);
-    tx.sign(payer);
+    tx.sign(payer, ...(signer ? [signer] : []));
     const sent = await server.sendTransaction(tx);
     if (sent.status === "PENDING") return sent.hash;
-    // Two people at once can use the same sequence number.
+    // That account is busy with somebody else's transaction. This one was not taken, so try the next.
     const busy = sent.status === "TRY_AGAIN_LATER" || JSON.stringify(sent).includes("tx_bad_seq");
     if (!busy || attempt === 4) throw new Refused(`Stellar did not accept it: ${sent.status}`, 502);
-    await new Promise((r) => setTimeout(r, 1500 * attempt));
   }
-}
-
-async function finished(hash: string) {
-  const done = await server.pollTransaction(hash, { attempts: 25, sleepStrategy: () => 1000 });
-  if (done.status !== "SUCCESS") throw new Refused(`Transaction ${hash} did not succeed`, 502);
 }
 
 const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -78,7 +101,7 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   need(typeof body.key === "string" && body.key.length < 100, "Bad passkey");
   const owner = bytes(body.key);
   need(owner.length === 65 && owner[0] === 4, "Bad passkey");
-  const payer = Keypair.fromSecret(env.DEPLOYER_SECRET);
+  needRoom("create", 20);
   const text = new TextEncoder();
   const site = new Uint8Array(await crypto.subtle.digest("SHA-256", text.encode(new URL(origin).hostname)));
   const app = (at: string, name: string, can: string[], coin: boolean, reader?: string) => ({ at, name, can, coin, decimals: 7, reader });
@@ -101,38 +124,28 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
     function: "open_wallet",
     args: [bytesVal(hexBytes(config.walletCode)), bytesVal(crypto.getRandomValues(new Uint8Array(32))), xdr.ScVal.scvVec(constructorArgs)],
   });
-  const draft = new TransactionBuilder(await server.getAccount(payer.publicKey()), { fee: BASE_FEE, networkPassphrase: config.passphrase })
+  const draft = new TransactionBuilder(new Account(config.payer, "0"), { fee: BASE_FEE, networkPassphrase: config.passphrase })
     .addOperation(operation).setTimeout(90).build();
   const practice = await server.simulateTransaction(draft);
   if (!rpc.Api.isSimulationSuccess(practice) || !practice.result) throw new Refused("The wallet could not be made", 502);
   const wallet: string = scValToNative(practice.result.retval);
+  const issuer = Keypair.fromSecret(env.ISSUER_SECRET);
   const mint = Operation.invokeContractFunction({
     contract: config.coin,
+    source: issuer.publicKey(),
     function: "mint",
     args: [new Address(wallet).toScVal(), nativeToScVal(START_MONEY, { type: "i128" })],
   });
-  const [made, money] = await Promise.all([submit(payer, operation), submit(Keypair.fromSecret(env.ISSUER_SECRET), mint)]);
-  await Promise.all([finished(made), finished(money)]);
-  return { wallet, hash: made };
-}
-
-async function isOurWallet(id: string): Promise<boolean> {
-  const { entries } = await server.getLedgerEntries(new Contract(id).getFootprint());
-  const instance = entries[0]?.val.value as { val?: xdr.ScVal } | undefined;
-  if (instance?.val?.type !== "scvContractInstance") return false;
-  const code = instance.val.value.executable;
-  return code.type === "contractExecutableWasm" && toHex(code.value) === config.walletCode;
-}
-
-function toHex(value: unknown): string {
-  const raw = value instanceof Uint8Array ? value : (value as { value: Uint8Array }).value;
-  return Array.from(raw, (b) => b.toString(16).padStart(2, "0")).join("");
+  // The page waits for Stellar's answer to both.
+  const [made, money] = await Promise.all([submit(env, operation), submit(env, mint, { signer: issuer })]);
+  return { wallet, pass: await passFor(wallet, env), made, money };
 }
 
 /** Sends one call to one of our wallets. The approval must be the wallet's own, for exactly this call. */
 async function send(body: Record<string, unknown>, env: Env) {
-  const { wallet, f, args, auth, data } = body;
+  const { wallet, pass, f, args, auth, data } = body;
   need(typeof wallet === "string" && StrKey.isValidContract(wallet), "Not a wallet");
+  need(pass === (await passFor(wallet, env)), "Not one of our wallets");
   need(typeof f === "string" && (SIGNED.includes(f) || UNSIGNED.includes(f)), "Not an allowed call");
   need(Array.isArray(args) && args.length <= 2 && args.every((a) => typeof a === "string"), "Bad arguments");
   need(typeof data === "string", "Missing resources");
@@ -157,10 +170,10 @@ async function send(body: Record<string, unknown>, env: Env) {
   const resources = new SorobanDataBuilder(data).build();
   need(resources.resourceFee >= 0n && resources.resourceFee <= MOST_FEE, "Fee too high");
   need(resources.resources.instructions <= MOST_INSTRUCTIONS, "Too much work");
-  need(await isOurWallet(wallet), "Not one of our wallets");
+  needRoom("send", 60);
 
   const operation = Operation.invokeContractFunction({ contract: wallet, function: f, args: values, auth: entries });
-  return { hash: await submit(Keypair.fromSecret(env.DEPLOYER_SECRET), operation, resources) };
+  return { hash: await submit(env, operation, { data: resources }) };
 }
 
 export async function handle(request: Request, env: Env, who: string): Promise<Response> {
@@ -174,7 +187,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
     const making = url.pathname === "/api/create";
     if (!making && url.pathname !== "/api/send") throw new Refused("Not found", 404);
-    if (tooMany(`${url.pathname} ${who}`, making ? 4 : 15) || tooMany(url.pathname, making ? 20 : 60)) {
+    if (tooMany(`${url.pathname} ${who}`, making ? 6 : 15)) {
       throw new Refused("Too many requests. Wait a minute", 429);
     }
     let body: Record<string, unknown>;

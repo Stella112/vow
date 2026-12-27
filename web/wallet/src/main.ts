@@ -1,8 +1,8 @@
 import {
-  config, createWallet, money, outcome, paymentEnding, plan, readRequest, savingEnding,
-  type Money, type Plan, type Step,
+  Unsure, config, createWallet, money, outcome, paymentEnding, plan, readRequest, savingEnding,
+  type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
-import { approve, createPasskey } from "./passkey.ts";
+import { approve, createPasskey, type Answer } from "./passkey.ts";
 import { hush, speak } from "./speech.ts";
 import { amount, parseAmount, type Ending } from "./words.ts";
 
@@ -13,9 +13,10 @@ const reader = document.querySelector<HTMLInputElement>("#reader")!;
 
 // ----- what this browser remembers. Nothing here is secret. -----
 
-interface Saved { wallet: string; passkey: string }
+/** `pass` lets the fee payer know a wallet it made. It cannot move money. */
+interface Saved { wallet: string; passkey: string; pass: string }
 const load = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
-const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } };
+const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
 const saved = (): Saved | null => { const s = load("vow"); return s ? (JSON.parse(s) as Saved) : null; };
 const passkeyId = (s: Saved) => Uint8Array.from(atob(s.passkey), (c) => c.charCodeAt(0));
 
@@ -37,7 +38,13 @@ function announce(text: string) {
   setTimeout(() => (status.textContent = text), 150);
 }
 const voiceFailed = () => announce("The voice did not work. The words are on the screen.");
-const talk = (text: string) => { if (!reader.checked) speak(text, voiceFailed); };
+let voiceUsed = false;
+/** From a "Hear" button. With a screen reader, that voice says it instead of ours. */
+const talk = (text: string) => {
+  if (reader.checked) return announce(text);
+  voiceUsed = true;
+  speak(text, voiceFailed);
+};
 
 let screenNumber = 0;
 /** Shows a screen and moves focus to its heading. Returns a check for "still on this screen?". */
@@ -60,6 +67,7 @@ const why = (error: unknown) => {
 
 const REASONS: Record<number, string> = {
   702: "The approval was too old.",
+  703: "The time limit was too long.",
   704: "The real ending was different from the one you approved.",
   705: "It uses an app or coin your wallet does not know.",
   706: "It asks for something your wallet never allows.",
@@ -74,14 +82,14 @@ const REASONS: Record<number, string> = {
 
 function welcome() {
   const make = button("Create my wallet", async () => {
+    if (!keep("test", "1")) return announce("This browser cannot remember your wallet, so none was made. Leave private browsing or allow site data.");
     make.disabled = true;
     announce("Your device will ask for your finger, face or screen lock.");
     try {
       const passkey = await createPasskey();
       announce("Making your wallet. This takes about ten seconds.");
-      const { wallet } = await createWallet(passkey.key);
-      if (!wallet) throw new Error("The wallet could not be made");
-      keep("vow", JSON.stringify({ wallet, passkey: btoa(String.fromCharCode(...passkey.id)) } satisfies Saved));
+      const { wallet, pass } = await createWallet(passkey.key);
+      keep("vow", JSON.stringify({ wallet, pass, passkey: btoa(String.fromCharCode(...passkey.id)) } satisfies Saved));
       start();
     } catch (error) {
       make.disabled = false;
@@ -171,13 +179,13 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
     return;
   }
   if (!here()) return;
-  if (p.practice === "blocked") return refusedEarly(me, p);
+  if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The shop or app failed in the practice run, so nothing was sent.");
 
   const warning = "Warning. In the practice run, this did not end the way the sentence says. If you approve, the wallet checks the real ending and undoes it if it is different.";
   const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : p.sentence;
   const yes = button(p.practice === "different" ? "Approve this ending anyway" : "Approve this ending", async () => {
     hush();
-    if (Date.now() > p.staleAt) {
+    if (performance.now() > p.staleAt) {
       announce("This request is too old. Hear it again.");
       return void ready(me, step, ending, needs);
     }
@@ -185,11 +193,8 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
     try {
       // Called straight from the tap, as iPhone and iPad require.
       const answer = await approve(passkeyId(me), p.payload!);
-      if (!stay()) return;
-      announce("Approved. Waiting for Stellar.");
-      const hash = await p.finish!(answer);
-      const end = await outcome(hash);
-      result(me, end, hash, end === "stopped" ? p.reason : undefined);
+      // Cancelled while the finger check was open: the answer is thrown away.
+      if (stay()) void follow(me, p, answer);
     } catch (error) {
       if (!stay()) return;
       yes.disabled = false;
@@ -202,9 +207,38 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
     button("Hear the ending", () => talk(all)),
     yes,
     button("Cancel", () => cancelled(me)),
-    button("Repeat", () => (reader.checked ? announce(all) : talk(all))),
+    button("Repeat", () => talk(all)),
   );
   announce(all);
+}
+
+/** True from the yes until the end is known. Nothing may cover this screen. */
+let busy = false;
+
+function waiting() {
+  busy = true;
+  show("Waiting for Stellar", el("p", {}, "You approved. It cannot be cancelled now. Keep this page open."));
+}
+
+async function follow(me: Saved, p: Plan, answer: Answer) {
+  waiting();
+  announce("Approved. Waiting for Stellar.");
+  let hash: string | undefined;
+  try {
+    hash = await p.finish!(answer, me.pass);
+  } catch (error) {
+    if (!(error instanceof Unsure)) {
+      busy = false;
+      return problem(me, why(error));
+    }
+  }
+  result(me, p, await outcome(me.wallet, p, hash), hash);
+}
+
+async function lookAgain(me: Saved, p: Plan, hash?: string) {
+  waiting();
+  announce("Asking Stellar again.");
+  result(me, p, await outcome(me.wallet, p, hash), hash);
 }
 
 function refusedEarly(me: Saved, p: Plan) {
@@ -215,15 +249,26 @@ function refusedEarly(me: Saved, p: Plan) {
   announce(text);
 }
 
-function result(me: Saved, end: "paid" | "stopped" | "unknown", hash: string, reason?: number) {
-  const text = { paid: "Paid.", stopped: "Stopped. Your money is safe.", unknown: "Stellar has not answered yet. Open the record before you try again." }[end];
-  const link = el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)");
-  show({ paid: "Paid", stopped: "Stopped", unknown: "Not known yet" }[end],
+const ENDS: Record<Outcome, [title: string, text: string]> = {
+  paid: ["Paid", "Paid."],
+  stopped: ["Stopped", "Stopped. Your money is safe."],
+  unmade: ["Not paid", "This payment was not made, and it is now too late for it. Your money is safe."],
+  unknown: ["Not known yet", "Stellar has not answered. This payment may still happen. Do not pay again yet. Check again in five minutes."],
+};
+
+function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
+  busy = false;
+  const [title, text] = ENDS[end];
+  show(title,
     el("p", { className: `sentence ${end}` }, text),
-    ...(end === "stopped" ? [el("p", {}, `${REASONS[reason ?? 0] ?? "Stellar undid the whole payment."} Everything was undone.`)] : []),
-    button("Hear this", () => talk(text)), link, button("Back to my wallet", () => void home(me), true));
+    ...(end === "stopped" ? [el("p", {}, `${REASONS[p.reason ?? 0] ?? "Stellar undid the whole payment."} Everything was undone.`)] : []),
+    ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
+    button("Hear this", () => talk(text)),
+    ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []),
+    button("Back to my wallet", () => void home(me), end !== "unknown"));
   announce(text);
-  talk(text);
+  // Only for somebody who already chose our voice, so that it never talks over a screen reader.
+  if (voiceUsed && !reader.checked) speak(text, voiceFailed);
 }
 
 function problem(me: Saved | null, text: string) {
@@ -265,7 +310,12 @@ reader.addEventListener("change", () => {
   hush();
   announce(reader.checked ? "Our voice is off." : "Our voice is on.");
 });
-addEventListener("hashchange", () => { takeRequest(); if (waitingRequest) start(); });
+addEventListener("hashchange", () => {
+  takeRequest();
+  if (busy) waitingRequest = "";
+  else if (waitingRequest) start();
+});
+addEventListener("beforeunload", (e) => { if (busy) e.preventDefault(); });
 if (!("PublicKeyCredential" in window)) {
   show("This browser cannot be used", el("p", {}, "VOW needs passkeys. Try Safari or Chrome on a phone with a screen lock."));
 } else {

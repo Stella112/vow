@@ -2,8 +2,9 @@ import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
 
 /** A page with a SIMULATED passkey, that fails on any page error or blocked resource. */
-const test = base.extend<{ page: Page }>({
-  page: async ({ page }, use) => {
+const test = base.extend<{ page: Page; networkFaults: boolean }>({
+  networkFaults: [false, { option: true }],
+  page: async ({ page, networkFaults }, use) => {
     const wrong: string[] = [];
     page.on("pageerror", (e) => wrong.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") wrong.push(m.text()); });
@@ -13,7 +14,7 @@ const test = base.extend<{ page: Page }>({
       options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
     });
     await use(page);
-    expect(wrong).toEqual([]);
+    expect(wrong.filter((w) => !networkFaults || !w.includes("net::ERR_FAILED"))).toEqual([]);
   },
 });
 
@@ -156,4 +157,68 @@ test("scams the wallet never allows, and saying no", async ({ page }) => {
     await page.goto(`/#request=${Buffer.from(bad).toString("base64url")}`);
     await heading(page, "That did not work");
   }
+});
+
+test.describe("the page never says something untrue about money", () => {
+  test.use({ networkFaults: true });
+
+  test("while waiting, and when an answer is lost", async ({ page }) => {
+    await newWallet(page);
+    await askFrom(page);
+    await page.route("**/api/send", async (r) => { await new Promise((d) => setTimeout(d, 4000)); await r.continue(); });
+    await press(page, "Approve this ending");
+    await expect(page.getByRole("status")).toHaveText("Approved. Waiting for Stellar.");
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    // A shop that keeps hold of the window tries to put a second request over the first.
+    await page.evaluate(() => { location.hash = "request=e30"; });
+    await heading(page, "Paid");
+    await press(page, "Back to my wallet");
+    await balance(page, "You have 450 dollars. You have 0 dollars in Demo Savings.");
+    await page.unrouteAll();
+
+    await askFrom(page);
+    await page.route("**/api/send", async (r) => { await r.fetch(); await r.abort(); });
+    await press(page, "Approve this ending");
+    await heading(page, "Paid");
+    await press(page, "Back to my wallet");
+    await balance(page, "You have 400 dollars. You have 0 dollars in Demo Savings.");
+  });
+
+  test("a payment that never reached Stellar is not called paid or stopped", async ({ page }) => {
+    await newWallet(page);
+    await askFrom(page);
+    await page.route("**/api/send", (r) => r.abort());
+    await press(page, "Approve this ending");
+    await heading(page, "Not known yet");
+    await expect(page.locator("main")).toContainText("Do not pay again yet");
+    await press(page, "Check again");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Waiting for Stellar");
+  });
+
+  test("awkward devices and apps", async ({ page }) => {
+    await page.addInitScript(() => { const now = Date.now; Date.now = () => now() + 60_000; });
+    await newWallet(page);
+    // Nothing is saved, so the savings app itself fails. The wallet must not take the credit.
+    await askFrom(page, "Empty the savings");
+    await heading(page, "That did not work");
+    await expect(page.locator("main")).not.toContainText("The wallet refused it");
+    await press(page, "Back to my wallet");
+    await page.getByLabel(/I use a screen reader/).check();
+    await askFrom(page);
+    await heading(page, "How this will end");
+    await page.waitForTimeout(500);
+    await page.evaluate(() => { document.querySelector("#status")!.textContent = ""; });
+    await press(page, "Hear the ending");
+    await expect(page.getByRole("status")).toContainText("Corner Shop gets 50 dollars", { timeout: 3000 });
+  });
+
+  test("a browser that cannot remember does not make wallets", async ({ page }) => {
+    let made = 0;
+    await page.route("**/api/create", (r) => { made++; return r.abort(); });
+    await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error("full"); }; });
+    await page.goto("/");
+    await press(page, "Create my wallet");
+    await expect(page.getByRole("status")).toContainText("cannot remember your wallet");
+    expect(made).toBe(0);
+  });
 });
