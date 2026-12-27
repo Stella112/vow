@@ -8,7 +8,7 @@ You submit this yourself. Fill in every `UNKNOWN` first.
 
 **Links**
 - Code: UNKNOWN, not published yet
-- Live page: https://vow.16-61-50-207.sslip.io
+- Live page: https://vow-wallet.duckdns.org
 - Video: UNKNOWN, not recorded yet
 
 **What it does**

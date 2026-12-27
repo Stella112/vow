@@ -14,7 +14,7 @@ Your phone reads that sentence aloud, and your passkey signs that ending togethe
 
 ## Try it
 
-**Live link:** [vow.16-61-50-207.sslip.io](https://vow.16-61-50-207.sslip.io), with [two demo shops](https://vow-shops.16-61-50-207.sslip.io). Test money only.
+**Live link:** [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), with [two demo shops](https://vow-shops.duckdns.org). Test money only.
 
 **On your computer.** You need [Node.js](https://nodejs.org) 22.18 or newer (tested with 26.4) and Chrome. You do not need Rust.
 

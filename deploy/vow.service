@@ -9,7 +9,7 @@ Wants=network-online.target
 DynamicUser=yes
 WorkingDirectory=/opt/vow
 Environment=NODE_ENV=production PORT=8870
-Environment=VOW_WALLET_URL=https://vow.16-61-50-207.sslip.io VOW_SHOPS_URL=https://vow-shops.16-61-50-207.sslip.io
+Environment=VOW_WALLET_URL=https://vow-wallet.duckdns.org VOW_SHOPS_URL=https://vow-shops.duckdns.org
 # Three throwaway testnet keys. Only root can read the file.
 EnvironmentFile=/etc/vow.env
 ExecStart=/usr/bin/node /opt/vow/server.mjs
