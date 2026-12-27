@@ -121,6 +121,12 @@ fn reader_contract_changed() {
     let steps = vec![&w.e, w.pool(&w.wallet, 3, 300 * U)];
     w.e.register_at(&w.pool_reader, CODE, ());
     w.refused(&steps, &end, No::CodeChanged);
-    w.e.register_at(&w.pool_reader, vow_blend_reader::BlendReader, ());
+    place_at(
+        &w.e,
+        &w.pool_reader,
+        "blend_reader",
+        vow_blend_reader::BlendReader,
+        (),
+    );
     assert_eq!(w.run(&steps, &end), Ok(()));
 }

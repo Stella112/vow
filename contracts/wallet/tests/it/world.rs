@@ -186,6 +186,32 @@ pub fn text(s: &Text) -> String {
     s.to_string()
 }
 
+/// The same tests can run against the built files: VOW_WASM=path/to/target/wasm32v1-none/release
+fn wasm(name: &str) -> Option<std::vec::Vec<u8>> {
+    let folder = std::env::var("VOW_WASM").ok()?;
+    Some(std::fs::read(format!("{folder}/vow_{name}.wasm")).unwrap())
+}
+
+fn place<T, A>(e: &Env, name: &str, native: T, args: A) -> Address
+where
+    T: soroban_sdk::testutils::Register,
+    A: soroban_sdk::ConstructorArgs,
+{
+    let at = Address::generate(e);
+    place_at(e, &at, name, native, args)
+}
+
+pub fn place_at<T, A>(e: &Env, at: &Address, name: &str, native: T, args: A) -> Address
+where
+    T: soroban_sdk::testutils::Register,
+    A: soroban_sdk::ConstructorArgs,
+{
+    match wasm(name) {
+        Some(code) => e.register_at(at, code.as_slice(), args),
+        None => e.register_at(at, native, args),
+    }
+}
+
 impl World {
     pub fn new() -> World {
         let e = Env::new_with_config(EnvTestConfig {
@@ -210,14 +236,19 @@ impl World {
             Address::generate(&e),
         );
         let wallet = Address::generate(&e);
-        let savings = e.register(DemoSavings, (thief.clone(), usd.clone()));
+        let savings = place(
+            &e,
+            "demo_savings",
+            DemoSavings,
+            (thief.clone(), usd.clone()),
+        );
         let mut w = World {
             pool: e.register(Pool, ()),
-            pool_reader: e.register(BlendReader, ()),
+            pool_reader: place(&e, "blend_reader", BlendReader, ()),
             any_reader: e.register(AnyReader, ()),
             odd: e.register(Odd, (wallet.clone(),)),
-            shop: e.register(HonestShop, ()),
-            scam: e.register(ScamShop, (thief.clone(),)),
+            shop: place(&e, "honest_shop", HonestShop, ()),
+            scam: place(&e, "scam_shop", ScamShop, (thief.clone(),)),
             key: key(7),
             nonce: Cell::new(1),
             e: e.clone(),
@@ -260,14 +291,7 @@ impl World {
             },
         ];
         let args = (public(&e, &w.key), w.setup(), apps, names);
-        // The same tests can run against the built file: VOW_WASM=path/to/vow_wallet.wasm
-        w.wallet = match std::env::var("VOW_WASM") {
-            Ok(path) => {
-                let wasm = std::fs::read(path).unwrap();
-                e.register_at(&w.wallet, wasm.as_slice(), args)
-            }
-            Err(_) => e.register_at(&w.wallet, Wallet, args),
-        };
+        w.wallet = place_at(&e, &w.wallet, "wallet", Wallet, args);
 
         e.mock_all_auths();
         let mint = |coin: &Address, to: &Address, n: i128| {
