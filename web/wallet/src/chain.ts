@@ -103,6 +103,8 @@ export interface Plan {
   /** What the practice run showed. "blocked": it fails whatever the ending says. Without a `reason`, the other app failed and not the wallet. */
   practice: "same" | "different" | "blocked";
   reason?: number;
+  /** What it did in the practice run that the ending does not allow, in plain words. */
+  tried?: string;
   /** The approved payment number and time limit. */
   id: Uint8Array;
   until: bigint;
@@ -110,6 +112,21 @@ export interface Plan {
   staleAt: number;
   payload?: Uint8Array<ArrayBuffer>;
   finish?: (answer: Answer, pass: string) => Promise<string>;
+}
+
+/** Read from the permissions that the practice run needed, never from the shop's own words. */
+function triedTo(may: May[], end: Ending, wallet: string): string {
+  const calls = may.map((m) => m.values[0]!.context).map(({ contract, fn_name, args }) => ({ contract, fn_name, args: args.map((a) => scValToNative(a) as unknown) }));
+  const sum = (f: string, at: string) => calls.filter((c) => c.contract === at && c.fn_name === f && c.args[0] === wallet).reduce((n, c) => n + (c.args[2] as bigint), 0n);
+  const [taken, most] = [sum("transfer", config.coin), end.coins[0]![1].most_out];
+  const [saved, borrowed] = [sum("withdraw", config.savings), sum("borrow", config.savings)];
+  const stranger = calls.some((c) => c.contract === config.coin && c.fn_name === "transfer" && !end.gets.some((g) => g.who === c.args[1]));
+  return [
+    ...(taken > most ? [`take ${amount(taken)} dollars, not ${amount(most)}`] : []),
+    ...(taken <= most && stranger ? ["send your money to somebody else"] : []),
+    ...(saved ? [`take ${amount(saved)} dollars out of your savings`] : []),
+    ...(borrowed ? [`borrow ${amount(borrowed)} dollars in your name`] : []),
+  ].join(" and ") || "do something the ending does not allow";
 }
 
 const reasonIn = (error: string) => Number(/Error\(Contract, #(7\d\d)\)/.exec(error)?.[1]) || undefined;
@@ -218,7 +235,7 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
     }
     return sendCall(wallet, pass, "run", signedArgs, data, entry);
   };
-  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn((real as rpc.Api.SimulateTransactionErrorResponse).error), ...fixed, payload, finish };
+  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn((real as rpc.Api.SimulateTransactionErrorResponse).error), tried: same ? undefined : triedTo(may, end, wallet), ...fixed, payload, finish };
 }
 
 /** The request may or may not have reached Stellar. */

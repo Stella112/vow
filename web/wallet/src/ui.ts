@@ -35,6 +35,9 @@ export const button = (text: string, click: () => void, important = false) =>
 
 export function announce(text: string) {
   status.textContent = "";
+  // Words that are already on the screen are only for screen readers, so nobody sees them twice.
+  const letters = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "");
+  status.classList.toggle("unseen", letters(main.textContent!).includes(letters(text)));
   // A change after the screen has settled is read out by VoiceOver and TalkBack.
   setTimeout(() => (status.textContent = text), 150);
 }

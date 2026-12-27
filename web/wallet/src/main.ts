@@ -4,6 +4,7 @@ import {
 } from "./chain.ts";
 import { lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
 import { approve, createPasskey, type Answer } from "./passkey.ts";
+import { inTime } from "../../../shared/again.ts";
 import { hush } from "./speech.ts";
 import { announce, button, el, keep, load, now, passkeyId, reader, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import { amount, parseAmount, type Ending } from "./words.ts";
@@ -156,7 +157,7 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
   if (!here()) return;
   if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The other side failed in the practice run, so nothing was sent. A person must be able to hold this test coin.");
 
-  const warning = "Warning. In the practice run, this did not end the way the sentence says. If you approve, the wallet checks the real ending and undoes it if it is different.";
+  const warning = `Warning. In a practice run, this payment tried to ${p.tried}. If you approve, your wallet checks the real ending. If it is not the ending below, all of it is undone.`;
   const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : p.sentence;
   const yes = button(p.practice === "different" ? "Approve this ending anyway" : "Approve this ending", async () => {
     hush();
@@ -204,42 +205,47 @@ async function follow(me: Saved, p: Plan, answer: Answer) {
       return problem(me, why(error));
     }
   }
-  result(me, p, await outcome(me.wallet, p, hash), hash);
+  await result(me, p, await outcome(me.wallet, p, hash), hash);
 }
 
 async function lookAgain(me: Saved, p: Plan, hash?: string) {
   waiting();
   announce("Asking Stellar again.");
-  result(me, p, await outcome(me.wallet, p, hash), hash);
+  await result(me, p, await outcome(me.wallet, p, hash), hash);
 }
 
-function refusedEarly(me: Saved, p: Plan) {
-  const text = "Stopped. Your money is safe.";
-  show("Stopped", el("p", { className: "sentence stopped" }, text),
-    el("p", {}, `${REASONS[p.reason ?? 0] ?? "The practice run did not work."} The wallet refused it in the practice run, so nothing was sent and there is no Stellar record.`),
-    button("Hear this", () => talk(text)), button("Back to my wallet", () => void home(me), true));
-  announce(text);
-}
-
-const ENDS: Record<Outcome, [title: string, text: string]> = {
-  paid: ["Paid", "Paid."],
-  stopped: ["Stopped", "Stopped. Your money is safe."],
-  unmade: ["Not paid", "This payment was not made, and it is now too late for it. Your money is safe."],
-  unknown: ["Not known yet", "Stellar has not answered. This payment may still happen. Do not pay again yet. Check again in five minutes."],
-};
-
-function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
-  now.busy = false;
-  const [title, text] = ENDS[end];
-  show(title,
-    el("p", { className: `sentence ${end}` }, text),
-    ...(end === "stopped" ? [el("p", {}, `${p.reason ? `Reason in the practice run: ${REASONS[p.reason] ?? "not known."}` : "Stellar undid the whole payment."} Everything was undone.`)] : []),
-    ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
+/** The end of a payment: a title, the short truth, and what it means for the owner. */
+function ending(me: Saved, end: Outcome, title: string, short: string, rest: string, ...links: Node[]) {
+  const text = [`${title}.`, short, rest].filter(Boolean).join(" ");
+  show(title, ...(short ? [el("p", { className: `sentence ${end}` }, short)] : []), ...(rest ? [el("p", {}, rest)] : []),
+    ...links.filter((l) => l instanceof HTMLButtonElement),
     button("Hear this", () => talk(text)),
-    ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []),
+    ...links.filter((l) => !(l instanceof HTMLButtonElement)),
     button("Back to my wallet", () => void home(me), end !== "unknown"));
   announce(text);
   talkUnasked(text);
+}
+
+function refusedEarly(me: Saved, p: Plan) {
+  ending(me, "stopped", "Stopped", "Your money is safe.", `${REASONS[p.reason ?? 0] ?? "The practice run did not work."} Your wallet refused it in a practice run, so nothing was sent and there is no Stellar record.`);
+}
+
+const ENDS: Record<Outcome, [title: string, short: string]> = {
+  paid: ["Paid", ""],
+  stopped: ["Stopped", "Your money is safe."],
+  unmade: ["Not paid", "It is now too late for this payment. Your money is safe."],
+  unknown: ["Not known yet", "Stellar has not answered. This payment may still happen. Do not pay again yet. Check again in five minutes."],
+};
+
+async function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
+  const [title, short] = ENDS[end];
+  // Fresh from Stellar, so that the owner hears that the money is really still there.
+  const m = end === "unknown" || hidden() ? null : await inTime(money(me.wallet), 5_000).catch(() => null);
+  now.busy = false;
+  const why = end !== "stopped" ? [] : [p.tried ? `In the practice run, this payment tried to ${p.tried}. That is not what you approved, so all of it was undone.` : "All of it was undone."];
+  ending(me, end, title, short, [...why, ...(m ? [balanceText(m)] : [])].join(" "),
+    ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
+    ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []));
 }
 
 function problem(me: Saved | null, text: string) {

@@ -10,3 +10,4 @@
 - Saying what a Blend share is worth in coins
 - A time limit inside the contract for approvals of changes, not only for payments
 - Asking two Stellar servers, so that one dishonest server cannot mislead the page
+- Sentences in Nigerian Pidgin, Yoruba, Igbo and Hausa, written by the contract and checked by native speakers

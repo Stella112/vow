@@ -36,3 +36,4 @@ All made on 27 December 2026.
 | After a lost answer the fee payer never makes a second transaction | The first one may already have been counted |
 | Built contracts are kept in `deployments/wasm` | A judge can try VOW without installing Rust |
 | `VOW_WAIT_SECONDS` shortens the waits, for tests only | Waiting 1 or 3 days cannot be tested. The normal page always uses 1 and 3 days |
+| The page picks the most natural English voice on the device, a Nigerian one first | The first British voice sounded robotic. Edge offers natural Nigerian voices. Online voices send the sentence to the browser's maker |

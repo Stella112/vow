@@ -33,7 +33,7 @@ h1:focus { outline: none; }
 .sentence { font-size: 1.6rem; line-height: 1.4; font-weight: 600; margin: 0 0 1.5rem; overflow-wrap: anywhere; }
 .alarm { border-left: 0.4rem solid var(--alarm); padding-left: 0.9rem; color: var(--alarm); font-weight: 600; }
 .paid { color: var(--good); }
-.stopped { color: var(--alarm); }
+.stopped { color: var(--good); }
 button, .button {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.4rem; margin: 0 0 0.9rem;
   padding: 0.6rem 1rem; font: inherit; font-weight: 700; text-align: center; text-decoration: none;
@@ -51,6 +51,7 @@ input[type="text"] {
 .check { display: flex; align-items: center; gap: 0.8rem; min-height: 3rem; }
 .check input { width: 1.8rem; height: 1.8rem; flex: none; accent-color: var(--main); }
 #status { min-height: 1.5em; font-weight: 600; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 footer { border-top: 2px solid var(--line); margin-top: 1.5rem; padding-top: 0.75rem; }
 a { color: var(--main); }
 a.plain { display: inline-block; padding: 0.7rem 0; }

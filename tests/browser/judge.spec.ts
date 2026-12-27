@@ -70,7 +70,7 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
   await expect(page.getByRole("button", { name: "Approve this ending" })).toBeFocused();
   await page.keyboard.press("Enter");
   await heading(page, "Paid");
-  await expect(page.getByRole("status")).toHaveText("Paid.");
+  await expect(page.getByRole("status")).toHaveText("Paid. You have 450 dollars. You have 0 dollars in Demo Savings.");
   await accessible(page);
   console.log("PAID   ", await page.getByRole("link", { name: /Stellar record/ }).getAttribute("href"));
   await press(page, "Back to my wallet");
@@ -80,14 +80,19 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
 test("scams that reach the ledger are stopped there", async ({ page }) => {
   await newWallet(page);
   await deposit(page);
-  for (const trick of ["Take 100 more than the price", "Empty the savings", "Borrow in your name"]) {
+  for (const [trick, tried] of [
+    ["Take 100 more than the price", "take 150 dollars, not 50"],
+    ["Empty the savings", "take 100 dollars out of your savings"],
+    ["Borrow in your name", "borrow 100 dollars in your name"],
+  ] as const) {
     await askFrom(page, trick);
     await heading(page, "Be careful");
+    await expect(page.locator(".alarm")).toContainText(`In a practice run, this payment tried to ${tried}.`);
     await expect(page.locator("#sentence")).toHaveText("Lucky Shop gets 50 dollars. You pay at most 50 dollars and keep at least 250. Nothing else changes.");
     if (trick.startsWith("Take")) await accessible(page);
     await press(page, "Approve this ending anyway");
     await heading(page, "Stopped");
-    await expect(page.getByRole("status")).toHaveText("Stopped. Your money is safe.");
+    await expect(page.getByRole("status")).toHaveText(`Stopped. Your money is safe. In the practice run, this payment tried to ${tried}. That is not what you approved, so all of it was undone. You have 300 dollars. You have 200 dollars in Demo Savings.`);
     if (trick.startsWith("Take")) await accessible(page);
     const link = (await page.getByRole("link", { name: /Stellar record/ }).getAttribute("href"))!;
     console.log("STOPPED", trick, link);
@@ -118,6 +123,7 @@ test("scams the wallet never allows, and saying no", async ({ page }) => {
   }
   await askFrom(page, "Send the money to somebody else");
   await heading(page, "Be careful");
+  await expect(page.locator(".alarm")).toContainText("tried to send your money to somebody else.");
   await press(page, "Cancel");
   await expect(page.getByRole("status")).toHaveText(/Cancelled|You have 500/);
   // The shop asks 50 but the owner agreed to 40.
