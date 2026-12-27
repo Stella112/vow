@@ -17,6 +17,8 @@ const calls: Record<string, object> = {
   other: trick(2),
   savings: trick(3),
   borrow: trick(4),
+  code: { to: config.switchShop, f: "checkout", args: [me, coin, { i128: PRICE }] },
+  fake: { to: config.fakeCoin, f: "transfer", args: [me, { address: config.scamShop }, { i128: PRICE }] },
   permission: { to: config.coin, f: "approve", args: [me, { address: config.thief }, { i128: "4000000000" }, { u32: 4_000_000_000 }] },
 };
 

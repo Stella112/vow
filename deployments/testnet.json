@@ -1,31 +1,36 @@
 {
   "network": "Stellar testnet",
-  "when": "2026-12-27T01:09:13.806Z",
+  "when": "2026-12-27T15:34:44.752Z",
   "passkey": "SIMULATED by a software key",
   "coin": "VUSD, a test coin worth nothing",
   "site": "localhost",
   "contracts": {
-    "wallet": "CBYXTCMZUN4BRH3XGP6K6NQ2WHQLQUAFHNMYW33KSATK4HRM5BWBQQMD",
+    "wallet": "CCOW2TGHQ6CRVW2XGACW7GRV3YBBYG4FFMQRH675NGJ6FP7MW2F3ZL33",
     "coin": "CDB2VHONKTORCHKKHWD7LUQUJ7Y2VE6WHIT5LUHFFYPHYSCBEDYFVENL",
-    "demo_savings": "CAABP2E6TTHVOO735M6DLOQZPXZ555AA4TYIGFBQLH4WMR2ELV674MXT",
-    "honest_shop": "CC46GH56DZ7BBAXIA6KV2FWDOBGE4E6TX4CGQYJEZZIY6KU6JPTBN4UC",
-    "scam_shop": "CAW52RJ64HMR2753KRHKXUWLOF2CIQ7QLDTRSPNAJO7FAQC6SDHR7VJT"
+    "demo_savings": "CCGTIXFCSG4QF3DMHL5F6IEUUIX4SRAN5GZCXTFHECFPTQLI734IDK4M",
+    "honest_shop": "CCL5FELTAZMJIAU2ONUU3H6VICTV3IOWVSHPBHME5JBJ7RCGLZOWS7KI",
+    "scam_shop": "CDLYOWHKHCCR5VJNQY7BJLQSUTZVSAN775QC7UFGYSPVFPSUAKIOY6ZX",
+    "switcher": "CB6RJAJLWVR2VBPLAXHM57V5TXBD2HVVAAWV4HWUTUEYYGQ4KGO3KN6I",
+    "switch_shop": "CAWKFNBLKHSHM66TIBHNIIBG4TYFFTXE37XE3PQ6ELQA73HFQUWNRH4Y",
+    "fake_coin": "CAWN3DBID2WDLFU7225BYTDAK6VGV3F5UBYFLH5S5LKJ6FOKMD33B3SO"
   },
   "wasm": {
-    "wallet": "01ab95cb986f11f6d32c56b5e4268026273c1e345374ff38873745f8cf46a9dc",
-    "demo_savings": "707562a478e6155a906493f8e2cf1e322069bb7d202c29cd9e534646d481e7d5",
+    "wallet": "ad1a5cbba326ec077a33e4db2816b6a84c97b7061f6043326bbdbd28d161188f",
     "honest_shop": "9f131e6ff605da802da036644570de554865cdf9eacd8c76ddbf7213421b2284",
-    "scam_shop": "48c148446290a8955594aef810644c58258abdc7b159650e66247253b342a70f"
+    "scam_shop": "48c148446290a8955594aef810644c58258abdc7b159650e66247253b342a70f",
+    "demo_savings": "707562a478e6155a906493f8e2cf1e322069bb7d202c29cd9e534646d481e7d5",
+    "demo_switcher": "f0ab4a7c88ae540c90d95a2cca9ec608f5a17cd6bf20585cb77329d1193919f2",
+    "demo_greedy_shop": "b94b10933bff8f19e6e089014a927c0ac754825f857473cf23d2eab339613f7b"
   },
   "setup": {
     "name": "Owner puts 200 in Demo Savings",
-    "link": "https://stellar.expert/explorer/testnet/tx/a9982e30202e6758089a0cc0a201f1183b4aaec8a79e21595f422da61a7ba6c2"
+    "link": "https://stellar.expert/explorer/testnet/tx/cda867a2d45985bb2ac5cb1cc6fcac879f97b581e96e46edf16fb6107317da8c"
   },
   "results": [
     {
       "name": "Honest: pay Corner Shop 50",
       "result": "PAID",
-      "sentence": "Corner Shop gets 50 dollars. You keep at least 450 dollars. Nothing else changes.",
+      "sentence": "Corner Shop gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes.",
       "before": {
         "inHand": "500",
         "saved": "200",
@@ -38,13 +43,20 @@
         "owed": "0",
         "thiefHas": "0"
       },
-      "ledger": 6462012,
-      "link": "https://stellar.expert/explorer/testnet/tx/9e89014291448c18e13c8175061f12b6960fc82adf19f6080749cb20a93dd0e7"
+      "ledger": 6472391,
+      "cost": {
+        "work": 8379880,
+        "readBytes": 144,
+        "writeBytes": 648,
+        "transactionBytes": 3432,
+        "feePaidStroops": "126988"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/363db21cc0e0855b623f19bcf2e51b91dbfaf0ee5f34d914ac0a1cf808bd01fe"
     },
     {
       "name": "Scam: takes 100 more than the price",
-      "result": "STOPPED by the wallet, Error(Contract, #704) = DifferentEnding",
-      "sentence": "Lucky Shop gets 50 dollars. You keep at least 400 dollars. Nothing else changes.",
+      "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
+      "sentence": "Lucky Shop gets 50 dollars. You pay at most 50 dollars and keep at least 400. Nothing else changes.",
       "before": {
         "inHand": "450",
         "saved": "200",
@@ -57,13 +69,13 @@
         "owed": "0",
         "thiefHas": "0"
       },
-      "ledger": 6462014,
-      "link": "https://stellar.expert/explorer/testnet/tx/5d07c8dec39d1eea70c6006f67350de4c8e9595f1a17c2f0dfe4be1fc613e29f"
+      "ledger": 6472393,
+      "link": "https://stellar.expert/explorer/testnet/tx/3cb7dcff0035eee3c1073cae0b1fec035cf2aa5295b290273efe15948a830993"
     },
     {
       "name": "Scam: empties the savings",
-      "result": "STOPPED by the wallet, Error(Contract, #704) = DifferentEnding",
-      "sentence": "Lucky Shop gets 50 dollars. You keep at least 400 dollars. Nothing else changes.",
+      "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
+      "sentence": "Lucky Shop gets 50 dollars. You pay at most 50 dollars and keep at least 400. Nothing else changes.",
       "before": {
         "inHand": "450",
         "saved": "200",
@@ -76,13 +88,13 @@
         "owed": "0",
         "thiefHas": "0"
       },
-      "ledger": 6462016,
-      "link": "https://stellar.expert/explorer/testnet/tx/158402650ab0023766a1c8623810c020660505ed5940b07cd5bc7cef4c76bf96"
+      "ledger": 6472395,
+      "link": "https://stellar.expert/explorer/testnet/tx/573e60ab3c2dd4b6e2819b378dd6acc0273c73e14ffef11719c53a3e3ed1dac3"
     },
     {
       "name": "Scam: borrows in the owner's name",
-      "result": "STOPPED by the wallet, Error(Contract, #704) = DifferentEnding",
-      "sentence": "Lucky Shop gets 50 dollars. You keep at least 400 dollars. Nothing else changes.",
+      "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
+      "sentence": "Lucky Shop gets 50 dollars. You pay at most 50 dollars and keep at least 400. Nothing else changes.",
       "before": {
         "inHand": "450",
         "saved": "200",
@@ -95,8 +107,46 @@
         "owed": "0",
         "thiefHas": "0"
       },
-      "ledger": 6462018,
-      "link": "https://stellar.expert/explorer/testnet/tx/c911190a72a2b7ac556797adb1fa39708b08eda70a4578b1b4a8bbc0b6867db8"
+      "ledger": 6472397,
+      "link": "https://stellar.expert/explorer/testnet/tx/35818c0978f1576ff9c03fd7d85ea90f3cde9cc054e2cc5b0f8f09611a9ce369"
+    },
+    {
+      "name": "Scam: 100 salary lands after the yes and a hidden step takes it",
+      "result": "STOPPED by the wallet, error 719 = TooMuchOut. Sent on purpose to show the refusal",
+      "sentence": "Lucky Shop gets 50 dollars. You pay at most 50 dollars and keep at least 400. Nothing else changes.",
+      "before": {
+        "inHand": "550",
+        "saved": "200",
+        "owed": "0",
+        "thiefHas": "0"
+      },
+      "after": {
+        "inHand": "550",
+        "saved": "200",
+        "owed": "0",
+        "thiefHas": "0"
+      },
+      "ledger": 6472401,
+      "link": "https://stellar.expert/explorer/testnet/tx/09fd20c08d936ed092d1cddcbbd6f585f7468a3f32e0b51f059c97fc21ce0221"
+    },
+    {
+      "name": "Scam: the shop's owner switches its code after the yes (real shared code, protocol 28)",
+      "result": "STOPPED by the wallet, error 707 = CodeChanged. Sent on purpose to show the refusal",
+      "sentence": "Changing Shop gets 50 dollars. You pay at most 50 dollars and keep at least 400. Nothing else changes.",
+      "before": {
+        "inHand": "550",
+        "saved": "200",
+        "owed": "0",
+        "thiefHas": "0"
+      },
+      "after": {
+        "inHand": "550",
+        "saved": "200",
+        "owed": "0",
+        "thiefHas": "0"
+      },
+      "ledger": 6472404,
+      "link": "https://stellar.expert/explorer/testnet/tx/f69bcca760b3b817b3f460a9761d104f25f3abf8b22b6d8576eee23e608176b0"
     }
   ]
 }

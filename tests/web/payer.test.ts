@@ -1,0 +1,75 @@
+// The fee payer must refuse all of this before it ever signs. No network is needed.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import config from "../../shared/config.json" with { type: "json" };
+import { handle, tooMany } from "../../server/payer.ts";
+
+const env = { DEPLOYER_SECRET: Keypair.random().secret(), ISSUER_SECRET: Keypair.random().secret() };
+const wallet = StrKey.encodeContract(Buffer.alloc(32, 7));
+const other = StrKey.encodeContract(Buffer.alloc(32, 8));
+const one = nativeToScVal(1, { type: "u32" });
+let visitor = 0;
+
+function entry({ who = wallet, at = "", f = "cancel", args = [one], v2 = true, source = false, sub = false } = {}) {
+  const call = (name: string): xdr.SorobanAuthorizedInvocation => new xdr.SorobanAuthorizedInvocation({
+    function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: new Address(at || who).toScAddress(), functionName: name, args })),
+    subInvocations: sub && name === f ? [call("sub")] : [],
+  });
+  const c = new xdr.SorobanAddressCredentials({ address: new Address(who).toScAddress(), nonce: 1n, signatureExpirationLedger: 9, signature: xdr.ScVal.scvVoid() });
+  const credentials = source ? xdr.SorobanCredentials.sorobanCredentialsSourceAccount()
+    : v2 ? xdr.SorobanCredentials.sorobanCredentialsAddressV2(c) : xdr.SorobanCredentials.sorobanCredentialsAddress(c);
+  return new xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: call(f) }).toXdr("base64");
+}
+const data = (fee = 100n, work = 1000) => new SorobanDataBuilder().setResources(work, 0, 0).setResourceFee(fee).build().toXdr("base64");
+const good = () => ({ wallet, f: "cancel", args: [one.toXdr("base64")], auth: entry(), data: data() }) as Record<string, unknown>;
+
+async function ask(body: unknown, { origin = "https://wallet.example", path = "/api/send", method = "POST" } = {}) {
+  const request = new Request(`https://wallet.example${path}`, { method, headers: { origin }, body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined });
+  const reply = await handle(request, env, `visitor ${visitor++}`);
+  const text = await reply.text();
+  assert.ok(!text.includes(env.DEPLOYER_SECRET) && !text.includes(env.ISSUER_SECRET), "a secret leaked");
+  return [reply.status, JSON.parse(text).error as string] as const;
+}
+
+test("refuses everything that is not one signed call to a wallet", async () => {
+  const cases: [string, Record<string, unknown>, string][] = [
+    ["the payer's own authority", { auth: entry({ source: true }) }, "Wrong kind of approval"],
+    ["the old signature type", { auth: entry({ v2: false }) }, "Wrong kind of approval"],
+    ["somebody else's approval", { auth: entry({ who: other }) }, "Somebody else's approval"],
+    ["an approval for another contract", { auth: entry({ at: other }) }, "Approval for a different call"],
+    ["an approval for another function", { auth: entry({ f: "propose" }) }, "Approval for a different call"],
+    ["changed arguments", { args: [nativeToScVal(2, { type: "u32" }).toXdr("base64")] }, "Approval for a different call"],
+    ["a second call hidden inside", { auth: entry({ sub: true }) }, "Approval for more than one call"],
+    ["no approval", { auth: undefined }, "Missing approval"],
+    ["an approval where none belongs", { f: "apply" }, "This call takes no approval"],
+    ["a function outside the list", { f: "transfer" }, "Not an allowed call"],
+    ["an account as wallet", { wallet: Keypair.random().publicKey() }, "Not a wallet"],
+    ["a high fee", { data: data(30_000_001n) }, "Fee too high"],
+    ["a negative fee", { data: data(-1n) }, "Fee too high"],
+    ["too much work", { data: data(1n, 100_000_001) }, "Too much work"],
+    ["rubbish", { auth: "rubbish" }, "The fee payer could not do that"],
+  ];
+  for (const [name, change, wanted] of cases) assert.deepEqual(await ask({ ...good(), ...change }), [400, wanted], name);
+});
+
+test("refuses other sites, other methods, other paths, big and broken bodies", async () => {
+  assert.equal((await ask(good(), { origin: "https://evil.example" }))[0], 403);
+  assert.equal((await ask(good(), { origin: "" }))[0], 403);
+  assert.equal((await ask(null, { method: "GET" }))[0], 405);
+  assert.equal((await ask(good(), { path: "/api/secret" }))[0], 404);
+  assert.equal((await ask("x".repeat(60_001)))[0], 413);
+  assert.deepEqual(await ask("{"), [400, "Not JSON"]);
+  assert.deepEqual(await ask({ key: "AAAA" }, { path: "/api/create" }), [400, "Bad passkey"]);
+});
+
+test("limits how often somebody may ask", () => {
+  for (let i = 0; i < 3; i++) assert.equal(tooMany("a", 3, 1000), false);
+  assert.equal(tooMany("a", 3, 1000), true);
+  assert.equal(tooMany("b", 3, 1000), false);
+  assert.equal(tooMany("a", 3, 62_000), false);
+});
+
+test("the public settings hold no secret", () => {
+  assert.ok(!/\bS[A-Z2-7]{55}\b/.test(JSON.stringify(config)));
+});

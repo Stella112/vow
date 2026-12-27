@@ -56,6 +56,7 @@ fn spoiled_answers_move_no_money() {
         Lie::WrongKey,
         Lie::HighS,
         Lie::OtherWallet,
+        Lie::OtherNetwork,
     ] {
         assert_eq!(
             w.run_with(&w.yes(&steps, &end, lie), &steps, &end),
@@ -64,6 +65,7 @@ fn spoiled_answers_move_no_money() {
         assert_eq!(w.see(), was);
     }
     for good in [Lie::None, Lie::OldSignatureType] {
+        let end = w.end(Some(0), &[(&w.ada, 50 * U)]);
         assert_eq!(w.run_with(&w.yes(&steps, &end, good), &steps, &end), Ok(()));
     }
 }

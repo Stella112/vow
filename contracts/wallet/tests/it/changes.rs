@@ -230,3 +230,32 @@ fn asking_again_starts_the_wait_again() {
     w.later(1);
     assert_eq!(w.client().try_finish_recovery(), Err(Ok(No::MustWait)));
 }
+
+#[test]
+fn yes_given_before_the_rules_changed() {
+    let mut w = World::new();
+    let steps = vec![&w.e, w.send(&w.usd, &w.ada, 50 * U)];
+    let end = |w: &World| w.end(Some(0), &[(&w.ada, 50 * U)]);
+    // A name.
+    let other = Address::generate(&w.e);
+    let id = w.propose(&named(&w, &other, "Bola")).unwrap();
+    w.later(CHANGE_WAIT);
+    let old = end(&w);
+    w.client().apply(&id);
+    w.refused(&steps, &old, No::OldRules);
+    // An app.
+    let id = w.propose(&Change::RemoveApp(w.shop.clone())).unwrap();
+    w.later(CHANGE_WAIT);
+    let old = end(&w);
+    w.client().apply(&id);
+    w.refused(&steps, &old, No::OldRules);
+    // The owner's key.
+    let new = key(21);
+    ask_recovery(&w, &public(&w.e, &new));
+    w.later(RECOVERY_WAIT);
+    let old = end(&w);
+    w.client().finish_recovery();
+    w.key = new;
+    w.refused(&steps, &old, No::OldRules);
+    assert_eq!(w.run(&steps, &end(&w)), Ok(()));
+}

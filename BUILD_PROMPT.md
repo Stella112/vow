@@ -8,14 +8,14 @@ If this file is saved in the project, read it fully before every session. If any
 
 ## 0. The product
 
-**One line:** a talking wallet on Stellar. You hear how a payment will end, you approve that ending with your finger or face, and if anything else would happen, no money moves.
+**One line:** a talking wallet on Stellar. You hear how a payment will end, you approve that ending with your finger or face, and if the result breaks it, the payment is cancelled.
 
 **Problem:** blind people often need someone else to read a payment for them, and that person can lie. Crypto users approve code they cannot read. A warning or preview is only a guess.
 
 **The core rule, which every decision must protect:**
 > The owner signs an ENDING, never a set of instructions. If the real result breaks that ending, the whole transaction is undone. Anything not mentioned must not get worse.
 
-**The spoken sentence is written by the wallet contract from the same ending that is signed.** Example: "Ada gets 50 dollars. You keep at least 450 dollars. Nothing else changes."
+**The spoken sentence is written by the wallet contract from the same ending that is signed.** Example: "Ada gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes."
 
 **The judge must be able to:** close their eyes and pay an honest shop, then open a scam shop, choose a trick, approve it, and lose nothing. Both results must be on Stellar testnet.
 
@@ -23,8 +23,7 @@ If this file is saved in the project, read it fully before every session. If any
 
 Folder `reference/` holds experiments that already passed local tests:
 
-- `vow_wallet`: wallet contract with passkey and site check, app list, savings reader, spoken sentence, named attacks, shared-code attacks and the newer Stellar signature type.
-- `vow_random_attacks`: an older version (no passkey) with the robot that sends 20,000 random requests. Port this robot to the final contract.
+- `vow_wallet`: wallet contract with passkey and site check, app list, savings reader, spoken sentence, payment limits, named attacks, shared-code attacks, and a robot that sends 20,000 random requests with real signature checks. **The robot takes several minutes.** For speed: `CARGO_PROFILE_TEST_OPT_LEVEL=2 CARGO_PROFILE_DEV_OPT_LEVEL=2 cargo test robot -- --nocapture`.
 
 Run them first, one folder at a time, with `cargo test -- --nocapture`. Record the real result. Then build clean contracts in `contracts/`. Reuse the ideas and tests, not the one-line style.
 
@@ -35,7 +34,7 @@ Run them first, one folder at a time, with `cargo test -- --nocapture`. Record t
 4. The savings reader was tested with a pretend app, not with Blend.
 5. The passkey was built by the test, not by a real browser.
 6. Storage lifetime (TTL) is not handled.
-7. The 20,000 random attacks ran before the passkey and the code check before every step were added.
+7. The robot attacks this experiment, not your final contract. Repeat it on the final one.
 8. The contract holds a test-only switch called `old`, used to prove an old hole was real. **Do not carry it into the product.**
 
 ## 2. Strict mandate (never break these)
@@ -109,14 +108,22 @@ After **three different failed attempts** at the same problem, stop. Tell me wha
 | Function | What it must do |
 |---|---|
 | `__constructor` | Store the passkey public key (65 bytes), the hash of the site name (`rpIdHash`), the recovery address, the waiting times, and a first list of apps, coins and names |
-| `run(steps, end)` | Check the owner, the time limit and the ending. List every coin and app involved. Refuse anything unknown. Record the state, run the steps, check the state again, undo everything if the ending is broken |
+| `run(steps, end)` | Check the owner, the time limit, the payment number, the rules number and the ending. List every coin and app involved. Refuse anything unknown. Record the state, run the steps, check the state again, undo everything if the ending is broken |
 | `say(end)` | Return the exact sentence |
-| `propose(change)` / `apply(id)` / `cancel(id)` | Add or remove an app or name. It counts only after a waiting time |
+| `propose(change)` / `apply(id)` / `cancel(id)` | **Gate 8.** Add or remove an app or name. It counts only after a waiting time |
 | `say_change(change)` | Return the sentence for that change |
-| `ask_recovery(new_key)` / `finish_recovery()` / `stop_recovery()` | Recovery address asks, everyone waits, the old key can stop it |
+| `ask_recovery(new_key)` / `finish_recovery()` / `stop_recovery()` | **Gate 8.** Recovery address asks, everyone waits, the old key can stop it |
 | `__check_auth` | Accept only `run`, `propose`, `cancel` and `stop_recovery` on this same contract. Refuse every other call |
 
-**The ending (`End`)** holds: least amount to keep per coin, exact payees and least amount each receives, allowed fall in savings or rise in debt per app, and a time limit of at most 300 seconds.
+**The ending (`End`)** holds:
+- for each coin: the **most that may leave** and the least that must stay. Check both. With only "keep at least 450", a salary that lands after the yes could be taken. A test showed a thief taking 100 that way.
+- exact payees, and the least each receives
+- for each savings or debt position: the limit it must end at **and** the largest change allowed
+- a fresh random **payment number**. The same number can never be paid twice, so a second yes by mistake does nothing. A refused payment does not use up its number
+- the **rules number**. It goes up whenever the owner's key, an app or a name changes, and a yes given under older rules is refused
+- a time limit of at most 300 seconds, checked by the contract
+
+For an ordinary payment, the page sets "most that may leave" to exactly the total of the payees. Coins not mentioned may not fall at all.
 
 **For each app** the wallet stores: allowed function names, whether it is a coin, its decimals, its code fingerprint, and an optional reader contract.
 
@@ -126,6 +133,8 @@ After **three different failed attempts** at the same problem, stop. Tell me wha
 - Store the code fingerprint of the reader contract too. A swapped reader could lie about savings.
 - Endings are **"at least"**, never "exactly". With an exact ending, a stranger could block every payment by sending one tiny coin.
 - The wallet must list calls from the steps **and** from every nested permission in `InvokerContractAuthEntry`.
+- **The wallet never gives a standing permission** (allowance). Then no old permission can be used later.
+- `run` must never become "run anything". It accepts only known apps and their listed functions.
 - Never allow `approve`, contract creation or a call to the wallet itself through `run`.
 - Refuse the same coin and payee written twice, and a payee that is the wallet itself.
 - A state that cannot be read means refuse.
@@ -137,10 +146,11 @@ After **three different failed attempts** at the same problem, stop. Tell me wha
 ### 4.2 Reader contract for Blend
 - Turns `get_positions(address)` into numbers that may not fall (supply, collateral) and numbers that may not rise (debt).
 - Blend keeps **shares**, stored in maps by reserve number. Compare shares, not a price.
-- Read the real code first: https://github.com/blend-capital/blend-contracts-v2 (`pool/src/contract.rs`, `pool/src/pool/user.rs`). `submit` has a `to` address, which is why a hidden withdrawal can go to a thief.
+- Read the real code first: https://github.com/blend-capital/blend-contracts-v2 (`pool/src/contract.rs`, `pool/src/pool/user.rs`). `submit(from, spender, to, requests)` has a `to` address, which is why a hidden withdrawal can go to a thief. Allow only `submit`. Never allow `submit_with_allowance`, `flash_loan` or `claim`.
 - Get testnet addresses from https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json . Check on-chain that they exist before you use them.
 
 ### 4.3 Demo contracts
+- **Shared-code trick, using Stellar protocol 28 for real:** a demo app deployed with `ContractExecutable::ExternalRef`, whose code owner switches it to a second uploaded program while its address stays the same. VOW must refuse. Do not fake this with a version number.
 - Honest shop and scam shop contracts. The scam tricks: take more, pay someone else, give a fake coin with the same name, hide a permission, empty savings, borrow in the owner's name.
 - One small savings app of our own, clearly labelled as a demo, in case Blend testnet is down.
 
@@ -164,7 +174,7 @@ Two separate pages from the wallet page. A shop sends a request (steps only). **
 A small server with a throwaway testnet key that pays network fees. It must accept only calls to `run`, `propose`, `cancel` and recovery functions of our own wallet contracts, limit the fee and the request rate, and never be able to change what the owner signed.
 
 ## 5. Not allowed in this build
-Many separate contracts (registry, vault, guard and policy contracts), a second approval device, delegated signers and separate savings accounts. They are good ideas for `docs/LATER.md`, not for this deadline.
+Replacing the contract's sentence with words written by the page (writing it in the contract is cheap: a full payment used about 1% of Stellar's work limit). Many separate contracts (registry, vault, guard and policy contracts), a second approval device, delegated signers and separate savings accounts. They are good ideas for `docs/LATER.md`, not for this deadline.
 
 Also not allowed: an AI model writing or changing the spoken sentence, mainnet, real USDC, offline payments, AI agents, chat, a token, swaps beyond one demo, a browser extension, native apps, extra languages, an "advanced mode" that skips checks, a generic dashboard.
 
@@ -232,15 +242,20 @@ Testnet is reset from time to time. Keep one script that rebuilds and redeploys 
 11. **Amounts:** use whole base units (`bigint`, `i128`), never decimal floats. Test 0, 1, the largest value and 7 decimals.
 12. **Newer signature type:** use `SOROBAN_CREDENTIALS_ADDRESS_V2` (protocol 27, CAP-71-02). It signs a different payload that includes the wallet address. Read it with the SDK's V2 accessor, not the old one, and sign the matching payload. Guide: https://stellar.github.io/js-stellar-sdk/guides/00-protocol-27-soroban-auth/
 13. **The permission tree is not a full list of what runs.** It shows only calls that ask for permission. So the wallet needs all three: allowed apps, code fingerprints and the ending check.
-14. **What the code check cannot do:** it cannot see code swapped inside one single call, or deeper contracts that an app uses. The ending check is what protects the owner there. Say so in the README.
+14. **Links for refused attacks:** an attack already fails in the dry run, so normal tools never send it and there is no link. To get a real failed transaction, take the resources and footprint from a dry run that passes, then sign and send the attack. Label it "sent on purpose to show the refusal".
+15. **Refused still costs a network fee.** Our fee payer pays it. Say "your money is safe", not "nothing was charged".
+16. **No blanket fake approvals.** `mock_all_auths()` may be used only to set up a test. Turn it off before the action being tested, or the test proves nothing.
+17. **What the code check cannot do:** it cannot see code swapped inside one single call, or deeper contracts that an app uses. The ending check is what protects the owner there. Say so in the README.
 
 ## 8. Tests that must pass
 
-**Named attacks, each with its own test:** website changes payee, website changes amount, fake coin with the same name, hidden `approve`, savings sent to a thief, loan in the owner's name, rewards claimed to a thief, strangely named permission, controller changed, app code changed, shared code changed by its owner, code swapped then swapped back inside one payment, reader contract changed, unknown app, wallet calls itself, same payee twice, payee gets 1 less, old yes, yes used twice, ending changed after signing, wrong site, page on a sub-address of our site, signature made for another wallet, phone not unlocked, wrong key, app added without waiting, recovery stopped by the old key.
+**Named attacks, each with its own test:** website changes payee, website changes amount, fake coin with the same name, hidden `approve`, savings sent to a thief, loan in the owner's name, rewards claimed to a thief, strangely named permission, controller changed, app code changed, shared code changed by its owner, code swapped then swapped back inside one payment, reader contract changed, unknown app, wallet calls itself, same payee twice, payee gets 1 less, old yes, yes used twice, same payment number twice, yes given before the rules changed, salary landing after the yes and a hidden step taking it, savings falling more than the sentence said, ending changed after signing, signature for another network, wrong site, page on a sub-address of our site, signature made for another wallet, phone not unlocked, wrong key, app added without waiting, recovery stopped by the old key.
 
-**Honest flows:** pay a person, pay a shop, put money in savings, take own savings out, add a person after waiting, recover a lost phone.
+The last two attacks (app added without waiting, recovery stopped by the old key) belong to Gate 8.
 
-**Random attacks:** at least 20,000 random requests against the **final** contract, with a fixed seed. Count how many go through. An independent check, not the contract's own logic, must confirm that no approved ending was broken. If zero honest requests go through, the test is useless and must be fixed.
+**Honest flows:** retry after a refused payment, pay a person, pay a shop, put money in savings, take own savings out, add a person after waiting, recover a lost phone.
+
+**Random attacks:** at least 20,000 random requests against the **final** contract, with a fixed seed, real signature checks, and money sometimes arriving just before the payment. Count how many go through. An independent check, not the contract's own logic, must confirm that no approved ending was broken. If zero honest requests go through, the test is useless and must be fixed.
 
 **Browser tests:** Playwright with a virtual passkey for the full honest and scam flows, plus an automated accessibility check. A virtual passkey is `SIMULATED`, not a real device.
 
@@ -249,18 +264,19 @@ Testnet is reset from time to time. Keep one script that rebuilds and redeploys 
 | Gate | Finished only when |
 |---|---|
 | **0. Truth check** | Reference tests ran. Tools verified. Project files created |
-| **1. Contract** | All rules in 4.1, named attacks and honest flows pass. WASM builds |
+| **1. Core contract** | `__constructor`, `run`, `say` and `__check_auth` pass all their attacks and honest flows. First apps and names come from the constructor. WASM builds |
 | **2. Random attacks** | 20,000 random requests, zero broken endings |
-| **3. Testnet** | **STOP: ask me.** Then deploy. One honest payment and at least three refused attacks have links |
+| **3. Testnet** | **STOP: ask me.** Then deploy. One honest payment and at least three refused attacks have links. **One of them is the shared-code trick.** Record work used, bytes read and written, transaction size and real fee |
 | **4. Real passkey** | Wallet created and payment approved in a real browser. **STOP: I test on my iPad and phone** |
 | **5. Talking page and shops** | Judge flow works from start to finish, using only the page |
-| **6. Blend** | Savings theft refused against real Blend testnet. If Blend is unusable, show proof and use our labelled savings demo |
+| **6. Blend** | Savings theft refused against real Blend testnet. If Blend is unusable, or this takes more than four hours, show proof and use our labelled savings demo |
 | **7. Accessibility** | Automated check passes. I complete a payment with eyes closed and VoiceOver on |
-| **8. Release** | Section 14 is complete |
+| **8. People and lost phone** | `propose`, `apply`, `cancel` and recovery work. Run every attack and the robot again, then redeploy |
+| **9. Release** | Section 14 is complete |
 
 ## 10. What we may and may not claim
 - **May say:** "If the ending you approved is broken, a supported transaction is undone."
-- **Must say:** a hacked phone can lie, approving a scammer by choice is not stopped, each app must be described first, the contract is not audited.
+- **Must say:** we cannot see everything that runs on the blockchain, a refused payment can still cost a network fee, a hacked phone can lie, approving a scammer by choice is not stopped, each app must be described first, the contract is not audited.
 - **Must not say:** first in the world. Stacks has a similar built-in check, and Solana has Lighthouse.
 - Do not say a blind person tested it unless one really did and agreed.
 
@@ -296,14 +312,14 @@ Also prepare `docs/SUBMISSION.md` (text for the form) and `docs/VIDEO.md` (a scr
 
 | When (Lagos) | Must be true |
 |---|---|
-| Sunday night | Gates 1 and 2 passed |
-| Monday afternoon | Gate 3 passed, passkey working |
-| Monday night | Gates 4 and 5 passed |
+| Sunday night | Gates 1 to 3 passed |
+| Monday afternoon | Gate 4 passed, talking page started |
+| Monday night | Gates 5 and 6 passed, then 7 and 8 on Tuesday morning |
 | Tuesday 12:00 | Feature freeze. Only fixes after this |
 | Tuesday 16:00 | README, video and submission text ready. Clean-clone test passed |
 | Tuesday 18:00 | Submitted, three hours early |
 
-If you fall behind, cut in this order: Blend, then rewards demo, then extra shop designs. **Never cut:** the contract checks, the spoken sentence, the passkey, one honest and one refused testnet payment.
+If you fall behind, cut in this order: Gate 8 (then hide those screens and say "a lost phone means a lost test wallet" in the README), then extra shop designs, then real Blend. **Never cut:** the contract checks, the shared-code trick, the spoken sentence, the passkey, one honest and one refused testnet payment.
 
 ## 14. Final definition of finished
 

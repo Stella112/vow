@@ -131,6 +131,7 @@ pub enum Lie {
     WrongKey,
     HighS,
     OtherWallet,
+    OtherNetwork,
 }
 
 pub struct World {
@@ -476,13 +477,17 @@ impl World {
     pub fn end(&self, keep_usd: Option<i128>, gets: &[(&Address, i128)]) -> End {
         let e = &self.e;
         let mut end = End {
+            id: self.number(),
+            rules: self.client().rules(),
             coins: Map::new(e),
             gets: Vec::new(e),
             lines: Vec::new(e),
             until: e.ledger().timestamp() + 120,
         };
         if let Some(n) = keep_usd {
-            end.coins.set(self.usd.clone(), n);
+            let have = TokenClient::new(e, &self.usd).balance(&self.wallet);
+            let most_out = (have - n).max(0);
+            end.coins.set(self.usd.clone(), Keep { least: n, most_out });
         }
         for (who, amount) in gets {
             end.gets.push_back(Get {
@@ -494,13 +499,36 @@ impl World {
         end
     }
 
+    /// A line that allows exactly the change from today's number to `amount`.
     pub fn line(&self, app: &Address, id: u32, debt: bool, amount: i128) -> Line {
+        let now = self.see();
+        let was = match (*app == self.pool, debt) {
+            (false, false) => now.saved,
+            (false, true) => now.owed,
+            (true, false) => now.pool_saved,
+            (true, true) => now.pool_owed,
+        };
+        let change = if debt { amount - was } else { was - amount };
         Line {
             app: app.clone(),
             id,
             debt,
             amount,
+            by: change.max(0),
         }
+    }
+
+    /// A new payment number.
+    pub fn number(&self) -> BytesN<32> {
+        let n = self.nonce.replace(self.nonce.get() + 1);
+        self.sha(&n.to_be_bytes())
+    }
+
+    /// Money that lands from outside, such as a salary.
+    pub fn gift(&self, n: i128) {
+        self.e.mock_all_auths();
+        StellarAssetClient::new(&self.e, &self.usd).mint(&self.wallet, &n);
+        self.e.set_auths(&[]);
     }
 
     // ----- signing: what a phone and a browser would do -----
@@ -568,7 +596,10 @@ impl World {
             }),
             sub_invocations: Default::default(),
         };
-        let network_id = xdr::Hash(e.ledger().network_id().to_array());
+        let network_id = xdr::Hash(match lie {
+            Lie::OtherNetwork => [9; 32],
+            _ => e.ledger().network_id().to_array(),
+        });
         let old = lie == Lie::OldSignatureType;
         let preimage = if old {
             xdr::HashIdPreimage::SorobanAuthorization(xdr::HashIdPreimageSorobanAuthorization {

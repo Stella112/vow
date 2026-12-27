@@ -1,8 +1,12 @@
 // A second, separate writer of the sentence. The page refuses if it and the contract disagree.
 export interface Ending {
-  coins: [string, bigint][];
+  /** A fresh random payment number. The wallet never pays the same one twice. */
+  id: Uint8Array;
+  /** The rules the owner approved under. */
+  rules: number;
+  coins: [string, { least: bigint; most_out: bigint }][];
   gets: { coin: string; who: string; amount: bigint }[];
-  lines: { app: string; id: number; debt: boolean; amount: bigint }[];
+  lines: { app: string; id: number; debt: boolean; amount: bigint; by: bigint }[];
   until: bigint;
 }
 
@@ -23,8 +27,10 @@ export function parseAmount(text: string, decimals = 7): bigint | null {
 export function sentence(end: Ending, name: (address: string) => string): string {
   return [
     ...end.gets.map((g) => `${name(g.who)} gets ${amount(g.amount)} ${name(g.coin)}. `),
-    ...end.coins.map(([coin, least]) => `You keep at least ${amount(least)} ${name(coin)}. `),
-    ...end.lines.map((l) => `Your ${l.debt ? "debt" : "savings"} number ${l.id} in ${name(l.app)} may ${l.debt ? "rise" : "fall"} to ${amount(l.amount)}. `),
+    ...end.coins.map(([coin, k]) => `You pay at most ${amount(k.most_out)} ${name(coin)} and keep at least ${amount(k.least)}. `),
+    ...end.lines.map((l) => l.debt
+      ? `Your debt number ${l.id} in ${name(l.app)} ends at ${amount(l.amount)} or less, and rises by at most ${amount(l.by)}. `
+      : `Your savings number ${l.id} in ${name(l.app)} end at ${amount(l.amount)} or more, and fall by at most ${amount(l.by)}. `),
     "Nothing else changes.",
   ].join("");
 }

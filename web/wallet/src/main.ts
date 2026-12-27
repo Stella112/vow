@@ -1,5 +1,5 @@
 import {
-  config, createWallet, money, outcome, payee, paymentEnding, plan, readRequest, savingEnding,
+  config, createWallet, money, outcome, paymentEnding, plan, readRequest, savingEnding,
   type Money, type Plan, type Step,
 } from "./chain.ts";
 import { approve, createPasskey } from "./passkey.ts";
@@ -22,8 +22,9 @@ const passkeyId = (s: Saved) => Uint8Array.from(atob(s.passkey), (c) => c.charCo
 // ----- small helpers -----
 
 type Child = Node | string;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: Child[]) {
-  const node = Object.assign(document.createElement(tag), props);
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
   node.append(...children);
   return node;
 }
@@ -63,6 +64,9 @@ const REASONS: Record<number, string> = {
   705: "It uses an app or coin your wallet does not know.",
   706: "It asks for something your wallet never allows.",
   707: "An app changed its code since your wallet met it.",
+  719: "More would have left than you approved.",
+  720: "Your wallet's rules changed after you approved.",
+  721: "This payment was already made.",
   708: "It would hand control of an app to somebody else.",
 };
 
@@ -142,7 +146,7 @@ function request(me: Saved, step: Step) {
     }
     void ready(me, step, (m) => paymentEnding(step, n, m), n);
   };
-  const form = el("form", { onsubmit: (e) => { e.preventDefault(); next(); } },
+  const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
     el("label", { htmlFor: "price" }, "What price did you agree to, in dollars?"),
     el("p", { id: "price-help", className: "note" }, "The shop does not tell the wallet the price. You do."),
     input,

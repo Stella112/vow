@@ -1,7 +1,7 @@
 //! Runs the steps and proves that the ending the owner approved is the ending that happened.
 use crate::{
     book,
-    types::{End, No, Step},
+    types::{End, Keep, Line, No, Step},
 };
 use soroban_sdk::{
     auth::InvokerContractAuthEntry, contracttype, Address, Env, Error, Map, Symbol, Val, Vec,
@@ -96,29 +96,48 @@ fn allow_nested(
     Ok(())
 }
 
-fn promised(end: &End, app: &Address, id: u32, debt: bool) -> Option<i128> {
+fn promised(end: &End, app: &Address, id: u32, debt: bool) -> Option<Line> {
     end.lines
         .iter()
         .find(|l| l.app == *app && l.id == id && l.debt == debt)
-        .map(|l| l.amount)
+}
+
+/// Both limits count: where it must end, and how far it may move.
+fn check(ends_right: bool, moved_little: bool) -> Result<(), No> {
+    if !ends_right {
+        return Err(No::DifferentEnding);
+    }
+    if !moved_little {
+        return Err(No::TooMuchOut);
+    }
+    Ok(())
 }
 
 /// Savings may not fall and debts may not rise, except as far as the ending says.
-fn position_holds(end: &End, app: &Address, was: &Position, now: &Position) -> bool {
-    let kept = was.keep.iter().all(|(id, was)| {
-        now.keep.get(id).unwrap_or(0) >= promised(end, app, id, false).unwrap_or(was)
-    });
-    let owed = now.debt.iter().all(|(id, now)| {
+fn check_position(end: &End, app: &Address, was: &Position, now: &Position) -> Result<(), No> {
+    for (id, was) in was.keep.iter() {
+        let now = now.keep.get(id).unwrap_or(0);
+        let (least, by) = match promised(end, app, id, false) {
+            Some(line) => (line.amount, line.by),
+            None => (was, 0),
+        };
+        check(now >= least, was - now <= by)?;
+    }
+    for (id, now) in now.debt.iter() {
         let was = was.debt.get(id).unwrap_or(0);
-        now <= promised(end, app, id, true).unwrap_or(was)
-    });
+        let (most, by) = match promised(end, app, id, true) {
+            Some(line) => (line.amount, line.by),
+            None => (was, 0),
+        };
+        check(now <= most, now - was <= by)?;
+    }
     // A floor counts even for savings that did not exist before.
     let floors = end
         .lines
         .iter()
         .filter(|l| l.app == *app && !l.debt)
         .all(|l| now.keep.get(l.id).unwrap_or(0) >= l.amount);
-    kept && owed && floors
+    check(floors, true)
 }
 
 fn check_app(end: &End, was: &Seen, now: &Seen) -> Result<(), No> {
@@ -126,14 +145,13 @@ fn check_app(end: &End, was: &Seen, now: &Seen) -> Result<(), No> {
         return Err(No::ControllerChanged);
     }
     if let (Some(was_n), Some(now_n)) = (was.balance, now.balance) {
-        if now_n < end.coins.get(was.at.clone()).unwrap_or(was_n) {
-            return Err(No::DifferentEnding);
-        }
+        let keep = end.coins.get(was.at.clone()).unwrap_or(Keep {
+            least: was_n,
+            most_out: 0,
+        });
+        check(now_n >= keep.least, was_n - now_n <= keep.most_out)?;
     }
-    if !position_holds(end, &was.at, &was.position, &now.position) {
-        return Err(No::DifferentEnding);
-    }
-    Ok(())
+    check_position(end, &was.at, &was.position, &now.position)
 }
 
 pub fn run(e: &Env, steps: &Vec<Step>, end: &End) -> Result<(), No> {

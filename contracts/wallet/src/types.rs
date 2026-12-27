@@ -26,6 +26,9 @@ pub enum No {
     NameTaken = 716,
     MustWait = 717,
     NothingWaiting = 718,
+    TooMuchOut = 719,
+    OldRules = 720,
+    AlreadyPaid = 721,
 }
 
 /// One call the wallet will make, and the nested calls it permits underneath.
@@ -47,7 +50,16 @@ pub struct Get {
     pub amount: i128,
 }
 
-/// The lowest a saving may end at, or the highest a debt may end at, inside one app.
+/// Two limits for one coin. With only `least`, money that lands after the yes could be taken.
+#[contracttype]
+#[derive(Clone)]
+pub struct Keep {
+    pub least: i128,
+    pub most_out: i128,
+}
+
+/// The lowest a saving may end at, or the highest a debt may end at, inside one app,
+/// and the most it may change by.
 #[contracttype]
 #[derive(Clone)]
 pub struct Line {
@@ -55,14 +67,18 @@ pub struct Line {
     pub id: u32,
     pub debt: bool,
     pub amount: i128,
+    pub by: i128,
 }
 
 /// What the owner approves. Anything not mentioned must not get worse.
 #[contracttype]
 #[derive(Clone)]
 pub struct End {
-    /// The least the owner keeps of each coin.
-    pub coins: Map<Address, i128>,
+    /// A fresh random payment number. The same one is never paid twice.
+    pub id: BytesN<32>,
+    /// The rules number the owner approved under. See `Wallet::rules`.
+    pub rules: u32,
+    pub coins: Map<Address, Keep>,
     pub gets: Vec<Get>,
     pub lines: Vec<Line>,
     pub until: u64,
@@ -160,6 +176,10 @@ pub enum Key {
     Name(Address),
     /// A name in lower case, so that two addresses can never share one.
     Taken(Bytes),
+    /// Goes up whenever the owner's key, an app or a name changes.
+    Rules,
+    /// A payment number that has been used.
+    Paid(BytesN<32>),
     Changes,
     NextChange,
     Recovery,

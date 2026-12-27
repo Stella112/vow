@@ -61,8 +61,8 @@ pub fn read_position(
 /// so an ending that breaks them is never read aloud.
 pub fn check_end(e: &Env, end: &End) -> Result<(), No> {
     let me = e.current_contract_address();
-    for (coin, least) in end.coins.iter() {
-        if !app(e, &coin)?.coin || least < 0 {
+    for (coin, keep) in end.coins.iter() {
+        if !app(e, &coin)?.coin || keep.least < 0 || keep.most_out < 0 {
             return Err(No::BadEnding);
         }
     }
@@ -80,7 +80,7 @@ pub fn check_end(e: &Env, end: &End) -> Result<(), No> {
         }
     }
     for (i, l) in (0u32..).zip(end.lines.iter()) {
-        if app(e, &l.app)?.reader.is_empty() || l.amount < 0 {
+        if app(e, &l.app)?.reader.is_empty() || l.amount < 0 || l.by < 0 {
             return Err(No::BadEnding);
         }
         if end
@@ -211,8 +211,16 @@ fn forget_name(e: &Env, who: &Address) -> Result<(), No> {
     Ok(())
 }
 
+/// Every yes given before this moment stops counting.
+pub fn new_rules(e: &Env) {
+    let store = e.storage().instance();
+    let rules: u32 = store.get(&Key::Rules).unwrap_or(0);
+    store.set(&Key::Rules, &(rules + 1));
+}
+
 /// Makes a change that `check_change` has just accepted.
 pub fn make_change(e: &Env, change: &Change, app: &Vec<App>) -> Result<(), No> {
+    new_rules(e);
     let store = e.storage().instance();
     match change {
         Change::AddApp(new) => {

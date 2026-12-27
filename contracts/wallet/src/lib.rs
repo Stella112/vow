@@ -82,6 +82,16 @@ impl Wallet {
         if end.until > now.saturating_add(LONGEST_YES) {
             return Err(No::TooLong);
         }
+        if end.rules != Self::rules(e.clone()) {
+            return Err(No::OldRules);
+        }
+        // Persistent storage: an old number is archived but never forgotten. If this payment is
+        // refused, writing the number is undone too, so the owner can try again.
+        let paid = Key::Paid(end.id.clone());
+        if e.storage().persistent().has(&paid) {
+            return Err(No::AlreadyPaid);
+        }
+        e.storage().persistent().set(&paid, &true);
         stay_alive(&e);
         guard::run(&e, &steps, &end)
     }
@@ -170,6 +180,7 @@ impl Wallet {
         store.set(&Key::Owner, &ask.key);
         store.remove(&Key::Recovery);
         store.remove(&Key::Changes);
+        book::new_rules(&e);
         stay_alive(&e);
         Ok(())
     }
@@ -186,6 +197,11 @@ impl Wallet {
     }
 
     // What the page needs to show. None of these change anything.
+
+    /// Part of every ending. A yes given under older rules is refused.
+    pub fn rules(e: Env) -> u32 {
+        e.storage().instance().get(&Key::Rules).unwrap_or(0)
+    }
 
     pub fn app(e: Env, at: Address) -> Option<App> {
         e.storage().instance().get(&Key::App(at))

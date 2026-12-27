@@ -90,14 +90,16 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
       app(config.savings, "Demo Savings", ["deposit", "withdraw", "borrow"], false, config.savings),
       app(config.honestShop, "Corner Shop", ["checkout"], false),
       app(config.scamShop, "Lucky Shop", ["checkout"], false),
+      app(config.switchShop, "Changing Shop", ["checkout"], false),
     ],
     names: [],
   });
-  const operation = Operation.createCustomContract({
-    address: new Address(payer.publicKey()),
-    wasmHash: hexBytes(config.walletCode),
-    salt: crypto.getRandomValues(new Uint8Array(32)),
-    constructorArgs,
+  // The demo switcher makes the wallet while the "Changing Shop" is honest, then changes that shop's code.
+  const bytesVal = (b: Uint8Array) => nativeToScVal(b, { type: "bytes" });
+  const operation = Operation.invokeContractFunction({
+    contract: config.switcher,
+    function: "open_wallet",
+    args: [bytesVal(hexBytes(config.walletCode)), bytesVal(crypto.getRandomValues(new Uint8Array(32))), xdr.ScVal.scvVec(constructorArgs)],
   });
   const draft = new TransactionBuilder(await server.getAccount(payer.publicKey()), { fee: BASE_FEE, networkPassphrase: config.passphrase })
     .addOperation(operation).setTimeout(90).build();

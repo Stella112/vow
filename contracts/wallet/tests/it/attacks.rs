@@ -1,7 +1,11 @@
 //! The owner approves "Ada gets 50 dollars. You keep at least 450 dollars. Nothing else
 //! changes." and somebody tries to make something else happen. She holds 500 dollars.
 use crate::world::*;
-use soroban_sdk::{auth, testutils::Address as _, vec, Address, BytesN, Vec};
+use soroban_sdk::{
+    auth,
+    testutils::{Address as _, Ledger as _},
+    vec, Address, BytesN, Vec,
+};
 use vow_scam_shop::Trick;
 use vow_wallet::*;
 
@@ -228,6 +232,18 @@ fn numbers_that_make_no_sense() {
     w.refused(&steps, &w.end(Some(-1), &[]), No::BadEnding);
     w.refused(&steps, &w.end(None, &[(&w.ada, 0)]), No::BadEnding);
     w.refused(&steps, &w.end(None, &[(&w.ada, -5)]), No::BadEnding);
+    let mut end = w.end(Some(0), &[]);
+    let keep = Keep {
+        least: 0,
+        most_out: -1,
+    };
+    end.coins.set(w.usd.clone(), keep);
+    w.refused(&steps, &end, No::BadEnding);
+    let mut end = w.end(None, &[]);
+    let mut line = w.line(&w.savings, 0, false, 0);
+    line.by = -1;
+    end.lines.push_back(line);
+    w.refused(&steps, &end, No::BadEnding);
 }
 
 #[test]
@@ -283,4 +299,52 @@ fn nobody_approved() {
     let result = w.client().try_run(&steps, &pay_ada(&w));
     assert!(result.is_err());
     assert_eq!(w.see().usd, 500 * U);
+}
+
+/// The owner says yes, then her salary lands, and a hidden step takes it.
+#[test]
+fn salary_lands_and_a_hidden_step_takes_it() {
+    let w = World::new();
+    let end = pay_ada(&w);
+    w.gift(100 * U);
+    let steps = vec![
+        &w.e,
+        w.send(&w.usd, &w.ada, 50 * U),
+        w.send(&w.usd, &w.thief, 100 * U),
+    ];
+    w.refused(&steps, &end, No::TooMuchOut);
+}
+
+#[test]
+fn same_payment_number_twice() {
+    let w = World::new();
+    let steps = vec![&w.e, w.send(&w.usd, &w.ada, 50 * U)];
+    let mut end = w.end(Some(400 * U), &[(&w.ada, 50 * U)]);
+    assert_eq!(w.run(&steps, &end), Ok(()));
+    // A second, properly signed yes by mistake.
+    w.refused(&steps, &end, No::AlreadyPaid);
+    // Still refused weeks later, with a new time limit.
+    w.later(20 * 86_400);
+    w.e.ledger().with_mut(|l| l.sequence_number += 20 * 17_280);
+    end.until = w.e.ledger().timestamp() + 120;
+    w.refused(&steps, &end, No::AlreadyPaid);
+}
+
+#[test]
+fn savings_fall_more_than_the_sentence_said() {
+    let w = World::new();
+    // "May fall to 0, by at most 100." She has 200.
+    let mut end = w.end(None, &[]);
+    let mut line = w.line(&w.savings, 0, false, 0);
+    line.by = 100 * U;
+    end.lines.push_back(line);
+    let steps = vec![&w.e, w.withdraw(&w.thief, 100 * U + 1)];
+    w.refused(&steps, &end, No::TooMuchOut);
+    // The same for debt.
+    let mut end = w.end(None, &[]);
+    let mut line = w.line(&w.savings, 0, true, 900 * U);
+    line.by = 100 * U;
+    end.lines.push_back(line);
+    let steps = vec![&w.e, w.borrow(&w.thief, 100 * U + 1)];
+    w.refused(&steps, &end, No::TooMuchOut);
 }

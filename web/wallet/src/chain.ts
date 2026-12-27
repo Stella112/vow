@@ -16,7 +16,7 @@ type Arg = { address: string } | { i128: string } | { u32: number };
 /** What a shop may send: one call, nothing else. No sentence, no ending, no permissions. */
 export interface Step { to: string; f: string; args: Arg[] }
 type May = { tag: "Contract"; values: [{ context: { contract: string; fn_name: string; args: xdr.ScVal[] }; sub_invocations: May[] }] };
-export interface Money { inHand: bigint; saved: bigint; owed: bigint }
+export interface Money { inHand: bigint; saved: bigint; owed: bigint; rules: number }
 
 export function readRequest(text: string): Step {
   const step = JSON.parse(text) as Step;
@@ -51,37 +51,43 @@ async function read(at: string, f: string, args: xdr.ScVal[]) {
 const address = (a: string) => new Address(a).toScVal();
 
 export async function money(wallet: string): Promise<Money> {
-  const [coin, position] = await Promise.all([
+  const [coin, position, rules] = await Promise.all([
     read(config.coin, "balance", [address(wallet)]),
     read(config.savings, "look", [address(config.savings), address(wallet)]),
+    read(wallet, "rules", []),
   ]);
   const first = (m: Map<number, bigint> | Record<string, bigint>) => BigInt((m instanceof Map ? m.get(0) : m[0]) ?? 0);
-  return { inHand: BigInt(coin.value), saved: first(position.value.keep), owed: first(position.value.debt) };
+  return { inHand: BigInt(coin.value), saved: first(position.value.keep), owed: first(position.value.debt), rules: Number(rules.value) };
 }
 
 /** The payee, worked out from the call itself: the person in a transfer, else the app that is called. */
-export function payee(step: Step): string {
+function payee(step: Step): string {
   const to = step.args[1];
   return step.to === config.coin && step.f === "transfer" && to && "address" in to ? to.address : step.to;
 }
 
-const soon = () => BigInt(Math.floor(Date.now() / 1000) + 280);
+/** What every ending has: a new payment number, today's rules and a time limit under five minutes. */
+const fresh = (now: Money) => ({
+  id: crypto.getRandomValues(new Uint8Array(32)),
+  rules: now.rules,
+  until: BigInt(Math.floor(Date.now() / 1000) + 280),
+});
 
 export function paymentEnding(step: Step, expected: bigint, now: Money): Ending {
   return {
-    coins: [[config.coin, now.inHand - expected]],
+    ...fresh(now),
+    coins: [[config.coin, { least: now.inHand - expected, most_out: expected }]],
     gets: [{ coin: config.coin, who: payee(step), amount: expected }],
     lines: [],
-    until: soon(),
   };
 }
 
 export function savingEnding(amount: bigint, now: Money): Ending {
   return {
-    coins: [[config.coin, now.inHand - amount]],
+    ...fresh(now),
+    coins: [[config.coin, { least: now.inHand - amount, most_out: amount }]],
     gets: [],
-    lines: [{ app: config.savings, id: 0, debt: false, amount: now.saved + amount }],
-    until: soon(),
+    lines: [{ app: config.savings, id: 0, debt: false, amount: now.saved + amount, by: 0n }],
   };
 }
 
@@ -133,8 +139,9 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
 
   // 2. A practice run that allows everything, only to learn what the call needs. It is never signed or sent.
   const open: Ending = {
-    coins: [[config.coin, 0n]], gets: [], until: end.until,
-    lines: [{ app: config.savings, id: 0, debt: false, amount: 0n }, { app: config.savings, id: 0, debt: true, amount: MOST }],
+    ...end,
+    coins: [[config.coin, { least: 0n, most_out: MOST }]], gets: [],
+    lines: [{ app: config.savings, id: 0, debt: false, amount: 0n, by: MOST }, { app: config.savings, id: 0, debt: true, amount: MOST, by: MOST }],
   };
   const look = await simulate(wallet, "run", args(open, []));
   if (!rpc.Api.isSimulationSuccess(look)) return { sentence: ours, practice: "blocked", reason: reasonIn(look.error), staleAt };
@@ -161,7 +168,8 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
   const payload = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
 
   const finish = async (answer: Answer) => {
-    const type = { authenticator_data: ["symbol", "bytes"], client_data: ["symbol", "bytes"], signature: ["symbol", "bytes"] };
+    const field: ["symbol", "bytes"] = ["symbol", "bytes"];
+    const type = { authenticator_data: field, client_data: field, signature: field };
     const entry = approval(nativeToScVal(answer, { type }));
     const checked = await simulate(wallet, "run", signedArgs, [entry]);
     let data: xdr.SorobanTransactionData;

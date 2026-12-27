@@ -11,7 +11,7 @@ fn the_sentence_from_the_plan() {
     println!("{said}");
     assert_eq!(
         said,
-        "Ada gets 50 dollars. You keep at least 450 dollars. Nothing else changes."
+        "Ada gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes."
     );
 }
 
@@ -28,10 +28,18 @@ fn amounts_are_spoken_exactly() {
         (100 * U, "100"),
         (i128::MAX, "17014118346046923173168730371588.4105727"),
     ] {
-        let sentence = text(&w.client().say(&w.end(Some(n), &[])));
+        let mut end = w.end(None, &[]);
+        let keep = Keep {
+            least: n,
+            most_out: n,
+        };
+        end.coins.set(w.usd.clone(), keep);
+        let sentence = text(&w.client().say(&end));
         assert_eq!(
             sentence,
-            format!("You keep at least {said} dollars. Nothing else changes.")
+            format!(
+                "You pay at most {said} dollars and keep at least {said}. Nothing else changes."
+            )
         );
     }
 }
@@ -61,9 +69,11 @@ fn every_field_that_can_hurt_is_said() {
         endings.push(end);
     };
     let get = |end: &End| end.gets.get_unchecked(0);
-    add(&|end| end.coins.set(w.usd.clone(), 0));
-    add(&|end| end.coins.set(w.points.clone(), 0));
-    add(&|end| end.coins = soroban_sdk::map![&w.e, (w.points.clone(), 450 * U)]);
+    let keep = |least: i128, most_out: i128| Keep { least, most_out };
+    add(&|end| end.coins.set(w.usd.clone(), keep(449 * U, 50 * U)));
+    add(&|end| end.coins.set(w.usd.clone(), keep(450 * U, 51 * U)));
+    add(&|end| end.coins.set(w.points.clone(), keep(0, 0)));
+    add(&|end| end.coins = soroban_sdk::map![&w.e, (w.points.clone(), keep(450 * U, 50 * U))]);
     add(&|end| end.coins = soroban_sdk::Map::new(&w.e));
     add(&|end| {
         end.gets.set(
@@ -97,6 +107,16 @@ fn every_field_that_can_hurt_is_said() {
     add(&|end| end.lines.set(0, w.line(&w.savings, 1, false, 100 * U)));
     add(&|end| end.lines.set(0, w.line(&w.savings, 0, true, 100 * U)));
     add(&|end| end.lines.set(0, w.line(&w.savings, 0, false, 99 * U)));
+    for by in [0, 7] {
+        add(&|end| {
+            let line = end.lines.get_unchecked(0);
+            end.lines.set(0, Line { by, ..line });
+        });
+        add(&|end| {
+            let line = w.line(&w.savings, 0, true, 100 * U);
+            end.lines.set(0, Line { by, ..line });
+        });
+    }
     add(&|end| end.lines = vec![&w.e]);
     let said: BTreeSet<String> = endings
         .iter()

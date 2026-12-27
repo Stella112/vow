@@ -87,11 +87,14 @@ pub fn ending(e: &Env, end: &End) -> Result<String, No> {
         name(e, &mut out, &g.coin);
         out.extend_from_slice(b". ");
     }
-    for (coin, least) in end.coins.iter() {
-        out.extend_from_slice(b"You keep at least ");
-        amount(&mut out, least, book::app(e, &coin)?.decimals);
+    for (coin, keep) in end.coins.iter() {
+        let decimals = book::app(e, &coin)?.decimals;
+        out.extend_from_slice(b"You pay at most ");
+        amount(&mut out, keep.most_out, decimals);
         out.push_back(b' ');
         name(e, &mut out, &coin);
+        out.extend_from_slice(b" and keep at least ");
+        amount(&mut out, keep.least, decimals);
         out.extend_from_slice(b". ");
     }
     for line in end.lines.iter() {
@@ -103,12 +106,15 @@ pub fn ending(e: &Env, end: &End) -> Result<String, No> {
         number(&mut out, line.id.into());
         out.extend_from_slice(b" in ");
         name(e, &mut out, &line.app);
+        out.extend_from_slice(if line.debt { b" ends at " } else { b" end at " });
+        let decimals = book::app(e, &line.app)?.decimals;
+        amount(&mut out, line.amount, decimals);
         out.extend_from_slice(if line.debt {
-            b" may rise to "
+            b" or less, and rises by at most "
         } else {
-            b" may fall to "
+            b" or more, and fall by at most "
         });
-        amount(&mut out, line.amount, book::app(e, &line.app)?.decimals);
+        amount(&mut out, line.by, decimals);
         out.extend_from_slice(b". ");
     }
     out.extend_from_slice(b"Nothing else changes.");

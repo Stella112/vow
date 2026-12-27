@@ -1,7 +1,6 @@
 use crate::world::*;
 use soroban_sdk::{
     testutils::{storage::Instance as _, Ledger as _},
-    token::StellarAssetClient,
     vec,
 };
 use vow_wallet::*;
@@ -64,9 +63,7 @@ fn stranger_sends_a_tiny_coin_first() {
     let steps = vec![&w.e, w.send(&w.usd, &w.ada, 50 * U)];
     let end = w.end(Some(450 * U), &[(&w.ada, 50 * U)]);
     let yes = w.yes(&steps, &end, Lie::None);
-    w.e.mock_all_auths();
-    StellarAssetClient::new(&w.e, &w.usd).mint(&w.wallet, &1);
-    w.e.set_auths(&[]);
+    w.gift(1);
     assert_eq!(w.run_with(&yes, &steps, &end), Ok(()));
     assert_eq!(w.see().usd, 450 * U + 1);
 }
@@ -85,4 +82,17 @@ fn storage_lives_longer_and_cost_is_known() {
     let cost = w.e.cost_estimate().resources().instructions;
     println!("honest payment: {cost} instructions");
     assert_eq!(ttl(), 90 * 17_280);
+}
+
+#[test]
+fn retry_after_a_refused_payment() {
+    let w = World::new();
+    let steps = vec![&w.e, w.send(&w.usd, &w.ada, 50 * U)];
+    let mut end = w.end(Some(450 * U), &[(&w.ada, 51 * U)]);
+    w.refused(&steps, &end, No::DifferentEnding);
+    let mut get = end.gets.get_unchecked(0);
+    get.amount = 50 * U;
+    end.gets.set(0, get);
+    // The same payment number: a refusal did not use it up.
+    assert_eq!(w.run(&steps, &end), Ok(()));
 }

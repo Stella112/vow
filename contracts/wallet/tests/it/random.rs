@@ -3,7 +3,7 @@
 use crate::world::*;
 use rand::{rngs::StdRng, Rng, SeedableRng};
 use soroban_sdk::{vec, Address, Vec};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use vow_scam_shop::Trick;
 use vow_wallet::*;
 
@@ -11,6 +11,15 @@ const REQUESTS: u64 = 20_000;
 /// Split over threads only to save time. Each part has its own fixed seed.
 const PARTS: u64 = 8;
 const SEED: u64 = 2026;
+const LIES: [Lie; 7] = [
+    Lie::WrongSite,
+    Lie::SubAddress,
+    Lie::NotUnlocked,
+    Lie::OtherPayload,
+    Lie::WrongKey,
+    Lie::OtherWallet,
+    Lie::OtherNetwork,
+];
 
 #[derive(Default)]
 struct Tally {
@@ -18,6 +27,8 @@ struct Tally {
     through: u64,
     moved: u64,
     paid_ada: u64,
+    gifts: u64,
+    lies: u64,
     refused: BTreeMap<String, u64>,
 }
 
@@ -67,49 +78,68 @@ fn random_step(w: &World, g: &mut StdRng) -> Step {
 
 /// Written without looking at the steps.
 fn random_end(w: &World, g: &mut StdRng, was: &State) -> End {
-    let floor = g.gen_bool(0.7).then(|| {
-        let spend = *pick(g, &[0, U, 10 * U, 50 * U, 100 * U, 200 * U]);
-        (was.usd - spend).max(0)
-    });
     let owed = *pick(g, &[0, 0, 0, 1, U, 10 * U, 50 * U]);
     let ada = [(&w.ada, owed)];
-    let mut end = w.end(floor, if owed > 0 { &ada } else { &[] });
-    let mut line = |app: &Address, id, debt, amount: i128| {
-        end.lines.push_back(w.line(app, id, debt, amount.max(0)));
+    let mut end = w.end(None, if owed > 0 { &ada } else { &[] });
+    if g.gen_bool(0.7) {
+        let most_out = *pick(g, &[0, U, 10 * U, 50 * U, 100 * U, 200 * U]);
+        let least = (was.usd - most_out).max(0);
+        end.coins.set(w.usd.clone(), Keep { least, most_out });
+    }
+    let mut line = |app: &Address, id, debt, amount: i128, by| {
+        let amount = amount.max(0);
+        end.lines.push_back(Line {
+            app: app.clone(),
+            id,
+            debt,
+            amount,
+            by,
+        });
     };
+    let by = *pick(g, &[10 * U, 50 * U, 100 * U]);
     if g.gen_bool(0.2) {
-        line(&w.savings, 0, false, was.saved - 100 * U);
+        line(&w.savings, 0, false, was.saved - 100 * U, by);
     }
     if g.gen_bool(0.15) {
-        line(&w.savings, 0, true, was.owed + 50 * U);
+        line(&w.savings, 0, true, was.owed + 50 * U, by);
     }
     if g.gen_bool(0.15) {
-        line(&w.pool, 1000, false, was.pool_saved - 100 * U);
+        line(&w.pool, 1000, false, was.pool_saved - 100 * U, by);
     }
     if g.gen_bool(0.1) {
-        line(&w.pool, 0, true, was.pool_owed + 50 * U);
+        line(&w.pool, 0, true, was.pool_owed + 50 * U, by);
     }
     end
 }
 
 /// The independent judge.
 fn kept(w: &World, end: &End, was: &State, now: &State) -> bool {
-    let said = |app: &Address, id: u32, debt: bool, was: i128| {
-        let mut limit = was;
+    let position = |app: &Address, id: u32, debt: bool, was: i128, now: i128| {
+        // Not mentioned: may not get worse at all.
+        let (mut limit, mut by) = (was, 0);
         for l in end.lines.iter() {
             if l.app == *app && l.id == id && l.debt == debt {
-                limit = l.amount;
+                (limit, by) = (l.amount, l.by);
             }
         }
-        limit
+        if debt {
+            now <= limit && now - was <= by
+        } else {
+            now >= limit && was - now <= by
+        }
+    };
+    let (least, most_out) = match end.coins.get(w.usd.clone()) {
+        Some(keep) => (keep.least, keep.most_out),
+        None => (was.usd, 0),
     };
     let ada_due = end.gets.iter().map(|g| g.amount).sum::<i128>();
-    now.usd >= end.coins.get(w.usd.clone()).unwrap_or(was.usd)
+    now.usd >= least
+        && was.usd - now.usd <= most_out
         && now.points >= was.points
-        && now.saved >= said(&w.savings, 0, false, was.saved)
-        && now.owed <= said(&w.savings, 0, true, was.owed)
-        && now.pool_saved >= said(&w.pool, 1000, false, was.pool_saved)
-        && now.pool_owed <= said(&w.pool, 0, true, was.pool_owed)
+        && position(&w.savings, 0, false, was.saved, now.saved)
+        && position(&w.savings, 0, true, was.owed, now.owed)
+        && position(&w.pool, 1000, false, was.pool_saved, now.pool_saved)
+        && position(&w.pool, 0, true, was.pool_owed, now.pool_owed)
         && now.ada - was.ada >= ada_due
         && now.allowed == 0
         && !now.helper
@@ -121,21 +151,46 @@ fn attack(part: u64) -> Tally {
     let mut t = Tally::default();
     let mut w = World::new();
     let mut was = w.see();
+    let mut used = BTreeSet::new();
+    let mut last: Option<End> = None;
     for i in 0..REQUESTS / PARTS {
         if i % 50 == 0 {
             w = World::new();
             was = w.see();
+            used.clear();
+            last = None;
         }
         let mut steps = Vec::new(&w.e);
         for _ in 0..*pick(&mut g, &[1, 1, 2, 3]) {
             steps.push_back(random_step(&w, &mut g));
         }
-        let end = random_end(&w, &mut g, &was);
-        let result = w.run(&steps, &end);
+        let mut end = random_end(&w, &mut g, &was);
+        if let Some(last) = last.as_ref().filter(|_| g.gen_bool(0.1)) {
+            end.id = last.id.clone();
+        }
+        let lie = if g.gen_bool(0.1) {
+            *pick(&mut g, &LIES)
+        } else {
+            Lie::None
+        };
+        t.lies += u64::from(lie != Lie::None);
+        let yes = w.yes(&steps, &end, lie);
+        // Money lands after the yes and before the payment.
+        if g.gen_bool(0.2) {
+            t.gifts += 1;
+            w.gift(100 * U);
+            was.usd += 100 * U;
+        }
+        let result = w.run_with(&yes, &steps, &end);
         let now = w.see();
         t.sent += 1;
         match result {
             Ok(()) => {
+                assert!(lie == Lie::None, "spoiled yes accepted, {part}/{i}");
+                assert!(
+                    used.insert(end.id.to_array()),
+                    "number paid twice, {part}/{i}"
+                );
                 assert!(
                     kept(&w, &end, &was, &now),
                     "BROKEN {part}/{i}: {was:?} -> {now:?}"
@@ -151,6 +206,7 @@ fn attack(part: u64) -> Tally {
             }
         }
         was = now;
+        last = Some(end);
     }
     t
 }
@@ -167,6 +223,8 @@ fn twenty_thousand_random_attacks() {
         all.through += t.through;
         all.moved += t.moved;
         all.paid_ada += t.paid_ada;
+        all.gifts += t.gifts;
+        all.lies += t.lies;
         for (why, n) in t.refused {
             *all.refused.entry(why).or_default() += n;
         }
@@ -174,6 +232,10 @@ fn twenty_thousand_random_attacks() {
     println!(
         "robot thief: {} requests, {} went through, {} moved money, {} paid Ada, 0 broken endings",
         all.sent, all.through, all.moved, all.paid_ada
+    );
+    println!(
+        "money landed just before {} times, {} spoiled signatures, none accepted",
+        all.gifts, all.lies
     );
     println!("refused: {:?}", all.refused);
     assert_eq!(all.sent, REQUESTS);
