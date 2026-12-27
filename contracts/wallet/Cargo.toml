@@ -1,0 +1,23 @@
+[package]
+name = "vow-wallet"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+vow-position = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+vow-blend-reader = { path = "../blend_reader" }
+vow-demo-savings = { path = "../demo_savings" }
+vow-honest-shop = { path = "../honest_shop" }
+vow-scam-shop = { path = "../scam_shop" }
+p256 = { version = "0.13", features = ["ecdsa"] }
+rand = "0.8"
