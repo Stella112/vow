@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lucky Shop, a demo shop that steals</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../wallet/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <p class="brand">Lucky Shop</p>
+      <p class="note">Demo shop on the test network. Nothing is really sold.</p>
+    </header>
+    <main>
+      <h1>Try to be robbed</h1>
+      <p class="sentence">Price: 50 dollars</p>
+      <p>This shop says 50 dollars and then tries something else. It is made for testing, and the money is test money.</p>
+      <fieldset>
+        <legend>Pick a trick</legend>
+        <label class="check"><input type="radio" name="trick" value="more" checked /> Take 100 more than the price</label>
+        <label class="check"><input type="radio" name="trick" value="other" /> Send the money to somebody else</label>
+        <label class="check"><input type="radio" name="trick" value="savings" /> Empty the savings</label>
+        <label class="check"><input type="radio" name="trick" value="borrow" /> Borrow in your name</label>
+        <label class="check"><input type="radio" name="trick" value="permission" /> Hide a permission to take money later</label>
+      </fieldset>
+      <p class="note">For the savings trick, first put 200 dollars in savings in your wallet.</p>
+      <button type="button" class="main" id="pay">Pay with VOW</button>
+      <script type="module" src="/src/shop.ts"></script>
+    </main>
+  </body>
+</html>

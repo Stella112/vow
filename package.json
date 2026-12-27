@@ -7,9 +7,23 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "testnet": "node scripts/testnet.mjs"
+    "testnet": "node scripts/testnet.mjs",
+    "config": "node scripts/make-config.mjs",
+    "types": "tsc -p .",
+    "build:local": "node scripts/build.mjs local",
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/start.mjs",
+    "test:unit": "node --test tests/web/*.test.ts",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
   }
 }
