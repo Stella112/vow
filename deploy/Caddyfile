@@ -1,0 +1,9 @@
+# VOW (Stellar hackathon, TESTNET only). One small program on 127.0.0.1:8870 serves both names.
+vow.16-61-50-207.sslip.io, vow-shops.16-61-50-207.sslip.io {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 100KB
+	}
+	reverse_proxy 127.0.0.1:8870
+}

@@ -7,7 +7,7 @@ import { handle, type Env } from "./server/payer.ts";
 
 const LOCAL = { wallet: "http://localhost:5173", shops: "http://localhost:5174" };
 
-/** Runs the same fee payer code that Cloudflare would run. */
+/** Runs the same fee payer code as server/main.ts. */
 function feePayer(env: Env): Connect.NextHandleFunction {
   return (req: IncomingMessage, res: ServerResponse, next) => {
     if (!req.url?.startsWith("/api/")) return next();
@@ -33,7 +33,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const local = command === "serve" || isPreview || process.env.VOW_LOCAL === "1";
   const urls = local ? LOCAL : { wallet: process.env.VOW_WALLET_URL, shops: process.env.VOW_SHOPS_URL };
   if (!urls.wallet || !urls.shops) throw new Error("Set VOW_WALLET_URL and VOW_SHOPS_URL, or VOW_LOCAL=1");
-  // The same security headers as on Cloudflare.
+  // The same security headers as server/main.ts.
   const headers = Object.fromEntries(readFileSync(resolve(root, "public/_headers"), "utf8").split("\n").filter((l) => /^ {2}\S/.test(l)).map((l) => [l.slice(2, l.indexOf(":")), l.slice(l.indexOf(":") + 2).trim()]));
   const pages = site === "shops" ? ["index", "honest", "scam"] : ["index"];
   const port = site === "shops" ? 5174 : 5173;

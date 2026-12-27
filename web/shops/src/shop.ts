@@ -22,8 +22,11 @@ const calls: Record<string, object> = {
   permission: { to: config.coin, f: "approve", args: [me, { address: config.thief }, { i128: "4000000000" }, { u32: 4_000_000_000 }] },
 };
 
-document.querySelector("#pay")!.addEventListener("click", () => {
+const pay = document.querySelector<HTMLButtonElement>("#pay")!;
+pay.addEventListener("click", () => {
   const picked = document.querySelector<HTMLInputElement>("input[name=trick]:checked")?.value ?? "honest";
   const text = btoa(JSON.stringify(calls[picked])).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   location.href = `${WALLET}/#request=${text}`;
 });
+// Off until now, so that a press on a slow connection is never lost.
+pay.disabled = false;

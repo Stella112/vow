@@ -1,0 +1,29 @@
+# /etc/systemd/system/vow.service
+[Unit]
+Description=VOW wallet, demo shops and fee payer (Stellar TESTNET only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Its own user with no rights, made by systemd. It can read /opt/vow and write nowhere.
+DynamicUser=yes
+WorkingDirectory=/opt/vow
+Environment=NODE_ENV=production PORT=8870
+Environment=VOW_WALLET_URL=https://vow.16-61-50-207.sslip.io VOW_SHOPS_URL=https://vow-shops.16-61-50-207.sslip.io
+# Three throwaway testnet keys. Only root can read the file.
+EnvironmentFile=/etc/vow.env
+ExecStart=/usr/bin/node /opt/vow/server.mjs
+Restart=always
+RestartSec=3
+# Shared server: VOW may never crowd out the other projects.
+MemoryMax=250M
+CPUQuota=50%
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

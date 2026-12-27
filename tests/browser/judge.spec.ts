@@ -135,6 +135,13 @@ test("scams the wallet never allows, and saying no", async ({ page }) => {
   }
 });
 
+test("a slow connection: the shop's button waits until it works", async ({ page }) => {
+  await newWallet(page);
+  await page.route("**/assets/shop-*.js", async (r) => { await new Promise((d) => setTimeout(d, 4000)); await r.continue(); });
+  await askFrom(page, "Take 100 more than the price");
+  await heading(page, "Be careful");
+});
+
 test.describe("the page never says something untrue about money", () => {
   test.use({ networkFaults: true });
 

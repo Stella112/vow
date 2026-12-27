@@ -14,7 +14,7 @@ Your phone reads that sentence aloud, and your passkey signs that ending togethe
 
 ## Try it
 
-**Live link:** not online yet.
+**Live link:** [vow.16-61-50-207.sslip.io](https://vow.16-61-50-207.sslip.io), with [two demo shops](https://vow-shops.16-61-50-207.sslip.io). Test money only.
 
 **On your computer.** You need [Node.js](https://nodejs.org) 22.18 or newer (tested with 26.4) and Chrome. You do not need Rust.
 
@@ -73,6 +73,7 @@ The page writes the same sentence itself and refuses if the contract's differs. 
 | `contracts/demo_*`, `honest_shop`, `scam_shop` | demo apps, some of which steal |
 | `web/wallet`, `web/shops` | the talking page and the shops |
 | `server` | pays network fees, makes the wallets, hands out test dollars and plays the recovery person. It cannot approve a payment, but its recovery key can ask for a new owner key, which your phone has 3 days to stop |
+| `deploy` | how the live copy runs on a small server |
 | `scripts`, `deployments` | testnet runs, their results, and the built contracts |
 
 ## Attacks, with proof

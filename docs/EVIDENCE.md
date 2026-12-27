@@ -10,9 +10,11 @@ Everything here was run on 27 December 2026 on Windows 11 with Rust 1.96.0 and N
 | Each new rule was missing before it was added | TESTED LOCALLY | 8 tests failed on the old logic: salary taken, same number twice, old rules, savings falling too far, and 4 more |
 | Contracts build to WASM | TESTED LOCALLY | `stellar contract build` with CLI 30.1.0. Wallet: 38,337 bytes, hash `d6575df2900f1d9d393ad0e9c2d57bcffd16e7f74057ebd6409c6955619bc28d` |
 | Fee payer refuses everything but one signed call to a wallet it made | TESTED LOCALLY | `npm run test:unit`: 17 passed, 0 failed (with the amount and signature tests) |
-| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`: 12 passed, 0 failed. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
+| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`: 12 passed, 0 failed (one more test was added later, see the live copy). This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
 | Automated accessibility check on the payment, people, apps and lost phone screens | TESTED LOCALLY | axe, WCAG 2.2 AA: no violations on those screens. Also: keyboard only, text at 200%, touch areas of 48 pixels or more. No real screen reader was tried. Not scanned: the scam shop page, the recovery-link screen, adding an app, and the error screens. Keyboard only and large text were tried on the honest payment only |
 | Our own voice is given the contract's sentence, and Chrome starts to speak it | TESTED LOCALLY | browser: `honest shop, start to finish`. Nobody has listened to it yet |
+| The live copy at https://vow.16-61-50-207.sslip.io | WORKS ON TESTNET, passkey SIMULATED | the judge's tests against the public address: 8 passed, 0 failed. Paid [0dc72872](https://stellar.expert/explorer/testnet/tx/0dc7287287a8491f8eee2a7f26e36d182a815f475600489ea8e0bb66e77221bc). At most 51 MB of memory used |
+| Scams tried on the live copy | STOPPED | [7057c418](https://stellar.expert/explorer/testnet/tx/7057c418c25dca6e8bea2cd49031365d1433af171c321ad99e54753ba17d45b9), [bf12cb89](https://stellar.expert/explorer/testnet/tx/bf12cb89f60842659cf9744376d0b97febd351027698bb909e457600ad89ace3), [1591fe7c](https://stellar.expert/explorer/testnet/tx/1591fe7c394e93f5e0ea3a8f16bd2f9d3f58cbdf871431f9805f91130578e30d) |
 | Clean folder, following only the README | WORKS ON TESTNET, passkey SIMULATED | `git clone`, `npm ci` (55 s), then setup and start: both sites were up after 4 min 7 s. A wallet made there paid the shop: [5e456518](https://stellar.expert/explorer/testnet/tx/5e456518444300692f3d19597fee18b07cab48d25d972e0b2e665ab574729899) |
 | Passkey in contract and browser tests | SIMULATED | a software key, and Chrome's virtual passkey |
 | Pool in the contract tests | SIMULATED | a pretend pool with the same `submit` and `get_positions` shape as Blend, not Blend |
@@ -99,6 +101,7 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | A waiting change that could not be read was called harmless | same test |
 | Blend savings were spoken as if shares were coins | browser: `scams that reach the ledger are stopped there` (the deposit sentence) |
 | The Blend script approved a save without naming the savings, and the recovery script accepted any error as a refusal | both scripts now check this, and were run again |
+| On a slow connection, the shop's button could be pressed before it worked, and nothing happened. Found by testing online | browser: `a slow connection: the shop's button waits until it works` |
 
 ## Sources checked
 
@@ -117,6 +120,5 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | Hackathon rules page | UNKNOWN. The site refuses automated reading (HTTP 405) |
 | `npm audit` reports `axios`, used by the Stellar SDK, as high severity | Our script imports the SDK's standard build, not its separate axios build. Check again before release |
 | Cloudflare free plan: 10 ms of CPU for each request, 1 second to start, 50 outside calls | https://developers.cloudflare.com/workers/platform/limits/ |
-| Drag and drop takes a `_worker.js` file, not a `functions` folder | https://developers.cloudflare.com/pages/get-started/direct-upload/ |
 | Our fee payer needs about 60 to 90 ms of CPU to make a wallet once warm, on this PC with recorded answers. Whether Cloudflare's free plan allows it: UNKNOWN until tried | measured here |
 | `ExecutableRefs::set`, `ContractExecutable::ExternalRef`, `deploy_contract` | installed source of `soroban-sdk` 30.1.0: `executable_refs.rs`, `deploy.rs` |
