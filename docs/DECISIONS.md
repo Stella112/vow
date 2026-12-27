@@ -20,7 +20,7 @@ All made on 27 December 2026.
 | Official prebuilt Stellar CLI in `.tools/`, not `cargo install` | Too little free disk to compile it. Its SHA-256 matched the one GitHub publishes |
 | Tests are one program, and the 20,000 attacks run in 8 parts with fixed seeds | Faster. The number of attacks is unchanged |
 | Used payment numbers are kept in storage that never forgets | Temporary storage would forget them, and the plan says the same number can never be paid twice |
-| "Your savings end at 200 or more, and fall by at most 0" instead of "may fall to 200" | Clearer when the owner is putting money in |
+| "end at 200 units or more, and fall by at most 0 units" instead of "may fall to 200" | Clearer when the owner is putting money in |
 | The page asks the contract whether a payment number was used | The only honest answer after a lost connection |
 | Time limits are counted from Stellar's clock | A phone's clock can be wrong |
 | The fee payer knows its own wallets by a mark it gave them | Checking only the code let strangers' copies in |

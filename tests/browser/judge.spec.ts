@@ -23,6 +23,12 @@ async function askFrom(page: Page, trick?: string, price = "50") {
 }
 
 test("honest shop, start to finish, every screen accessible", async ({ page }) => {
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    Object.assign(window, { spoken });
+    const real = speechSynthesis.speak.bind(speechSynthesis);
+    speechSynthesis.speak = (u) => { u.addEventListener("start", () => spoken.push(u.text)); real(u); };
+  });
   await page.goto("/");
   await accessible(page);
   await newWallet(page);
@@ -47,6 +53,10 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
   await expect(page.locator("#sentence")).toHaveText(words);
   await expect(page.getByRole("status")).toHaveText(words);
   await accessible(page);
+
+  // Our own voice is given the very same sentence, and Chrome starts to speak it.
+  await press(page, "Hear the ending");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken)).toEqual([words]);
 
   // Text at twice the size must not be cut off or need sideways scrolling.
   await page.evaluate(() => { document.documentElement.style.fontSize = "250%"; });
@@ -95,7 +105,7 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
 test("scams the wallet never allows, and saying no", async ({ page }) => {
   await newWallet(page);
   const blocked: [string, RegExp][] = [
-    ["Secretly change the shop's code", /An app changed its code since your wallet met it/],
+    ["Use a shop whose code was secretly changed", /An app changed its code since your wallet met it/],
     ["Use a fake coin with the same name", /It uses an app or coin your wallet does not know/],
     ["Hide a permission to take money later", /It asks for something your wallet never allows/],
   ];

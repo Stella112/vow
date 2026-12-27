@@ -4,7 +4,7 @@ You submit this yourself. Fill in every `UNKNOWN` first.
 
 **Name:** VOW
 
-**One line:** Pay with your eyes closed: approve how a payment must end, and the wallet undoes anything else.
+**One line:** Pay with your eyes closed: approve how a payment must end, and if that ending is broken, the payment is undone.
 
 **Links**
 - Code: UNKNOWN, not published yet
@@ -13,7 +13,7 @@ You submit this yourself. Fill in every `UNKNOWN` first.
 
 **What it does**
 
-Wallets ask people to approve instructions they cannot check. For a blind person it is worse: the website decides what gets read aloud. VOW is a Stellar smart wallet that works the other way round. You approve an ending. The wallet contract writes it as one sentence, such as "Corner Shop gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes." Your phone reads it aloud and your passkey signs that same ending. If the real result is different, the whole transaction is undone.
+Wallets ask people to approve instructions they cannot check. For a blind person it is worse: the website decides what gets read aloud. VOW is a Stellar smart wallet that works the other way round. You approve an ending. The wallet contract writes it as one sentence, such as "Corner Shop gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes." Your phone reads it aloud and your passkey signs that ending, together with the call that must reach it. If the real result breaks it, the whole transaction is undone.
 
 **Why Stellar**
 
@@ -36,7 +36,7 @@ People who cannot see the screen, and anybody who has ever approved something wi
 
 **Honest limits**
 
-Test network only and not audited. The recovery person is simulated. It does not stop you approving a scammer by choice, a hacked phone can lie, each app must be described to the wallet first, and a refused payment can still cost a network fee. Checking results is not new: Stacks and Lighthouse on Solana do related things.
+Test network only and not audited. In all the linked proofs the passkey is simulated by a software key. No real phone, no real screen reader and no blind person has tested it yet. The recovery person, the shops, Demo Savings and the dollars are stand-ins. It does not stop you approving a scammer by choice, a hacked phone or a changed page can lie, each app must be described to the wallet first, and a refused payment can still cost a network fee. Checking results is not new: Stacks and Lighthouse on Solana do related things.
 
 **AI tools:** Claude Code wrote the code and tests under the owner's plan. No AI runs inside the product.
 

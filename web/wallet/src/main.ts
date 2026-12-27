@@ -40,7 +40,7 @@ function welcome() {
       announce(why(error));
     }
   }, true);
-  const intro = "You hear how a payment will end. You approve that ending with your finger or face. If anything else would happen, no money moves.";
+  const intro = "You hear how a payment will end. You approve that ending with your finger or face. If that ending is broken, the payment is undone.";
   show("Welcome to VOW", el("p", {}, intro), button("Hear this", () => talk(intro)), make,
     el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."));
 }
@@ -233,7 +233,7 @@ function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
   const [title, text] = ENDS[end];
   show(title,
     el("p", { className: `sentence ${end}` }, text),
-    ...(end === "stopped" ? [el("p", {}, `${REASONS[p.reason ?? 0] ?? "Stellar undid the whole payment."} Everything was undone.`)] : []),
+    ...(end === "stopped" ? [el("p", {}, `${p.reason ? `Reason in the practice run: ${REASONS[p.reason] ?? "not known."}` : "Stellar undid the whole payment."} Everything was undone.`)] : []),
     ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
     button("Hear this", () => talk(text)),
     ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []),

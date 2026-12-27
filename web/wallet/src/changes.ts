@@ -89,8 +89,8 @@ export async function peopleAndApps(me: Saved, back: Back) {
   const wait = duration(book.changeWait);
   const change = (title: string, c: Change) => () => void confirm(me, title, async () => {
     const text = await sayChange(me.wallet, c);
-    return [`${text} This counts after ${wait}, and you can cancel it until then.`, await planCall(me.wallet, "propose", { change: c })];
-  }, `Your wallet is waiting. The change counts after ${wait}, and you can cancel it until then.`, again);
+    return [`${text} You can make this count after ${wait}, and you can cancel it until then.`, await planCall(me.wallet, "propose", { change: c })];
+  }, `Your wallet is waiting. You can make the change count after ${wait}, and you can cancel it until then.`, again);
 
   const list = (items: [string, string][], verb: string, tag: "RemoveName" | "RemoveApp", none: string) => items.length === 0 ? el("p", {}, none)
     : el("ul", { className: "book" }, ...items.map(([at, name]) => el("li", {}, el("span", {}, name), button(`${verb} ${name}`, change(`${verb} ${name}`, { tag, values: [at] })))));
@@ -166,7 +166,7 @@ export async function lostPhone(me: Saved, back: Back) {
   }
   const link = `${location.origin}/#recover=${me.wallet}.${me.code}`;
   const wait = duration(book.recoveryWait);
-  const text = `Keep your recovery link somewhere that is not this phone. If you lose this phone, open the link on a new one. The new phone takes over after ${wait}. Until then, this phone can stop it.`;
+  const text = `Keep your recovery link somewhere that is not this phone. If you lose this phone, open the link on a new one. The new phone can take over after ${wait}. Until then, this phone can stop it.`;
   const field = el("input", { type: "text", id: "link", readOnly: true, value: link });
   const copy = button("Copy my recovery link", async () => {
     try {

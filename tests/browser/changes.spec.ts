@@ -27,7 +27,7 @@ test("a person gets a name after the wait, and is paid by name", async ({ page }
   for (const [name, who] of [["Ada", ADA], ["Bola", config.payer]] as const) {
     await propose(name, who);
     await heading(page, "Add a person");
-    await expect(page.locator("#sentence")).toHaveText(new RegExp(`^Give the name ${name} to SOMEBODY NEW, code( \\d{4}){5}\\. This counts after 20 seconds, and you can cancel it until then\\.$`));
+    await expect(page.locator("#sentence")).toHaveText(new RegExp(`^Give the name ${name} to SOMEBODY NEW, code( \\d{4}){5}\\. You can make this count after 20 seconds, and you can cancel it until then\\.$`));
     if (name === "Ada") await accessible(page);
     await press(page, "Approve this");
     await heading(page, "Done");
@@ -177,11 +177,11 @@ test.describe("with a bad connection", () => {
 test("the real waits are days, and Blend can be proposed", async ({ page }) => {
   await newWallet(page);
   await press(page, "Lost phone");
-  await expect(page.locator("main")).toContainText("takes over after 3 days");
+  await expect(page.locator("main")).toContainText("can take over after 3 days");
   await press(page, "Back to my wallet");
   await press(page, "People and apps");
   await press(page, "Add Blend");
-  await expect(page.locator("#sentence")).toHaveText(/^Add the app Blend, code( \d{4}){5}\. The wallet may ask it to: submit\. It is not a coin\. Its numbers have 7 decimal places\. Your savings there are read by SOMEBODY NEW, code( \d{4}){5}\. This counts after 1 day, and you can cancel it until then\.$/);
+  await expect(page.locator("#sentence")).toHaveText(/^Add the app Blend, code( \d{4}){5}\. The wallet may ask it to: submit\. It is not a coin\. Its numbers have 7 decimal places\. Your savings there are read by SOMEBODY NEW, code( \d{4}){5}\. You can make this count after 1 day, and you can cancel it until then\.$/);
   await press(page, "Approve this");
   await heading(page, "Done");
   await press(page, "Back");

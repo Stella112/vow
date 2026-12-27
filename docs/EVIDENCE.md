@@ -5,13 +5,15 @@ Everything here was run on 27 December 2026 on Windows 11 with Rust 1.96.0 and N
 | Claim | Status | Proof |
 |---|---|---|
 | Reference tests and robot (second version of the kit) pass | TESTED LOCALLY | `cargo test --locked -- --nocapture` in `reference/vow_wallet`: 6 passed, 0 failed. Robot: 20,000 sent, 870 went through, 0 broken |
-| Final contract: named attacks, honest flows, sentence, changes, recovery | TESTED LOCALLY | `cargo test -p vow-wallet --test it`: 62 named tests passed, 0 failed. After the last change (the word "units" in the sentence) they were run again against the final built WASM file with `VOW_WASM`: 62 passed, 0 failed |
+| Final contract: named attacks, honest flows, sentence, changes, recovery | TESTED LOCALLY | `cargo test -p vow-wallet --test it`: 62 named tests passed, 0 failed (the command also runs the robot below, so it counts 63). After the last change (the word "units" in the sentence) they were run again against the final built WASM file with `VOW_WASM`: 62 passed, 0 failed |
 | Final contract: 20,000 random attacks with real signature checks | TESTED LOCALLY | same command: 1,246 went through, 947 moved money, 152 paid Ada, money landed just before 4,031 times, 2,106 spoiled signatures and none accepted, 0 broken endings. Run again against the final built WASM file: the same counts |
 | Each new rule was missing before it was added | TESTED LOCALLY | 8 tests failed on the old logic: salary taken, same number twice, old rules, savings falling too far, and 4 more |
 | Contracts build to WASM | TESTED LOCALLY | `stellar contract build` with CLI 30.1.0. Wallet: 38,337 bytes, hash `d6575df2900f1d9d393ad0e9c2d57bcffd16e7f74057ebd6409c6955619bc28d` |
 | Fee payer refuses everything but one signed call to a wallet it made | TESTED LOCALLY | `npm run test:unit`: 17 passed, 0 failed (with the amount and signature tests) |
-| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`: 12 passed, 0 failed. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones |
-| Automated accessibility check on the payment, people, apps and lost phone screens | TESTED LOCALLY | axe, WCAG 2.2 AA: no violations on those screens. Also: keyboard only, text at 200%, touch areas of 48 pixels or more. No real screen reader was tried |
+| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`: 12 passed, 0 failed. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
+| Automated accessibility check on the payment, people, apps and lost phone screens | TESTED LOCALLY | axe, WCAG 2.2 AA: no violations on those screens. Also: keyboard only, text at 200%, touch areas of 48 pixels or more. No real screen reader was tried. Not scanned: the scam shop page, the recovery-link screen, adding an app, and the error screens. Keyboard only and large text were tried on the honest payment only |
+| Our own voice is given the contract's sentence, and Chrome starts to speak it | TESTED LOCALLY | browser: `honest shop, start to finish`. Nobody has listened to it yet |
+| Clean folder, following only the README | WORKS ON TESTNET, passkey SIMULATED | `git clone`, `npm ci` (55 s), then setup and start: both sites were up after 4 min 7 s. A wallet made there paid the shop: [5e456518](https://stellar.expert/explorer/testnet/tx/5e456518444300692f3d19597fee18b07cab48d25d972e0b2e665ab574729899) |
 | Passkey in contract and browser tests | SIMULATED | a software key, and Chrome's virtual passkey |
 | Pool in the contract tests | SIMULATED | a pretend pool with the same `submit` and `get_positions` shape as Blend, not Blend |
 | The recovery person | SIMULATED | one of our own throwaway keys, used by our own test server. The screen says so |
@@ -73,7 +75,7 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | blend_reader | `CBRV2SSTIRKTJENNWXEFXWDHI7VWY67AUWET4CCBIYFWGJPPCFARXOI7` |
 | wallet with short waits | `CAONJ4ILI5EFCYFFJCCS3T6QRUYTUCVPHJYRIYNWBCAN5J5E3CO3ZKGC` |
 
-## Holes found while building, each with a test that failed first
+## Holes found while building, and what checks them now
 
 | Hole | Test |
 |---|---|
@@ -95,7 +97,7 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | A stranger's recovery link looked like your own | same test |
 | An unanswered request left "Waiting for Stellar" on the screen for ever | browser: `changes are never called harmless or refused without knowing` |
 | A waiting change that could not be read was called harmless | same test |
-| Blend savings were spoken as if shares were coins | browser: `honest shop` and savings sentences now say "units" |
+| Blend savings were spoken as if shares were coins | browser: `scams that reach the ledger are stopped there` (the deposit sentence) |
 | The Blend script approved a save without naming the savings, and the recovery script accepted any error as a refusal | both scripts now check this, and were run again |
 
 ## Sources checked

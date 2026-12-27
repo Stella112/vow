@@ -7,6 +7,7 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "demo": "npm run setup && npm start",
     "setup": "node scripts/testnet.mjs && node scripts/make-config.mjs && node scripts/build.mjs local",
     "testnet": "node scripts/testnet.mjs",
     "blend": "node scripts/blend.mjs",
