@@ -5,7 +5,7 @@ Everything here was run on 27 December 2026 on Windows 11 with Rust 1.96.0. Noth
 | Claim | Status | Proof |
 |---|---|---|
 | Reference wallet tests pass | TESTED LOCALLY | `cargo test --locked -- --nocapture` in `reference/vow_wallet`: 4 passed, 0 failed |
-| Reference robot passes | TESTED LOCALLY | same command in `reference/vow_random_attacks`: 1 passed, 0 failed |
+| Reference robot passes | TESTED LOCALLY | same command in `reference/vow_random_attacks`: 2 passed, 0 failed. 20,000 sent, 924 went through, 0 broken |
 | Final contract: named attacks, honest flows, sentence, changes, recovery | TESTED LOCALLY | `cargo test -p vow-wallet -- --nocapture`: 57 named tests passed, 0 failed |
 | Same 57 tests against the built WASM file | TESTED LOCALLY | same tests with `VOW_WASM` set to the built file: 57 passed, 0 failed |
 | 20,000 random attacks on the final contract, as WASM | TESTED LOCALLY | seeds 2026 to 2033: 20,000 sent, 1,340 went through, 1,061 moved money, 200 paid Ada, 0 broken endings |
