@@ -11,11 +11,14 @@ export const now = { busy: false };
 // ----- what this browser remembers. None of it can move money. -----
 
 /** `pass` lets the fee payer know a wallet it made. It cannot move money.
- * `code` is the owner's recovery link. `key` is this phone's public passkey, to see if it still owns the wallet. */
-export interface Saved { wallet: string; passkey: string; pass: string; code: string; key: string }
+ * `code` is the owner's recovery link, until the owner has saved it elsewhere. `key` is this phone's public passkey, to see if it still owns the wallet. */
+export interface Saved { wallet: string; passkey: string; pass: string; code?: string; key: string }
 export const load = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 export const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
-export const saved = (): Saved | null => { const s = load("vow"); return s ? (JSON.parse(s) as Saved) : null; };
+export const saved = (): Saved | null => {
+  const s = JSON.parse(load("vow") ?? "null") as Saved | null;
+  return s?.key ? s : null;
+};
 export const passkeyId = (s: Saved) => Uint8Array.from(atob(s.passkey), (c) => c.charCodeAt(0));
 
 // ----- small helpers -----

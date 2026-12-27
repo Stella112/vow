@@ -1,11 +1,11 @@
 {
   "network": "Stellar testnet",
-  "when": "2026-12-27T16:18:01.472Z",
+  "when": "2026-12-27T16:50:26.163Z",
   "passkey": "SIMULATED by software keys",
   "recovery_person": "SIMULATED by our own throwaway key",
   "waits": "20 seconds on this wallet only. The page's wallets wait 1 day and 3 days",
   "contracts": {
-    "wallet": "CCRQ2S375EDXFW7FUZ3ELFY4WEABIETL4M7PKEGOGCNI5VBAWR2VI35R"
+    "wallet": "CAONJ4ILI5EFCYFFJCCS3T6QRUYTUCVPHJYRIYNWBCAN5J5E3CO3ZKGC"
   },
   "sentences": {
     "before": "SOMEBODY NEW, code 3431 1330 8504 1525 2819 gets 1 dollars. You pay at most 1 dollars and keep at least 99. Nothing else changes.",
@@ -15,7 +15,7 @@
   "steps": [
     {
       "name": "The owner proposes the name Ada",
-      "link": "https://stellar.expert/explorer/testnet/tx/2235293bc79b3cdd97fd621e2553d6be1772f6c2e18352252826984354ecadfc"
+      "link": "https://stellar.expert/explorer/testnet/tx/430ac4feda41c86babc35b36b8ca0c23cc9a06e3e81c8a19deec3940130b3eb0"
     },
     {
       "name": "Making it count without waiting",
@@ -23,31 +23,31 @@
     },
     {
       "name": "The owner proposes another name",
-      "link": "https://stellar.expert/explorer/testnet/tx/4f729f3db2c12a6fdc18e90b52e3a4ca87661761cda24d0d22c6bb3bf912c3e6"
+      "link": "https://stellar.expert/explorer/testnet/tx/93772163732252af0c4dd8e8ef6c76b34ef5c193f86c9a1379915075882b1ef7"
     },
     {
       "name": "The owner cancels that one",
-      "link": "https://stellar.expert/explorer/testnet/tx/c2f4b81c4e65ad80f3c79feb714f77d948b50e3e37f4b8c63ae566eb984e4494"
+      "link": "https://stellar.expert/explorer/testnet/tx/35c5339e49bdeb4727492e1b10d529950ae9a9d78812314242ccf6058a54cbc7"
     },
     {
       "name": "After the wait, Ada counts",
-      "link": "https://stellar.expert/explorer/testnet/tx/a5cab9b628fa57e9644fe2bd117bbdd54da0525eff6df7bdc0189d0895cbf8a1"
+      "link": "https://stellar.expert/explorer/testnet/tx/522dc75f920456c9a750029b8ed94e30fa0851e97eea7443bbcf239e0c497e98"
     },
     {
       "name": "The owner pays Ada",
-      "link": "https://stellar.expert/explorer/testnet/tx/33eff06fe9914968e739343fd337116565bdd056450750ea0ee4e3cd1d16ca9e"
+      "link": "https://stellar.expert/explorer/testnet/tx/0f42302c3cea74c960ea9e841b486809f784c25e887cc690e3dc5d4bc9a2ea51"
     },
     {
       "name": "The recovery person asks for a new key",
-      "link": "https://stellar.expert/explorer/testnet/tx/d63969d55ee5286230566dd0a2fa88cac2104e20e12d9b73e9bd3f32e910c009"
+      "link": "https://stellar.expert/explorer/testnet/tx/b8c8ba6468dd2432a98983bed0772dcb78a5e9e4fdf3b8c424b4e267ea3eb665"
     },
     {
       "name": "The old phone stops it",
-      "link": "https://stellar.expert/explorer/testnet/tx/2b399b6a24b9f81862711a8bd7ec86b61df5d551bbae13cec1ded0a4912c2581"
+      "link": "https://stellar.expert/explorer/testnet/tx/90b3790f6fbb4bbfe339e3b190700f8895e32b8338bb3a55a54d5f87bae57276"
     },
     {
       "name": "The recovery person asks again",
-      "link": "https://stellar.expert/explorer/testnet/tx/69d24be197bf8fccb428e27b76ca5af1648f3dc09258f841475611a19605d85c"
+      "link": "https://stellar.expert/explorer/testnet/tx/652037848bb3424df488b2425dc4c64e4543dd2f40b39d06fec1415856f22db3"
     },
     {
       "name": "Finishing without waiting",
@@ -55,7 +55,7 @@
     },
     {
       "name": "After the wait, the new key takes over",
-      "link": "https://stellar.expert/explorer/testnet/tx/1528c3677da0f150e00135d299cf4842b818bf162676efc1c12297315695e878"
+      "link": "https://stellar.expert/explorer/testnet/tx/70eea8c5203119223b3b228d8f3417a429da3a6b7941abf9c58838b248c7432a"
     },
     {
       "name": "The old phone tries to pay",
@@ -63,7 +63,7 @@
     },
     {
       "name": "The new phone pays",
-      "link": "https://stellar.expert/explorer/testnet/tx/7e9bb22700c06385a27a2bec37db82c2b86ec7741cc5b8d239015f24b1aef302"
+      "link": "https://stellar.expert/explorer/testnet/tx/2c185d326fa0ba7afa615b4adc635c3fb8cb2324a73c450f6d2dbf69f3f94491"
     }
   ]
 }

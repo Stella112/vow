@@ -107,6 +107,71 @@ test("a lost phone: stopped by the old phone once, then recovered", async ({ pag
   await heading(phone, "Paid");
   await press(page, "Back");
   await heading(page, "Not your wallet's phone");
+
+  // The old link died with the old key, and the old phone does not show it any more.
+  const finder = await (await browser.newContext()).newPage();
+  await addPasskey(finder);
+  await finder.goto(link);
+  await press(finder, "Make a new key on this phone");
+  await expect(finder.getByRole("status")).toHaveText("This recovery link is not right");
+  await page.route(config.rpc, async (r) => { await new Promise((d) => setTimeout(d, 1500)); await r.continue(); });
+  await page.reload();
+  await press(page, "Lost phone");
+  await heading(page, "Not your wallet's phone");
+  await expect(page.getByLabel("Your recovery link")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("the recovery link leaves this phone once it is saved, and a strange link is not trusted", async ({ page, browser }) => {
+  await newWallet(page, QUICK);
+  await press(page, "Lost phone");
+  const link = await page.getByLabel("Your recovery link").inputValue();
+  await press(page, "I have saved it, remove it from this phone");
+  await expect(page.getByLabel("Your recovery link")).toHaveCount(0);
+  await accessible(page);
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(link.split(".").pop());
+
+  const phone = await (await browser.newContext()).newPage();
+  await addPasskey(phone);
+  await phone.goto(link);
+  await expect(phone.locator("main")).toContainText("Only go on if you saved this link yourself");
+  // "Not now" while the answer is on its way: a late answer must not replace a newer wallet.
+  let release = () => {};
+  const held = new Promise<void>((r) => { release = r; });
+  await phone.route("**/api/recover", async (r) => { await held; await r.continue(); });
+  await press(phone, "Make a new key on this phone");
+  await expect(phone.getByRole("status")).toHaveText("Asking your wallet.");
+  await press(phone, "Not now");
+  await press(phone, "Create my wallet");
+  await heading(phone, "Your wallet");
+  const mine = await phone.evaluate(() => localStorage.getItem("vow"));
+  const answered = phone.waitForResponse("**/api/recover");
+  release();
+  await answered;
+  await phone.waitForTimeout(12_000);
+  expect(await phone.evaluate(() => localStorage.getItem("vow"))).toBe(mine);
+});
+
+test.describe("with a bad connection", () => {
+  test.use({ networkFaults: true });
+  test("changes are never called harmless or refused without knowing", async ({ page }) => {
+    const block = (method: string, how: "abort" | "hang") => page.route((url) => url.href.startsWith(config.rpc), async (r) => {
+      if (r.request().postDataJSON()?.method !== method) return r.continue();
+      if (how === "abort") return r.abort();
+    });
+    await newWallet(page, QUICK);
+    await press(page, "People and apps");
+    await press(page, "Add Blend");
+    await expect(page.locator("#sentence")).toContainText("Add the app Blend");
+    await block("getTransaction", "hang");
+    await press(page, "Approve this");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not known yet");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await block("simulateTransaction", "abort");
+    await press(page, "Back");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("That did not work");
+    await expect(page.locator("main")).not.toContainText("no longer accepts");
+  });
 });
 
 test("the real waits are days, and Blend can be proposed", async ({ page }) => {

@@ -5,7 +5,7 @@ import {
 } from "./chain.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import { hush } from "./speech.ts";
-import { announce, button, el, keep, now, passkeyId, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { announce, button, el, keep, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import type { Change } from "./words.ts";
 
 type Back = (me: Saved | null) => void;
@@ -35,7 +35,7 @@ async function send(make: () => Promise<string>, done: string, again: () => void
   }
   const ok = await settled(hash);
   now.busy = false;
-  const [title, text] = ok ? ["Done", done] : ok === false ? ["Not done", "The wallet refused it. Nothing changed."] : ["Not known yet", "Stellar has not answered. Look at the list before you try again."];
+  const [title, text] = ok ? ["Done", done] : ok === false ? ["Not done", "The wallet did not take it. Look at your wallet: it may already have counted from somewhere else."] : ["Not known yet", "Stellar has not answered. Look at your wallet before you try again."];
   show(title, el("p", { className: "sentence" }, text), button("Hear this", () => talk(text)),
     el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)"),
     button("Back", again, true));
@@ -156,6 +156,14 @@ export async function lostPhone(me: Saved, back: Back) {
     return;
   }
   if (!here()) return;
+  if (book.owner !== me.key) return newKey(me, book, back);
+  const warning = warnOfRecovery(me, book, back);
+  const home = button("Back to my wallet", () => back(me));
+  if (!me.code) {
+    const gone = "You have saved your recovery link, so this phone does not keep it. If you lose this phone, open the link on a new one.";
+    show("Lost phone", ...(warning ? [warning.box] : []), el("p", {}, gone), button("Hear this", () => talk(gone)), el("p", { className: "note" }, SIMULATED), home);
+    return announce(warning?.text ?? gone);
+  }
   const link = `${location.origin}/#recover=${me.wallet}.${me.code}`;
   const wait = duration(book.recoveryWait);
   const text = `Keep your recovery link somewhere that is not this phone. If you lose this phone, open the link on a new one. The new phone takes over after ${wait}. Until then, this phone can stop it.`;
@@ -170,17 +178,21 @@ export async function lostPhone(me: Saved, back: Back) {
       announce("It could not be copied. The link is selected.");
     }
   }, true);
-  const warning = warnOfRecovery(me, book, back);
+  const done = button("I have saved it, remove it from this phone", () => {
+    const { code: _, ...rest } = me;
+    keep("vow", JSON.stringify(rest));
+    void lostPhone(rest, back);
+  });
   show("Lost phone", ...(warning ? [warning.box] : []), el("p", {}, text), button("Hear this", () => talk(text)), copy,
-    el("label", { htmlFor: "link" }, "Your recovery link"), field,
-    el("p", { className: "note" }, "Anybody with this link can ask for a new key. Do not share it."),
-    el("p", { className: "note" }, SIMULATED), button("Back to my wallet", () => back(me)));
+    el("label", { htmlFor: "link" }, "Your recovery link"), field, done,
+    el("p", { className: "note" }, "Anybody with this link can ask for a new key, also somebody who finds this phone unlocked. Save it, then remove it from here."),
+    el("p", { className: "note" }, SIMULATED), home);
   if (warning) announce(warning.text);
 }
 
 /** On a new phone, opened from the recovery link. */
 export function recoverHere(wallet: string, code: string, back: Back) {
-  const text = "This makes a new key on this phone and asks your wallet to accept it. The wallet waits first, and your old phone can stop it.";
+  const text = "This makes a new key on this phone and asks the wallet in the link to accept it. The wallet waits first, and the old phone can stop it. Only go on if you saved this link yourself. Whoever else has it can ask again.";
   const make = button("Make a new key on this phone", async () => {
     if (!keep("test", "1")) return announce("This browser cannot remember your wallet. Leave private browsing or allow site data.");
     make.disabled = true;
@@ -188,17 +200,20 @@ export function recoverHere(wallet: string, code: string, back: Back) {
     try {
       const passkey = await createPasskey();
       announce("Asking your wallet.");
-      const pass = await askRecovery(wallet, code, passkey.key);
+      const answer = await askRecovery(wallet, code, passkey.key);
+      // "Not now" was pressed, or another wallet was made here meanwhile. That one stays.
+      if (!stay() || saved()) return;
       const text64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
-      const me: Saved = { wallet, pass, code, passkey: text64(passkey.id), key: text64(passkey.key) };
+      const me: Saved = { wallet, ...answer, passkey: text64(passkey.id), key: text64(passkey.key) };
       keep("vow", JSON.stringify(me));
       back(me);
     } catch (error) {
+      if (!stay()) return;
       make.disabled = false;
       announce(why(error));
     }
   }, true);
-  show("Get your wallet back", el("p", {}, text), button("Hear this", () => talk(text)), make,
+  const stay = show("Get your wallet back", el("p", {}, text), button("Hear this", () => talk(text)), make,
     el("p", { className: "note" }, SIMULATED), button("Not now", () => back(null)));
 }
 
@@ -206,7 +221,7 @@ export function recoverHere(wallet: string, code: string, back: Back) {
 export function newKey(me: Saved, book: Book, back: Back) {
   const mine = book.recovery?.key === me.key;
   const over = mine && book.recovery!.ready <= book.ledgerTime;
-  const text = !mine ? "This phone's key does not own the wallet. It was stopped or replaced from another phone."
+  const text = !mine ? "This phone's key does not own the wallet. It was stopped or replaced from another phone, or the request has not arrived yet."
     : over ? "The wait is over. This phone can take over the wallet now."
     : `This phone is waiting to take over the wallet. It can from ${when(book.recovery!.ready)}. The old phone can still stop it.`;
   show(mine ? "Your new key" : "Not your wallet's phone", el("p", { className: "sentence" }, text), button("Hear this", () => talk(text)),

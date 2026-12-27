@@ -1,8 +1,10 @@
 // Talks to Stellar testnet. A dry run ("practice run") is only a guess: the contract is the proof.
 import {
-  Account, Address, Contract, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
+  Account, Address, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
   buildAuthorizationEntryPreimage, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
+import { again, inTime } from "../../../shared/again.ts";
+import { base64, instance, ownerIn } from "../../../shared/instance.ts";
 import config from "../../../shared/config.json";
 import type { Answer } from "./passkey.ts";
 import { changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
@@ -35,11 +37,14 @@ const toVal = (a: Arg, wallet: string): xdr.ScVal =>
   : "i128" in a ? nativeToScVal(BigInt(a.i128), { type: "i128" })
   : nativeToScVal(a.u32, { type: "u32" });
 
+/** Reading and dry runs. A technical fault becomes words the owner can use. */
+const reach = <T>(ask: () => Promise<T>) => again(ask).catch((): never => { throw new Error("Stellar is busy or could not be reached. Nothing was sent. Try again in a moment."); });
+
 function simulate(at: string, f: string, args: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) {
   const tx = new TransactionBuilder(new Account(config.payer, "0"), { fee: "100", networkPassphrase: config.passphrase })
     .addOperation(Operation.invokeContractFunction({ contract: at, function: f, args, auth }))
     .setTimeout(300).build();
-  return server.simulateTransaction(tx);
+  return reach(() => server.simulateTransaction(tx));
 }
 
 async function read(at: string, f: string, args: xdr.ScVal[]) {
@@ -55,7 +60,7 @@ export async function money(wallet: string): Promise<Money> {
     read(config.coin, "balance", [address(wallet)]),
     read(config.savings, "look", [address(config.savings), address(wallet)]),
     read(wallet, "rules", []),
-    server.getLatestLedger(),
+    reach(() => server.getLatestLedger()),
   ]);
   const first = (m: Map<number, bigint> | Record<string, bigint>) => BigInt((m instanceof Map ? m.get(0) : m[0]) ?? 0);
   return { inHand: BigInt(coin.value), saved: first(position.value.keep), owed: first(position.value.debt), rules: Number(rules.value), ledgerTime: Number(ledger.closeTime) };
@@ -223,7 +228,7 @@ async function payer(path: string, body: object): Promise<Record<string, string>
   let response: Response;
   let reply: Record<string, string>;
   try {
-    response = await fetch(`/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    response = await fetch(`/api/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(75_000) });
     reply = await response.json();
   } catch {
     throw new Unsure("The fee payer did not answer. Check your connection.");
@@ -233,8 +238,6 @@ async function payer(path: string, body: object): Promise<Record<string, string>
   return reply;
 }
 
-const base64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
-
 export async function createWallet(key: Uint8Array): Promise<{ wallet: string; pass: string; code: string }> {
   const { wallet, pass, code, made, money } = await payer("create", { key: base64(key) });
   const ends = await Promise.all([settled(made!), settled(money!)]);
@@ -243,17 +246,18 @@ export async function createWallet(key: Uint8Array): Promise<{ wallet: string; p
 }
 
 /** The SIMULATED recovery person asks the wallet for this new key. */
-export async function askRecovery(wallet: string, code: string, key: Uint8Array): Promise<string> {
-  const { hash, pass } = await payer("recover", { wallet, code, key: base64(key) });
-  if (!(await settled(hash!))) throw new Error("The wallet did not take the request. Try again.");
-  return pass!;
+export async function askRecovery(wallet: string, code: string, key: Uint8Array): Promise<{ pass: string; code: string }> {
+  const reply = await payer("recover", { wallet, code, key: base64(key) });
+  if ((await settled(reply.hash!)) === false) throw new Error("The wallet did not take the request. Try again.");
+  // No answer yet: the key is kept all the same, and the next screen reads the wallet.
+  return { pass: reply.pass!, code: reply.code! };
 }
 
 /** Asks for up to 30 seconds. Null means there is no answer yet. */
 async function patiently<T>(look: () => Promise<T | null>): Promise<T | null> {
   const end = performance.now() + 30_000;
   while (performance.now() < end) {
-    const found = await look().catch(() => null);
+    const found = await inTime(look()).catch(() => null);
     if (found !== null) return found;
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -306,17 +310,14 @@ export interface Book {
 
 /** Everything the wallet contract remembers, read from its own storage and not from this browser. */
 export async function readBook(wallet: string): Promise<Book> {
-  const [{ entries }, ledger] = await Promise.all([server.getLedgerEntries(new Contract(wallet).getFootprint()), server.getLatestLedger()]);
-  const data = entries[0]?.val.value as xdr.ContractDataEntry | undefined;
-  if (data?.val.type !== "scvContractInstance") throw new Error("The wallet could not be read");
+  const [storage, ledger] = await Promise.all([reach(() => instance(server, wallet)), reach(() => server.getLatestLedger())]);
   const names: [string, string][] = [];
   const isApp = new Set<string>();
   const one = new Map<string, xdr.ScVal>();
-  for (const { key, val } of data.val.value.storage ?? []) {
-    const [kind, who] = scValToNative(key) as [string, string];
-    if (kind === "Name") names.push([who, String(scValToNative(val))]);
-    else if (kind === "App") isApp.add(who);
-    else one.set(kind, val);
+  for (const [[kind, who], val] of storage) {
+    if (kind === "Name") names.push([who!, String(scValToNative(val))]);
+    else if (kind === "App") isApp.add(who!);
+    else one.set(kind!, val);
   }
   const setup = scValToNative(one.get("Setup")!);
   const recovery = one.has("Recovery") ? scValToNative(one.get("Recovery")!) : undefined;
@@ -325,12 +326,13 @@ export async function readBook(wallet: string): Promise<Book> {
   const waiting = await Promise.all(changes.map(async ({ key, val }) => ({
     id: Number(scValToNative(key)),
     ready: Number(scValToNative(field(val, "ready"))),
-    // An app that changed its code since can no longer be read aloud, only cancelled.
-    sentence: await read(wallet, "say_change", [field(val, "change")]).then((r) => String(r.value), () => "A change the wallet no longer accepts."),
+    sentence: await simulate(wallet, "say_change", [field(val, "change")]).then((sim) =>
+      rpc.Api.isSimulationSuccess(sim) ? String(scValToNative(sim.result!.retval))
+        : "The wallet cannot read this change aloud today, perhaps because an app changed its code. It could still count later. Cancel it if you are not sure."),
   })));
   names.sort((a, b) => a[1].localeCompare(b[1]));
   return {
-    owner: base64(scValToNative(one.get("Owner")!)),
+    owner: ownerIn(storage),
     people: names.filter(([a]) => !isApp.has(a)),
     apps: names.filter(([a]) => isApp.has(a)),
     waiting,

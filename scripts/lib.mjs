@@ -9,7 +9,8 @@ import {
 const NETWORK = Networks.TESTNET;
 const server = new rpc.Server("https://soroban-testnet.stellar.org");
 const LINK = "https://stellar.expert/explorer/testnet/tx/";
-export const WASM = "target/wasm32v1-none/release/";
+/** The built contracts are kept in the project, so that a judge does not need Rust to try VOW. */
+export const WASM = "deployments/wasm/";
 const SITE = "localhost";
 const ORIGIN = "http://localhost:5173";
 const U = 10_000_000n;

@@ -29,8 +29,8 @@ export function sentence(end: Ending, name: (address: string) => string): string
     ...end.gets.map((g) => `${name(g.who)} gets ${amount(g.amount)} ${name(g.coin)}. `),
     ...end.coins.map(([coin, k]) => `You pay at most ${amount(k.most_out)} ${name(coin)} and keep at least ${amount(k.least)}. `),
     ...end.lines.map((l) => l.debt
-      ? `Your debt number ${l.id} in ${name(l.app)} ends at ${amount(l.amount)} or less, and rises by at most ${amount(l.by)}. `
-      : `Your savings number ${l.id} in ${name(l.app)} end at ${amount(l.amount)} or more, and fall by at most ${amount(l.by)}. `),
+      ? `Your debt number ${l.id} in ${name(l.app)} ends at ${amount(l.amount)} units or less, and rises by at most ${amount(l.by)} units. `
+      : `Your savings number ${l.id} in ${name(l.app)} end at ${amount(l.amount)} units or more, and fall by at most ${amount(l.by)} units. `),
     "Nothing else changes.",
   ].join("");
 }

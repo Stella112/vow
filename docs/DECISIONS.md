@@ -27,3 +27,11 @@ All made on 27 December 2026.
 | Our voice says the result by itself only if the owner has already used it | Otherwise it would talk over VoiceOver or TalkBack |
 | The code trick in the page is refused in the practice run, so it has no Stellar record | The deploy script has one, sent on purpose |
 | Fee payer bundled as `_worker.js` | Can be put online by drag and drop, with nothing to install |
+| The words for "cancel" and "stop the new key" are written by the page, not the contract | The contract has no sentence for them. Both only undo something that is waiting, and move no money |
+| The recovery link stops working when the wallet gets a new owner key | The lost phone may still hold the old link |
+| "I have saved it, remove it from this phone" | A finder of an unlocked phone could otherwise copy the link |
+| The recovery person is our own test server, labelled SIMULATED | A real one needs a second person or service, which is not built |
+| Savings and debts are spoken as "units" | Blend counts in shares, not coins. The contract does not know what a share is worth |
+| After a lost answer the fee payer never makes a second transaction | The first one may already have been counted |
+| Built contracts are kept in `deployments/wasm` | A judge can try VOW without installing Rust |
+| `VOW_WAIT_SECONDS` shortens the waits, for tests only | Waiting 1 or 3 days cannot be tested. The normal page always uses 1 and 3 days |

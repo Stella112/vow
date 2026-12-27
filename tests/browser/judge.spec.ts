@@ -1,11 +1,12 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import { again } from "../../shared/again.ts";
 import { accessible, balance, heading, newWallet, press, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
   await press(page, "Put 200 dollars in savings");
   await heading(page, "How this will end");
-  await expect(page.locator("#sentence")).toHaveText("You pay at most 200 dollars and keep at least 300. Your savings number 0 in Demo Savings end at 200 or more, and fall by at most 0. Nothing else changes.");
+  await expect(page.locator("#sentence")).toHaveText("You pay at most 200 dollars and keep at least 300. Your savings number 0 in Demo Savings end at 200 units or more, and fall by at most 0 units. Nothing else changes.");
   await press(page, "Approve this ending");
   await heading(page, "Paid");
   await press(page, "Back to my wallet");
@@ -81,9 +82,10 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
     const link = (await page.getByRole("link", { name: /Stellar record/ }).getAttribute("href"))!;
     console.log("STOPPED", trick, link);
     // Ask Stellar itself: it was really sent, and really failed inside the contract.
-    const record = await (await page.request.get(`https://horizon-testnet.stellar.org/transactions/${link.split("/").pop()}`)).json();
+    const horizon = (path: string) => again(async () => (await page.request.get(`https://horizon-testnet.stellar.org/transactions/${path}`)).json());
+    const record = await horizon(link.split("/").pop()!);
     expect(record.successful).toBe(false);
-    const operations = await (await page.request.get(`https://horizon-testnet.stellar.org/transactions/${record.hash}/operations?include_failed=true`)).json();
+    const operations = await horizon(`${record.hash}/operations?include_failed=true`);
     expect(operations._embedded.records[0].type).toBe("invoke_host_function");
     await press(page, "Back to my wallet");
     await balance(page, "You have 300 dollars. You have 200 dollars in Demo Savings.");

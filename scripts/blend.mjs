@@ -62,8 +62,12 @@ async function honest(name, step, end) {
   record({ name, result: "WENT THROUGH", sentence: heard, before, after: await see(), cost: cost(done), link: LINK + done.hash });
 }
 
+// Blend turns coins into shares at `b_rate` (12 decimals). The owner is promised 99% of what that gives.
+const { data } = await read(k.deployer, POOL, "get_reserve", [addr(XLM)]);
+const shares = (((50n * U * 10n ** 12n) / data.b_rate) * 99n) / 100n;
+
 say("2. The owner saves 50 lumens in Blend");
-await honest("Honest: save 50 lumens in Blend", submit(wallet, SUPPLY, 50n * U, [may(XLM, "transfer", [addr(wallet), addr(POOL), i128(50n * U)])]), ending(50n * U, 50n * U));
+await honest("Honest: save 50 lumens in Blend", submit(wallet, SUPPLY, 50n * U, [may(XLM, "transfer", [addr(wallet), addr(POOL), i128(50n * U)])]), ending(50n * U, 50n * U, [[COLLATERAL, false, shares, 0n]]));
 
 say("3. Two thefts. The owner approves: nothing leaves, nothing else changes");
 const { savedShares } = await see();
@@ -83,7 +87,7 @@ for (const t of [
 
 say("4. The owner takes out her own 20 lumens");
 const some = BigInt(savedShares);
-await honest("Honest: take 20 of her own lumens out of Blend", submit(wallet, WITHDRAW, 20n * U), ending(69n * U, 0n, [[COLLATERAL, false, some / 2n, some / 2n]]));
+await honest("Honest: take 20 of her own lumens out of Blend", submit(wallet, WITHDRAW, 20n * U), ending(70n * U, 0n, [[COLLATERAL, false, some / 2n, some / 2n]]));
 
 writeFileSync("deployments/blend.json", JSON.stringify({
   network: "Stellar testnet", when: new Date().toISOString(), passkey: "SIMULATED by a software key",

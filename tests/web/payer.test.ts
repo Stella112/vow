@@ -68,12 +68,17 @@ test("refuses other sites, other methods, other paths, big and broken bodies", a
   assert.deepEqual(await ask({ key: "AAAA" }, { path: "/api/create" }), [400, "Bad passkey"]);
 });
 
-test("recovery needs the owner's own link", async () => {
+test("recovery needs the link of the key that owns the wallet now", async (t) => {
+  const owner = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]);
+  const storage = [new xdr.ScMapEntry({ key: nativeToScVal(["Owner"], { type: ["symbol"] as never }), val: nativeToScVal(owner, { type: "bytes" }) })];
+  t.mock.method(rpc.Server.prototype, "getLedgerEntries", async () => ({ entries: [{ val: { value: { val: { type: "scvContractInstance", value: { storage } } } } }] }));
   const path = "/api/recover";
   const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64");
-  const code = await passFor(wallet, env, "recovery");
+  const code = await passFor(wallet, env, "recovery", owner.toString("base64"));
+  const old = await passFor(wallet, env, "recovery", key);
   assert.notEqual(code, pass);
   assert.deepEqual(await ask({ wallet, key }, { path }), [400, "This recovery link is not right"]);
+  assert.deepEqual(await ask({ wallet, key, code: old }, { path }), [400, "This recovery link is not right"]);
   assert.deepEqual(await ask({ wallet, key, code: pass }, { path }), [400, "This recovery link is not right"]);
   assert.deepEqual(await ask({ wallet: other, key, code }, { path }), [400, "This recovery link is not right"]);
   assert.deepEqual(await ask({ wallet, key: "AAAA", code }, { path }), [400, "Bad passkey"]);
@@ -94,6 +99,22 @@ test("a lost connection to Stellar: the very same transaction is sent again, nev
   assert.deepEqual(await ask(good()), [200, undefined]);
   assert.equal(sent.length, 2);
   assert.equal(sent[0], sent[1]);
+});
+
+test("a used sequence number after a lost answer never makes a second transaction", async (t) => {
+  const raw = Buffer.alloc(16);
+  raw.writeBigInt64BE(100n, 0);
+  raw.writeInt32BE(-5, 8); // txBAD_SEQ
+  const errorResult = xdr.TransactionResult.fromXdr(raw.toString("base64"), "base64");
+  const sent: string[] = [];
+  t.mock.method(rpc.Server.prototype, "getAccount", async (id: string) => new Account(id, "1"));
+  t.mock.method(rpc.Server.prototype, "sendTransaction", async (tx: { hash(): Uint8Array }) => {
+    sent.push(Buffer.from(tx.hash()).toString("hex"));
+    if (sent.length === 1) throw new Error("connection lost");
+    return sent.length === 2 ? { status: "ERROR", errorResult } : { status: "PENDING", hash: sent.at(-1) };
+  });
+  assert.deepEqual(await ask(good()), [200, undefined]);
+  assert.equal(new Set(sent).size, 1);
 });
 
 test("limits how often somebody may ask", () => {

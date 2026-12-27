@@ -1,30 +1,30 @@
 {
   "network": "Stellar testnet",
-  "when": "2026-12-27T15:59:38.710Z",
+  "when": "2026-12-27T16:46:39.438Z",
   "passkey": "SIMULATED by a software key",
   "coin": "VUSD, a test coin worth nothing",
   "site": "localhost",
   "contracts": {
-    "wallet": "CBE22URPYWQOUWYLD3CGCCWV674IJXMBRO5HSB2B5XXIGZ45U6YMMKXO",
+    "wallet": "CBHLWWYKUTR4VXHW5JVBM3MVE3YCYP4BEGT2AX4LWIUQTZSBP55WNOEQ",
     "coin": "CDB2VHONKTORCHKKHWD7LUQUJ7Y2VE6WHIT5LUHFFYPHYSCBEDYFVENL",
-    "demo_savings": "CBYUOWNV2ORCHSDDAYWE34WRBKZUIZ6QQBR4BJNWZMIKKQX6DLHCYNK5",
-    "honest_shop": "CCQMAIOS4RLBEYKUR7VYIELCM3PVUAFLEACSUZF2L7LMDXLJAORM2NTC",
-    "scam_shop": "CB4YVXRJLM2JHPKICX6B3EQH5N4IQWAF4OHPACX4KY55LQNU4JYZECLI",
-    "switcher": "CBAITA4OEEX543WYIS5PWAYNMM3ILLHPVONX7VBVY46ZUNWOLEDLT6YQ",
-    "switch_shop": "CAOKPF53RW7VXROJF33E4YETFY7V6LDFWURKFNHQPBZV6CGABZ2ER345",
+    "demo_savings": "CDER45VTS72L622JH7E7Z2Y4BGA5YWPIJH5GNJYKFTTX5ZY2RWQQ3NRK",
+    "honest_shop": "CC75UR52AFSO5XUJBUORQABZYYG4DRQQVFHYJPYG3OPELHW47AUWPO66",
+    "scam_shop": "CDCVX5PFVU5RKXTNGGAIR2P5YAZN6FXSUYCZ4IMENAVB6QATC57IJGRV",
+    "switcher": "CBMF227A62F7GGYXX3KLUUFRQBWEQG27EP6CS7XQKZ4YD7HPXECCA2KQ",
+    "switch_shop": "CABUG44C2SLRMJB6XWMYLEIQL4OTO46I7ZD3SD3GWK7X5MDEHYUCSDJV",
     "fake_coin": "CAWN3DBID2WDLFU7225BYTDAK6VGV3F5UBYFLH5S5LKJ6FOKMD33B3SO"
   },
   "wasm": {
+    "wallet": "d6575df2900f1d9d393ad0e9c2d57bcffd16e7f74057ebd6409c6955619bc28d",
+    "demo_savings": "707562a478e6155a906493f8e2cf1e322069bb7d202c29cd9e534646d481e7d5",
     "honest_shop": "9f131e6ff605da802da036644570de554865cdf9eacd8c76ddbf7213421b2284",
     "scam_shop": "48c148446290a8955594aef810644c58258abdc7b159650e66247253b342a70f",
-    "wallet": "04fdb3d46b2b8eea696989c55816f47919afe81f458e2b03ce282ffa4ffbaf83",
-    "demo_savings": "707562a478e6155a906493f8e2cf1e322069bb7d202c29cd9e534646d481e7d5",
     "demo_switcher": "f0ab4a7c88ae540c90d95a2cca9ec608f5a17cd6bf20585cb77329d1193919f2",
     "demo_greedy_shop": "b94b10933bff8f19e6e089014a927c0ac754825f857473cf23d2eab339613f7b"
   },
   "setup": {
     "name": "Owner puts 200 in Demo Savings",
-    "link": "https://stellar.expert/explorer/testnet/tx/65e88b553631bf91777114bad350d1100e4c615d02004b226604b0e86950fda4"
+    "link": "https://stellar.expert/explorer/testnet/tx/a50d78e1aecfb7f9ef569d6c78cb0d2d62f24519c5d97cd532f041fa4e7f1ad3"
   },
   "results": [
     {
@@ -35,23 +35,23 @@
         "inHand": "500",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
       "after": {
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
-      "ledger": 6472691,
+      "ledger": 6473254,
       "cost": {
-        "work": 8360153,
+        "work": 8371776,
         "readBytes": 144,
         "writeBytes": 648,
         "transactionBytes": 3432,
-        "feePaidStroops": "126983"
+        "feePaidStroops": "128151"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/0cabf2c477562ce91b5da172ee2da398cd3a11a8444a1f750cb22b225c5b7aac"
+      "link": "https://stellar.expert/explorer/testnet/tx/8c352de0404e463a6be65fb469346a1aa0912249132c48d7afb1bb43db0eeebd"
     },
     {
       "name": "Scam: takes 100 more than the price",
@@ -61,16 +61,16 @@
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
       "after": {
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
-      "ledger": 6472693,
-      "link": "https://stellar.expert/explorer/testnet/tx/b33e6cbae63c78c11fa9d3f763c5003f1b25470b48cdc1abc68f7748c238a25d"
+      "ledger": 6473257,
+      "link": "https://stellar.expert/explorer/testnet/tx/4fac3a9a3de877ec135131c3bf66e4420f1da59efb53d0ca159a4db46649a3ef"
     },
     {
       "name": "Scam: empties the savings",
@@ -80,16 +80,16 @@
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
       "after": {
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
-      "ledger": 6472695,
-      "link": "https://stellar.expert/explorer/testnet/tx/88e53b9dfd35f04662e8a73c91ceac7dd5f4b0e75fdc9fae7d424045eeb0e234"
+      "ledger": 6473259,
+      "link": "https://stellar.expert/explorer/testnet/tx/9d8c0abb4e788243a47809a769a17e76ebcedced172159778f04127cff05b429"
     },
     {
       "name": "Scam: borrows in the owner's name",
@@ -99,16 +99,16 @@
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
       "after": {
         "inHand": "450",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
-      "ledger": 6472697,
-      "link": "https://stellar.expert/explorer/testnet/tx/a3e9f5711686a8071b3a8e5ab663edf876707335de3ca98e6089b1209644cdb0"
+      "ledger": 6473261,
+      "link": "https://stellar.expert/explorer/testnet/tx/4b56ccf4ffc66ac50baf933041f10c3db54f5b4e91b505413c86bfa3b13efacb"
     },
     {
       "name": "Scam: 100 salary lands after the yes and a hidden step takes it",
@@ -118,16 +118,16 @@
         "inHand": "550",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
       "after": {
         "inHand": "550",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
-      "ledger": 6472700,
-      "link": "https://stellar.expert/explorer/testnet/tx/1fc21ab89acf20ffe3999d7246069501df1d388c66298472e47c2b2da8e3af4c"
+      "ledger": 6473264,
+      "link": "https://stellar.expert/explorer/testnet/tx/207e580b9161454cb31d2e85b158f5ac5d2897370d4472e0c08d6213eb9bc766"
     },
     {
       "name": "Scam: the shop's owner switches its code after the yes (real shared code, protocol 28)",
@@ -137,16 +137,16 @@
         "inHand": "550",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
       "after": {
         "inHand": "550",
         "saved": "200",
         "owed": "0",
-        "thiefHas": "0"
+        "thiefHas": "14"
       },
-      "ledger": 6472703,
-      "link": "https://stellar.expert/explorer/testnet/tx/36ce4ee5f8dc67a6d5e08a02a45a8c785d3a537cd52512c60b905c68b84ea0e0"
+      "ledger": 6473267,
+      "link": "https://stellar.expert/explorer/testnet/tx/e427f975d281d9558bc71f8c57efbfa5fdc1c10d42f775f480d8aea235fcb2a9"
     }
   ]
 }

@@ -70,7 +70,7 @@ await refused("Finishing without waiting", 717, () => send(k.deployer, plain("fi
 await waitOver();
 worked("After the wait, the new key takes over", await send(k.deployer, plain("finish_recovery")));
 const old = await payAda(k.owner).then(() => "it went through", (e) => e.message);
-if (old === "it went through") throw new Error("the old phone can still pay");
+if (!old.includes("Error(Auth, InvalidAction)")) throw new Error(`expected the passkey check to fail, got: ${old}`);
 steps.push({ name: "The old phone tries to pay", result: "refused in the dry run, nothing sent" });
 say("   The old phone tries to pay: refused");
 worked("The new phone pays", await payAda(newPhone));

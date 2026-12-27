@@ -4,10 +4,13 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.18"
   },
   "scripts": {
+    "setup": "node scripts/testnet.mjs && node scripts/make-config.mjs && node scripts/build.mjs local",
     "testnet": "node scripts/testnet.mjs",
+    "blend": "node scripts/blend.mjs",
+    "changes": "node scripts/changes.mjs",
     "config": "node scripts/make-config.mjs",
     "types": "tsc -p .",
     "build:local": "node scripts/build.mjs local",

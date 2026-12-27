@@ -111,11 +111,13 @@ pub fn ending(e: &Env, end: &End) -> Result<String, No> {
         let decimals = book::app(e, &line.app)?.decimals;
         amount(&mut out, line.amount, decimals);
         out.extend_from_slice(if line.debt {
-            b" or less, and rises by at most "
+            b" units or less, and rises by at most "
         } else {
-            b" or more, and fall by at most "
+            b" units or more, and fall by at most "
         });
         amount(&mut out, line.by, decimals);
+        // An app may count shares instead of coins, as Blend does.
+        out.extend_from_slice(b" units");
         out.extend_from_slice(b". ");
     }
     out.extend_from_slice(b"Nothing else changes.");

@@ -5,6 +5,8 @@ import {
   contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { feeAccount } from "./accounts.ts";
+import { again, inTime } from "../shared/again.ts";
+import { instance, ownerIn } from "../shared/instance.ts";
 import config from "../shared/config.json" with { type: "json" };
 
 export interface Env {
@@ -57,11 +59,12 @@ function needRoom(what: string, most: number) {
 }
 
 /** `pass`: proves that this server made the wallet. A stranger's copy of our contract has none.
- * `recovery`: the code in the owner's recovery link. */
-export async function passFor(wallet: string, env: Env, what: "pass" | "recovery" = "pass"): Promise<string> {
+ * `recovery`: the code in the owner's recovery link. It names the owner's key too, so the link stops
+ * working as soon as the wallet belongs to another key. */
+export async function passFor(wallet: string, env: Env, what: "pass" | "recovery" = "pass", owner = ""): Promise<string> {
   const text = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", text.encode(env.DEPLOYER_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mark = await crypto.subtle.sign("HMAC", key, text.encode(`VOW ${what} ${wallet}`));
+  const mark = await crypto.subtle.sign("HMAC", key, text.encode(`VOW ${what} ${wallet} ${owner}`));
   return Array.from(new Uint8Array(mark), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -79,32 +82,24 @@ async function submit(env: Env, operation: xdr.Operation, options: { data?: xdr.
   }
 }
 
-/** For things that are safe to repeat: reading, and sending the very same signed transaction,
- * which Stellar can only count once. */
-async function patiently<T>(ask: () => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await ask();
-    } catch (error) {
-      if (attempt === 3) throw error;
-      await new Promise((r) => setTimeout(r, 700 * attempt));
-    }
-  }
-}
-
 async function trySubmit(env: Env, operation: xdr.Operation, { data, signer }: { data?: xdr.SorobanTransactionData; signer?: Keypair }) {
   for (let attempt = 1; ; attempt++) {
     const payer = await feeAccount(env.DEPLOYER_SECRET, turn++);
-    const account = await patiently(() => server.getAccount(payer.publicKey()));
+    const account = await again(() => server.getAccount(payer.publicKey()));
     const builder = new TransactionBuilder(account, {
       fee: String(Number(BASE_FEE) * 100),
       networkPassphrase: config.passphrase,
     }).addOperation(operation).setTimeout(90);
     if (data) builder.setSorobanData(data);
     const draft = builder.build();
-    const tx = data ? draft : await server.prepareTransaction(draft);
+    const tx = data ? draft : await again(() => server.prepareTransaction(draft));
     tx.sign(payer, ...(signer ? [signer] : []));
-    const sent = await patiently(() => server.sendTransaction(tx));
+    let lost = false;
+    const sent = await again(() => inTime(server.sendTransaction(tx), 10_000).catch((error) => { lost = true; throw error; })).catch(() => null);
+    // After a lost answer Stellar may already have it, whatever it says now. Never make a second one:
+    // the page looks up this one.
+    if (lost) return Array.from(tx.hash(), (b) => b.toString(16).padStart(2, "0")).join("");
+    if (!sent) throw new Refused("Stellar is too busy", 502);
     if (sent.status === "PENDING" || sent.status === "DUPLICATE") return sent.hash;
     // That account is busy with somebody else's transaction. This one was not taken, so try the next.
     const busy = sent.status === "TRY_AGAIN_LATER" || JSON.stringify(sent).includes("tx_bad_seq");
@@ -152,7 +147,7 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   });
   const draft = new TransactionBuilder(new Account(config.payer, "0"), { fee: BASE_FEE, networkPassphrase: config.passphrase })
     .addOperation(operation).setTimeout(90).build();
-  const practice = await server.simulateTransaction(draft);
+  const practice = await again(() => server.simulateTransaction(draft));
   if (!rpc.Api.isSimulationSuccess(practice) || !practice.result) throw new Refused("The wallet could not be made", 502);
   const wallet: string = scValToNative(practice.result.retval);
   const issuer = Keypair.fromSecret(env.ISSUER_SECRET);
@@ -164,7 +159,7 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   });
   // The page waits for Stellar's answer to both.
   const [made, money] = await Promise.all([submit(env, operation), submit(env, mint, { signer: issuer })]);
-  return { wallet, pass: await passFor(wallet, env), code: await passFor(wallet, env, "recovery"), made, money };
+  return { wallet, pass: await passFor(wallet, env), code: await passFor(wallet, env, "recovery", String(body.key)), made, money };
 }
 
 /** SIMULATED recovery person: our own throwaway key asks for the new passkey for whoever has the
@@ -172,8 +167,10 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
 async function recover(body: Record<string, unknown>, env: Env) {
   const { wallet, code } = body;
   need(typeof wallet === "string" && StrKey.isValidContract(wallet), "Not a wallet");
-  need(code === (await passFor(wallet, env, "recovery")), "This recovery link is not right");
   const key = passkey(body.key);
+  need(typeof code === "string" && /^[0-9a-f]{64}$/.test(code), "This recovery link is not right");
+  const owner = ownerIn(await again(() => instance(server, wallet)));
+  need(code === (await passFor(wallet, env, "recovery", owner)), "This recovery link is not right");
   needRoom("recover", 20);
   const operation = Operation.invokeContractFunction({
     contract: wallet,
@@ -181,7 +178,7 @@ async function recover(body: Record<string, unknown>, env: Env) {
     function: "ask_recovery",
     args: [nativeToScVal(key, { type: "bytes" })],
   });
-  return { hash: await submit(env, operation, { signer: Keypair.fromSecret(env.RECOVERY_SECRET) }), pass: await passFor(wallet, env) };
+  return { hash: await submit(env, operation, { signer: Keypair.fromSecret(env.RECOVERY_SECRET) }), pass: await passFor(wallet, env), code: await passFor(wallet, env, "recovery", String(body.key)) };
 }
 
 /** Sends one call to one of our wallets. The approval must be the wallet's own, for exactly this call. */

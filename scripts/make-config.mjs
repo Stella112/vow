@@ -6,7 +6,7 @@ import { allFeeAccounts } from "../server/accounts.ts";
 const deployment = JSON.parse(readFileSync("deployments/testnet.json", "utf8"));
 const env = readFileSync(".env", "utf8");
 const address = (who) => Keypair.fromSecret(env.match(new RegExp(`^${who}_SECRET=(\\S+)`, "m"))[1]).publicKey();
-const spec = contract.Spec.fromWasm(readFileSync("target/wasm32v1-none/release/vow_wallet.wasm"));
+const spec = contract.Spec.fromWasm(readFileSync("deployments/wasm/vow_wallet.wasm"));
 const blend = JSON.parse(readFileSync("deployments/blend.json", "utf8")).contracts;
 const { switcher, switch_shop, fake_coin, coin, demo_savings, honest_shop, scam_shop } = deployment.contracts;
 writeFileSync("shared/config.json", JSON.stringify({
