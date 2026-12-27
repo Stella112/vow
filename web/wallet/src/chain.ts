@@ -7,7 +7,7 @@ import { again, inTime } from "../../../shared/again.ts";
 import { base64, instance, ownerIn } from "../../../shared/instance.ts";
 import config from "../../../shared/config.json";
 import type { Answer } from "./passkey.ts";
-import { changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
+import { amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
 
 export { config };
 const server = new rpc.Server(config.rpc);

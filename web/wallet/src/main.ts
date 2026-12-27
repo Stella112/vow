@@ -46,6 +46,8 @@ function welcome() {
     el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."));
 }
 
+const hidden = () => load("hide") === "yes";
+
 function balanceText(m: Money) {
   const parts = [`You have ${amount(m.inHand)} dollars.`, `You have ${amount(m.saved)} dollars in Demo Savings.`];
   if (m.owed > 0n) parts.push(`You owe ${amount(m.owed)} dollars.`);
@@ -54,7 +56,6 @@ function balanceText(m: Money) {
 
 async function home(me: Saved) {
   const words = el("p", { className: "sentence" }, "Reading your balance.");
-  const hidden = () => load("hide") === "yes";
   let text = "";
   const paint = () => {
     words.textContent = text === "" ? "Reading your balance." : hidden() ? "Your balance is hidden." : text;

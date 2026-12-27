@@ -35,8 +35,8 @@ No fingerprint, face or PIN on this computer? In Chrome open DevTools, then the 
 
 1. **Create my wallet.** You get 500 test dollars.
 2. **Put 200 dollars in savings**, then **Approve this ending**.
-3. **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid."
-4. **Back to my wallet**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe." and links to the failed transaction.
+3. **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid" and your new balance.
+4. **Back to my wallet**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe.", what the payment tried to do, and links to the failed transaction.
 5. Try the other tricks. Some are refused in the practice run, before anything is sent. The page says which.
 6. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it.
 7. **Lost phone**: see your recovery link and how it works.
