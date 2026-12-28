@@ -1,0 +1,62 @@
+{
+  "network": "Stellar testnet",
+  "when": "2026-12-28T13:36:47.009Z",
+  "passkey": "SIMULATED by a software key",
+  "contracts": {
+    "wallet": "CBFHZSGNLUKPFXNWAR5PDW7H4TWUTJTOJF43LGGAAJJTA65AFJKJIRFT",
+    "demo_swap": "CBSRCUY4EYMISVUN5ITPFAOMOB2ZWQRJWDQJ4HUHB467KDA6NMCYYQSX",
+    "lumens": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+  },
+  "wasm": "619b43505aed65043f6d2dbda67c9b6f3c36e5c329711258ad7317c880be39b0",
+  "results": [
+    {
+      "name": "Honest: 50 dollars for 100 lumens",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 50 dollars and keep at least 450. You pay at most 0 lumens and keep at least 99. Nothing else changes.",
+      "before": {
+        "dollars": "5000000000",
+        "lumens": "0"
+      },
+      "after": {
+        "dollars": "4500000000",
+        "lumens": "1000000000"
+      },
+      "cost": {
+        "work": 8695611,
+        "readBytes": 144,
+        "writeBytes": 1096,
+        "transactionBytes": 3560,
+        "feePaidStroops": "19312021"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/7dddc04918e0914b3d9585a5d7be54ec8c7b17b9275bc664a3b2517211fbd167"
+    },
+    {
+      "name": "The price falls by half a percent after the yes",
+      "result": "WENT THROUGH, inside the limit",
+      "sentence": "You pay at most 50 dollars and keep at least 400. You pay at most 0 lumens and keep at least 199. Nothing else changes.",
+      "before": {
+        "dollars": "4500000000",
+        "lumens": "1000000000"
+      },
+      "after": {
+        "dollars": "4000000000",
+        "lumens": "1995000000"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/d223f18c7d05e33be5c04626cd7b07f799c44731039f04eab4a9bce426d59280"
+    },
+    {
+      "name": "The price halves after the yes",
+      "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
+      "sentence": "You pay at most 50 dollars and keep at least 350. You pay at most 0 lumens and keep at least 298.5. Nothing else changes.",
+      "before": {
+        "dollars": "4000000000",
+        "lumens": "1995000000"
+      },
+      "after": {
+        "dollars": "4000000000",
+        "lumens": "1995000000"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/35dd263de1768950b60f27eb7c830cc7dc62543fd0295cb010150cd4308be100"
+    }
+  ]
+}

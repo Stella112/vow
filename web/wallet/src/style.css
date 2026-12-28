@@ -49,6 +49,7 @@ input[type="text"] {
   color: var(--ink); background: var(--back); border: 3px solid var(--line); border-radius: 0.6rem;
 }
 .check { display: flex; align-items: center; gap: 0.8rem; min-height: 3rem; }
+.check > span { min-width: 0; overflow-wrap: anywhere; }
 .check input { width: 1.8rem; height: 1.8rem; flex: none; accent-color: var(--main); }
 #status { min-height: 1.5em; font-weight: 600; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }

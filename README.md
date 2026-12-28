@@ -40,6 +40,13 @@ No fingerprint, face or PIN on this computer? In Chrome open DevTools, then the 
 5. Try the other tricks. Some are refused in the practice run, before anything is sent. The page says which.
 6. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it.
 7. **Lost phone**: see your recovery link and how it works.
+8. **Swap dollars for lumens**, then **Save in Blend**. The swap is a demo. The Blend pool is Blend's own test pool.
+9. **Only in my earphones** keeps the balance off the screen. VOW cannot check that earphones are in, so it asks you.
+10. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
+
+**A real helper for a lost phone.** On the trusted person's phone, or your own second device, open VOW and press **Help somebody else who loses a phone**. Open the link it gives you on your phone before you make your wallet. From then on that device, and not our server, can ask your wallet for a new key.
+
+**Ask for a payment from your own website.** Link to `https://vow-wallet.duckdns.org/#request=` followed by this JSON in base64url: `{"to": "<test dollar contract>", "f": "transfer", "args": [{"address": "WALLET"}, {"address": "<your address>"}, {"i128": "500000000"}]}`. That is 50 dollars, with 7 decimals. The owner types the price themselves, and hears "SOMEBODY NEW" until they give you a name. Any other contract must first be added to the wallet as an app, and the page only offers the apps it knows.
 
 If you use a screen reader, tick the box at the top so that two voices never talk at once.
 
@@ -92,7 +99,15 @@ An ordinary wallet stops at a failed practice run and sends nothing. We sent the
 | On real Blend: savings withdrawn to a thief | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [bcf88910](https://stellar.expert/explorer/testnet/tx/bcf889106ebfcdced4f3497bd3438366376ed0713f489acb81eeefe59e733e5e) |
 | On real Blend: loan in the owner's name, money to a thief | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [5ab5bed3](https://stellar.expert/explorer/testnet/tx/5ab5bed3421501335021a432f5075135f2809dfd79f56cb605a844fc065353c0) |
 
-Also on real Blend: saving 50 lumens [7979c768](https://stellar.expert/explorer/testnet/tx/7979c7684039d5ca378c2aac5e787e622624fc5c40757ef18e138a339c11dd8e) and taking 20 back [bc3ae35c](https://stellar.expert/explorer/testnet/tx/bc3ae35c2ad228f9dcaba3c7c0a0ceffdefa2896ae7c5dd6aef8d3eb8b1cbd21) both went through. These were made by a script. The page can add Blend to a wallet, but has no screen for saving there.
+Also on real Blend: saving 50 lumens [7979c768](https://stellar.expert/explorer/testnet/tx/7979c7684039d5ca378c2aac5e787e622624fc5c40757ef18e138a339c11dd8e) and taking 20 back [bc3ae35c](https://stellar.expert/explorer/testnet/tx/bc3ae35c2ad228f9dcaba3c7c0a0ceffdefa2896ae7c5dd6aef8d3eb8b1cbd21) both went through. These were made by a script. The page can now save there too.
+
+**When a price moves.** The owner approves "pay at most 50 dollars, keep at least 99 lumens more". The price was changed after the yes:
+
+| Price | What happened | Record |
+|---|---|---|
+| unchanged | went through | [7dddc049](https://stellar.expert/explorer/testnet/tx/7dddc04918e0914b3d9585a5d7be54ec8c7b17b9275bc664a3b2517211fbd167) |
+| falls by half a percent | went through, inside the limit | [d223f18c](https://stellar.expert/explorer/testnet/tx/d223f18c7d05e33be5c04626cd7b07f799c44731039f04eab4a9bce426d59280) |
+| halves | refused with 704, money unchanged | [35dd263d](https://stellar.expert/explorer/testnet/tx/35dd263de1768950b60f27eb7c830cc7dc62543fd0295cb010150cd4308be100) |
 
 **Names and a lost phone**, on a wallet that waits 20 seconds instead of days:
 
@@ -125,9 +140,11 @@ Also on real Blend: saving 50 lumens [7979c768](https://stellar.expert/explorer/
 | Wallet that saves in Blend | [`CA4WEEWJGFTRPZ6P6NB5EMYXIVU7CPUOK5LQEG26XPOJTTJWSL7JW7HZ`](https://stellar.expert/explorer/testnet/contract/CA4WEEWJGFTRPZ6P6NB5EMYXIVU7CPUOK5LQEG26XPOJTTJWSL7JW7HZ) |
 | Wallet with 20-second waits, for names and a lost phone | [`CAONJ4ILI5EFCYFFJCCS3T6QRUYTUCVPHJYRIYNWBCAN5J5E3CO3ZKGC`](https://stellar.expert/explorer/testnet/contract/CAONJ4ILI5EFCYFFJCCS3T6QRUYTUCVPHJYRIYNWBCAN5J5E3CO3ZKGC) |
 | Our reader for Blend | [`CBRV2SSTIRKTJENNWXEFXWDHI7VWY67AUWET4CCBIYFWGJPPCFARXOI7`](https://stellar.expert/explorer/testnet/contract/CBRV2SSTIRKTJENNWXEFXWDHI7VWY67AUWET4CCBIYFWGJPPCFARXOI7) |
+| Demo Swap | [`CBSRCUY4EYMISVUN5ITPFAOMOB2ZWQRJWDQJ4HUHB467KDA6NMCYYQSX`](https://stellar.expert/explorer/testnet/contract/CBSRCUY4EYMISVUN5ITPFAOMOB2ZWQRJWDQJ4HUHB467KDA6NMCYYQSX) |
+| Wallet that swaps | [`CBFHZSGNLUKPFXNWAR5PDW7H4TWUTJTOJF43LGGAAJJTA65AFJKJIRFT`](https://stellar.expert/explorer/testnet/contract/CBFHZSGNLUKPFXNWAR5PDW7H4TWUTJTOJF43LGGAAJJTA65AFJKJIRFT) |
 | Blend's own test pool, not ours | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
 
-More tests run on your computer: 62 named tests of attacks, honest payments, sentences, changes and recovery, and 20,000 random attacks, of which 1,246 went through and none broke an approved ending. Details are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+More tests run on your computer: 68 named tests of attacks, honest payments, swaps, sentences, changes and recovery, and 20,000 random attacks, of which 1,249 went through and none broke an approved ending. Details are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
 
 ```
 npm run test:unit
@@ -143,10 +160,13 @@ The browser tests need `npm run setup` first (`npm run demo` includes it) and us
 
 **Simulated:**
 - the passkey in our scripts and automatic tests. A real phone has not been tried yet
-- the person you trust with recovery. Our own test server plays that part
-- the shops, Demo Savings and the dollars
+- the person you trust with recovery, unless you choose one. Otherwise our own test server plays that part
+- the shops, Demo Savings, Demo Swap and the dollars
 
 **It cannot:**
+- be shared by several owners. Each wallet has one
+- hide how much you keep in the sentence of a payment, even when your balance is hidden
+- protect a helper key that is kept in the helper's browser. If that browser is cleared, the helper can no longer help
 - stop you approving a scammer by choice
 - help if the phone itself is hacked. It can lie about what it reads aloud
 - help if somebody changes the wallet page itself, or if the Stellar server it asks lies. The page could then say one thing and have you sign another
@@ -155,7 +175,7 @@ The browser tests need `npm run setup` first (`npm run demo` includes it) and us
 - see code swapped inside one single call, or deeper contracts that an app uses. The ending check is what protects you there
 - make a refused payment free. The network can still charge a fee, which our fee payer pays
 - say what a Blend saving is worth. Blend counts in shares, so the sentence says "units"
-- keep out somebody who has your recovery link, or whoever holds the recovery key (here, our test server). They can ask for a new key, and your phone has 3 days to stop it
+- keep out somebody who has your recovery link, or whoever holds the recovery key (the helper you chose, or our test server). They can ask for a new key, and your phone has 3 days to stop it
 - stop whoever holds and can unlock the old phone from stopping a recovery again and again
 
 No blind person has tested it yet, and no real screen reader has been tried. The automatic accessibility check found no problems on the screens it visits.

@@ -17,6 +17,7 @@ vow-position = { workspace = true }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 vow-blend-reader = { path = "../blend_reader" }
 vow-demo-savings = { path = "../demo_savings" }
+vow-demo-swap = { path = "../demo_swap" }
 vow-honest-shop = { path = "../honest_shop" }
 vow-scam-shop = { path = "../scam_shop" }
 p256 = { version = "0.13", features = ["ecdsa"] }

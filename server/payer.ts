@@ -20,6 +20,8 @@ export interface Env {
 }
 
 const SIGNED = ["run", "propose", "cancel", "stop_recovery"];
+/** Signed by the trusted person's own key. The wallet contract checks that it is the right person. */
+const HELPED = "ask_recovery";
 const UNSIGNED = ["apply", "finish_recovery"];
 const MOST_FEE = 30_000_000n; // 3 test XLM
 const MOST_INSTRUCTIONS = 100_000_000;
@@ -122,7 +124,11 @@ function passkey(key: unknown): Uint8Array {
 /** Makes a wallet that belongs to this passkey and this site, with test money in it. */
 async function create(body: Record<string, unknown>, origin: string, env: Env) {
   const owner = passkey(body.key);
+  const helper = body.recovery;
+  need(helper === undefined || (typeof helper === "string" && StrKey.isValidEd25519PublicKey(helper) && helper !== config.payer), "Not a helper's address");
   needRoom("create", 20);
+  // Stellar only checks signatures of accounts that exist. The test network gives new ones free test money.
+  if (helper) await again(() => server.getAccount(helper).catch(() => server.fundAddress(helper))).catch(() => { throw new Refused("The helper's account could not be made. Try again", 502); });
   const seconds = Number(env.VOW_WAIT_SECONDS);
   const [change_wait, recovery_wait] = seconds > 0 ? [BigInt(seconds), BigInt(seconds)] : [DAY, 3n * DAY];
   const text = new TextEncoder();
@@ -130,10 +136,13 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   const app = (at: string, name: string, can: string[], coin: boolean, reader?: string) => ({ at, name, can, coin, decimals: 7, reader });
   const constructorArgs = spec.funcArgsToScVals("__constructor", {
     owner,
-    setup: { site, origin: text.encode(origin), recovery: config.recovery, change_wait, recovery_wait },
+    setup: { site, origin: text.encode(origin), recovery: helper ?? config.recovery, change_wait, recovery_wait },
     apps: [
       app(config.coin, "dollars", ["transfer"], true),
       app(config.savings, "Demo Savings", ["deposit", "withdraw", "borrow"], false, config.savings),
+      app(config.lumens, "lumens", ["transfer"], true),
+      app(config.swap, "Demo Swap", ["swap"], false),
+      app(config.blendPool, "Blend", ["submit"], false, config.blendReader),
       app(config.honestShop, "Corner Shop", ["checkout"], false),
       app(config.scamShop, "Lucky Shop", ["checkout"], false),
       app(config.switchShop, "Changing Shop", ["checkout"], false),
@@ -161,7 +170,7 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   });
   // The page waits for Stellar's answer to both.
   const [made, money] = await Promise.all([submit(env, operation), submit(env, mint, { signer: issuer })]);
-  return { wallet, pass: await passFor(wallet, env), code: await passFor(wallet, env, "recovery", String(body.key)), made, money };
+  return { wallet, pass: await passFor(wallet, env), code: helper ? undefined : await passFor(wallet, env, "recovery", String(body.key)), made, money };
 }
 
 /** SIMULATED recovery person: our own throwaway key asks for the new passkey for whoever has the
@@ -188,18 +197,19 @@ async function send(body: Record<string, unknown>, env: Env) {
   const { wallet, pass, f, args, auth, data } = body;
   need(typeof wallet === "string" && StrKey.isValidContract(wallet), "Not a wallet");
   need(pass === (await passFor(wallet, env)), "Not one of our wallets");
-  need(typeof f === "string" && (SIGNED.includes(f) || UNSIGNED.includes(f)), "Not an allowed call");
+  need(typeof f === "string" && (f === HELPED || SIGNED.includes(f) || UNSIGNED.includes(f)), "Not an allowed call");
   need(Array.isArray(args) && args.length <= 2 && args.every((a) => typeof a === "string"), "Bad arguments");
   need(typeof data === "string", "Missing resources");
   const values = args.map((a: string) => xdr.ScVal.fromXdr(a, "base64"));
 
   const entries: xdr.SorobanAuthorizationEntry[] = [];
-  if (SIGNED.includes(f)) {
+  if (f === HELPED || SIGNED.includes(f)) {
     need(typeof auth === "string", "Missing approval");
     const entry = xdr.SorobanAuthorizationEntry.fromXdr(auth, "base64");
     // Anything else, above all "source account", could borrow the fee payer's own authority.
     need(entry.credentials.type === "sorobanCredentialsAddressV2", "Wrong kind of approval");
-    need(Address.fromScAddress(entry.credentials.addressV2.address).toString() === wallet, "Somebody else's approval");
+    const signer = Address.fromScAddress(entry.credentials.addressV2.address).toString();
+    need(f === HELPED ? StrKey.isValidEd25519PublicKey(signer) && signer !== config.recovery : signer === wallet, "Somebody else's approval");
     const root = entry.rootInvocation;
     need(root.subInvocations.length === 0 && root.function.type === "sorobanAuthorizedFunctionTypeContractFn", "Approval for more than one call");
     const wanted = new xdr.InvokeContractArgs({ contractAddress: new Address(wallet).toScAddress(), functionName: f, args: values });

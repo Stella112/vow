@@ -68,6 +68,23 @@ test("refuses other sites, other methods, other paths, big and broken bodies", a
   assert.deepEqual(await ask({ key: "AAAA" }, { path: "/api/create" }), [400, "Bad passkey"]);
 });
 
+test("a helper's request needs the helper's own approval", async () => {
+  const friend = Keypair.random().publicKey();
+  const help = (more = {}) => ({ ...good(), f: "ask_recovery", ...more });
+  const signed = (who: string, f = "ask_recovery") => entry({ who, at: wallet, f });
+  const cases: [string, Record<string, unknown>, string][] = [
+    ["nobody's", help({ auth: undefined }), "Missing approval"],
+    ["the wallet's own", help({ auth: signed(wallet) }), "Somebody else's approval"],
+    ["our server's recovery key", help({ auth: signed(config.recovery) }), "Somebody else's approval"],
+    ["the payer's authority", help({ auth: entry({ source: true, f: "ask_recovery" }) }), "Wrong kind of approval"],
+    ["a helper who signs something else", help({ auth: signed(friend, "run") }), "Approval for a different call"],
+    ["a helper who pays", { ...good(), f: "run", auth: signed(friend, "run") }, "Somebody else's approval"],
+  ];
+  for (const [name, body, wanted] of cases) assert.deepEqual(await ask(body), [400, wanted], name);
+  const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64");
+  for (const recovery of ["GABC", wallet, 5, config.payer]) assert.deepEqual(await ask({ key, recovery }, { path: "/api/create" }), [400, "Not a helper's address"]);
+});
+
 test("recovery needs the link of the key that owns the wallet now", async (t) => {
   const owner = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]);
   const storage = [new xdr.ScMapEntry({ key: nativeToScVal(["Owner"], { type: ["symbol"] as never }), val: nativeToScVal(owner, { type: "bytes" }) })];

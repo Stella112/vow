@@ -4,6 +4,8 @@ import { hush, speak } from "./speech.ts";
 const main = document.querySelector<HTMLElement>("#main")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 export const reader = document.querySelector<HTMLInputElement>("#reader")!;
+/** "Read everything to me", for people who see the screen but do not read. */
+export const aloud = document.querySelector<HTMLInputElement>("#aloud")!;
 
 /** True from the yes until the end is known. Nothing may cover the screen then. */
 export const now = { busy: false };
@@ -33,25 +35,72 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object 
 export const button = (text: string, click: () => void, important = false) =>
   el("button", { type: "button", className: important ? "main" : "", onclick: click }, text);
 
-export function announce(text: string) {
+const letters = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "");
+
+let toRead = "";
+let timer = 0;
+/** Reads the new screen, or only the new message, a moment after it appears. */
+function readSoon(message: string, newScreen: boolean) {
+  if (!aloud.checked) return;
+  if (newScreen) toRead = screenText();
+  if (!letters(toRead).includes(letters(message))) toRead = `${toRead} ${message}`.trim();
+  clearTimeout(timer);
+  timer = window.setTimeout(() => { speak(toRead, () => {}); toRead = ""; }, 400);
+}
+/** What a person who sees the screen would read: headings, words, then the choices. */
+function screenText(): string {
+  const words = [...main.querySelectorAll("h1, h2, p, label, li > span")].map((x) => x.textContent!.trim()).filter(Boolean);
+  const choices = [...main.querySelectorAll<HTMLElement>("button, a")].map((x) => x.textContent!.trim());
+  const end = (s: string) => (/[.?!]$/.test(s) ? s : `${s}.`);
+  return [...words.map(end), ...(choices.length ? [`You can press: ${choices.join(", ")}.`] : [])].join(" ");
+}
+export const readScreen = () => readSoon("", true);
+
+/** With "read everything", the first press only says what a button does. The second press does it. */
+let heard: Element | null = null;
+document.addEventListener("click", (e) => {
+  if (!aloud.checked) return;
+  const it = (e.target as Element).closest("main button, main a, main input");
+  if (!it || it === heard) return void (heard = null);
+  heard = it;
+  if (it instanceof HTMLInputElement) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  clearTimeout(timer);
+  toRead = "";
+  speak(`${it.textContent}. Press again to do this.`, () => {});
+}, true);
+document.addEventListener("focusin", (e) => {
+  const it = e.target;
+  if (aloud.checked && it instanceof HTMLInputElement && main.contains(it) && it.labels?.[0]) speak(it.labels[0].textContent!, () => {});
+});
+document.addEventListener("input", (e) => {
+  const it = e.target as HTMLInputElement;
+  if (aloud.checked && it.inputMode === "decimal") speak(it.value || "empty", () => {});
+});
+
+/** `secret` words are for ears only and never appear on the screen. */
+export function announce(text: string, secret = false) {
   status.textContent = "";
+  if (!secret) readSoon(text, false);
   // Words that are already on the screen are only for screen readers, so nobody sees them twice.
-  const letters = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "");
-  status.classList.toggle("unseen", letters(main.textContent!).includes(letters(text)));
+  status.classList.toggle("unseen", secret || letters(main.textContent!).includes(letters(text)));
   // A change after the screen has settled is read out by VoiceOver and TalkBack.
   setTimeout(() => (status.textContent = text), 150);
 }
 const voiceFailed = () => announce("The voice did not work. The words are on the screen.");
 let voiceUsed = false;
 /** From a "Hear" button. With a screen reader, that voice says it instead of ours. */
-export const talk = (text: string) => {
-  if (reader.checked) return announce(text);
+export const talk = (text: string, secret = false) => {
+  if (reader.checked) return announce(text, secret);
+  clearTimeout(timer);
+  toRead = "";
   voiceUsed = true;
   speak(text, voiceFailed);
 };
 
 /** Said without a press, but only for somebody who already chose our voice, so that it never talks over a screen reader. */
-export const talkUnasked = (text: string) => { if (voiceUsed && !reader.checked) speak(text, voiceFailed); };
+export const talkUnasked = (text: string) => { if (voiceUsed && !reader.checked && !aloud.checked) speak(text, voiceFailed); };
 
 let screenNumber = 0;
 /** Shows a screen and moves focus to its heading. Returns a check for "still on this screen?". */
@@ -63,6 +112,8 @@ export function show(title: string, ...children: Child[]) {
   main.replaceChildren(heading, ...children);
   document.title = `${title} - VOW`;
   heading.focus();
+  heard = null;
+  readScreen();
   return () => mine === screenNumber;
 }
 

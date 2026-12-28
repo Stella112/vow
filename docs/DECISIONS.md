@@ -37,3 +37,11 @@ All made on 27 December 2026.
 | Built contracts are kept in `deployments/wasm` | A judge can try VOW without installing Rust |
 | `VOW_WAIT_SECONDS` shortens the waits, for tests only | Waiting 1 or 3 days cannot be tested. The normal page always uses 1 and 3 days |
 | The page picks the most natural English voice on the device, a Nigerian one first | The first British voice sounded robotic. Edge offers natural Nigerian voices. Online voices send the sentence to the browser's maker |
+| On 28 December 2026 the owner decided that the product must match their description, also where the plan said "not now" | Built: the demo swap, Blend savings in the page, the earphones choice, the similar-name warning, "read everything to me", and a trusted person or second device for a lost phone |
+| All of that without changing the wallet contract | It is the part that passed the attacks. Its hash is the same as before |
+| Teams sharing one wallet are not built | It needs a second owner inside the wallet contract, and all attacks again, too close to the deadline |
+| The demo swap does not check the least the owner accepts | So that a moved price is caught by the wallet itself, and not by the swap |
+| A swap and a Blend saving are promised 99 percent of today's rate | Prices move between the yes and the payment |
+| The page asks "Are your earphones in?" | A web page cannot reliably know it |
+| The helper's key stays in the helper's browser and signs there | Our server then cannot ask for a new key |
+| The helper and the owner compare 20 digits of the new key | A link could be swapped on the way |

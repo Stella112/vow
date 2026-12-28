@@ -13,6 +13,7 @@ use soroban_sdk::{
 use std::cell::Cell;
 use vow_blend_reader::{BlendReader, Positions};
 use vow_demo_savings::{DemoSavings, DemoSavingsClient};
+use vow_demo_swap::DemoSwap;
 use vow_honest_shop::HonestShop;
 use vow_scam_shop::{ScamShop, Trick};
 use vow_wallet::*;
@@ -146,6 +147,7 @@ pub struct World {
     pub pool_reader: Address,
     pub any_reader: Address,
     pub odd: Address,
+    pub swap: Address,
     pub shop: Address,
     pub scam: Address,
     pub ada: Address,
@@ -248,6 +250,12 @@ impl World {
             pool_reader: place(&e, "blend_reader", BlendReader, ()),
             any_reader: e.register(AnyReader, ()),
             odd: e.register(Odd, (wallet.clone(),)),
+            swap: place(
+                &e,
+                "demo_swap",
+                DemoSwap,
+                (thief.clone(), usd.clone(), points.clone(), 2 * U),
+            ),
             shop: place(&e, "honest_shop", HonestShop, ()),
             scam: place(&e, "scam_shop", ScamShop, (thief.clone(),)),
             key: key(7),
@@ -281,6 +289,7 @@ impl World {
                 Some(&w.pool_reader),
             ),
             w.new_app(&w.odd, "Odd App", &["set_admin"], false, None),
+            w.new_app(&w.swap, "Demo Swap", &["swap"], false, None),
             w.new_app(&w.shop, "Corner Shop", &["checkout"], false, None),
             w.new_app(&w.scam, "Lucky Shop", &["checkout"], false, None),
         ];
@@ -304,6 +313,7 @@ impl World {
         for app in [&w.savings, &w.pool, &w.odd] {
             mint(&w.usd, app, 100_000);
         }
+        mint(&w.points, &w.swap, 100_000);
         DemoSavingsClient::new(&e, &w.savings).deposit(&w.wallet, &(200 * U));
         let put = Request {
             request_type: 2,

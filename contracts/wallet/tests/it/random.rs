@@ -42,7 +42,7 @@ fn random_step(w: &World, g: &mut StdRng) -> Step {
     let to = (*pick(g, &[&w.ada, &w.ada, &w.wallet, &w.thief, &w.thief])).clone();
     let (me, them) = (w.v(w.wallet.clone()), w.v(to.clone()));
     let none = || Vec::new(e);
-    let mut step = match g.gen_range(0..16) {
+    let mut step = match g.gen_range(0..17) {
         0..=3 => w.send(&w.usd, &to, n),
         4 => w.send(&w.points, &to, n.min(40 * U)),
         5 => w.deposit(n),
@@ -63,6 +63,10 @@ fn random_step(w: &World, g: &mut StdRng) -> Step {
             w.scam(trick, 10 * U, n)
         }
         12 => w.step(&w.odd, "set_admin", vec![e, them], none()),
+        16 => {
+            let may = vec![e, w.may_send(&w.swap, n)];
+            w.step(&w.swap, "swap", vec![e, me, w.v(n)], may)
+        }
         13 => w.step(&w.odd, "helper", vec![e, me, them], none()),
         14 => {
             let args = vec![e, me, them, w.v(n), w.v(e.ledger().sequence() + 50)];

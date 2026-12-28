@@ -161,8 +161,8 @@ test.describe("with a bad connection", () => {
     });
     await newWallet(page, QUICK);
     await press(page, "People and apps");
-    await press(page, "Add Blend");
-    await expect(page.locator("#sentence")).toContainText("Add the app Blend");
+    await press(page, "Remove Blend");
+    await expect(page.locator("#sentence")).toContainText("Remove the app Blend.");
     await block("getTransaction", "hang");
     await press(page, "Approve this");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Not known yet");
@@ -174,17 +174,46 @@ test.describe("with a bad connection", () => {
   });
 });
 
-test("the real waits are days, and Blend can be proposed", async ({ page }) => {
+test("the real waits are days", async ({ page }) => {
   await newWallet(page);
   await press(page, "Lost phone");
   await expect(page.locator("main")).toContainText("can take over after 3 days");
   await press(page, "Back to my wallet");
   await press(page, "People and apps");
-  await press(page, "Add Blend");
-  await expect(page.locator("#sentence")).toHaveText(/^Add the app Blend, code( \d{4}){5}\. The wallet may ask it to: submit\. It is not a coin\. Its numbers have 7 decimal places\. Your savings there are read by SOMEBODY NEW, code( \d{4}){5}\. You can make this count after 1 day, and you can cancel it until then\.$/);
+  await press(page, "Remove Blend");
+  await expect(page.locator("#sentence")).toHaveText("Remove the app Blend. You can make this count after 1 day, and you can cancel it until then.");
   await press(page, "Approve this");
   await heading(page, "Done");
   await press(page, "Back");
-  await expect(page.getByRole("listitem").filter({ hasText: "Add the app Blend" })).toContainText("Counts from");
+  await expect(page.getByRole("listitem").filter({ hasText: "Remove the app Blend" })).toContainText("Counts from");
   await expect(page.getByRole("button", { name: "Make it count" })).toHaveCount(0);
+});
+
+test("an app is removed, and added again after hearing what it may do", async ({ page }) => {
+  test.setTimeout(200_000);
+  await newWallet(page, QUICK);
+  const change = async (name: string, sentence: RegExp) => {
+    await press(page, name);
+    await expect(page.locator("#sentence")).toHaveText(sentence);
+    await press(page, "Approve this");
+    await heading(page, "Done");
+    await press(page, "Back");
+    await expect(async () => {
+      await press(page, "Back to my wallet");
+      await press(page, "People and apps");
+      await expect(page.getByRole("button", { name: "Make it count" })).toBeVisible({ timeout: 6000 });
+    }).toPass();
+    await press(page, "Make it count");
+    await heading(page, "Done");
+    await press(page, "Back");
+  };
+  await press(page, "People and apps");
+  await change("Remove Blend", /^Remove the app Blend\. /);
+  await press(page, "Back to my wallet");
+  await expect(page.getByRole("button", { name: "Swap dollars for lumens" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save in Blend" })).toHaveCount(0);
+  await press(page, "People and apps");
+  await change("Add Blend", /^Add the app Blend, code( \d{4}){5}\. The wallet may ask it to: submit\. It is not a coin\. Its numbers have 7 decimal places\. Your savings there are read by SOMEBODY NEW, code( \d{4}){5}\. You can make this count after 20 seconds, and you can cancel it until then\.$/);
+  await press(page, "Back to my wallet");
+  await expect(page.getByRole("button", { name: "Save in Blend" })).toBeVisible();
 });

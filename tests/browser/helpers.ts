@@ -41,4 +41,4 @@ export async function newWallet(page: Page, at = "/") {
   await heading(page, "Your wallet");
   await balance(page, "You have 500 dollars. You have 0 dollars in Demo Savings.");
 }
-export const balance = (page: Page, text: string) => expect(page.locator("p.sentence")).toHaveText(text);
+export const balance = (page: Page, text: string | RegExp) => expect(page.locator("p.sentence")).toHaveText(text);

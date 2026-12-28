@@ -1,16 +1,16 @@
 # Evidence
 
-Everything here was run on 27 December 2026 on Windows 11 with Rust 1.96.0 and Node 26.4.0. Testnet results are in their own section.
+Run on 27 and 28 December 2026 on Windows 11 with Rust 1.96.0 and Node 26.4.0. Testnet results are in their own section.
 
 | Claim | Status | Proof |
 |---|---|---|
 | Reference tests and robot (second version of the kit) pass | TESTED LOCALLY | `cargo test --locked -- --nocapture` in `reference/vow_wallet`: 6 passed, 0 failed. Robot: 20,000 sent, 870 went through, 0 broken |
-| Final contract: named attacks, honest flows, sentence, changes, recovery | TESTED LOCALLY | `cargo test -p vow-wallet --test it`: 62 named tests passed, 0 failed (the command also runs the robot below, so it counts 63). After the last change (the word "units" in the sentence) they were run again against the final built WASM file with `VOW_WASM`: 62 passed, 0 failed |
-| Final contract: 20,000 random attacks with real signature checks | TESTED LOCALLY | same command: 1,246 went through, 947 moved money, 152 paid Ada, money landed just before 4,031 times, 2,106 spoiled signatures and none accepted, 0 broken endings. Run again against the final built WASM file: the same counts |
+| Final contract: named attacks, honest flows, sentence, changes, recovery | TESTED LOCALLY | 28 December, with the demo swap added, against the built WASM files (`VOW_WASM`): 69 passed, 0 failed, which is 68 named tests and the robot. The wallet file is unchanged. Before that, `cargo test -p vow-wallet --test it`: 62 named tests passed, 0 failed (the command also runs the robot below, so it counts 63). After the last change (the word "units" in the sentence) they were run again against the final built WASM file with `VOW_WASM`: 62 passed, 0 failed |
+| Final contract: 20,000 random attacks with real signature checks | TESTED LOCALLY | 28 December, with swaps among the random requests, against the built files: 1,249 went through, 971 moved money, 156 paid Ada, money landed just before 4,100 times, 1,996 spoiled signatures and none accepted, 0 broken endings. The day before: 1,246 went through, 947 moved money, 152 paid Ada, money landed just before 4,031 times, 2,106 spoiled signatures and none accepted, 0 broken endings. Run again against the final built WASM file: the same counts |
 | Each new rule was missing before it was added | TESTED LOCALLY | 8 tests failed on the old logic: salary taken, same number twice, old rules, savings falling too far, and 4 more |
 | Contracts build to WASM | TESTED LOCALLY | `stellar contract build` with CLI 30.1.0. Wallet: 38,337 bytes, hash `d6575df2900f1d9d393ad0e9c2d57bcffd16e7f74057ebd6409c6955619bc28d` |
-| Fee payer refuses everything but one signed call to a wallet it made | TESTED LOCALLY | `npm run test:unit`: 18 passed, 0 failed (with the amount and signature tests) |
-| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`: 13 passed, 0 failed. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
+| Fee payer refuses everything but one signed call to a wallet it made | TESTED LOCALLY | `npm run test:unit`: 21 passed, 0 failed (with the amount and signature tests) |
+| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`, 28 December: 20 tests, all passed. 14 passed in the full run. The other 6 were a new test and 5 that failed there: 2 page faults, now fixed, 2 tests that expected Blend to be unknown to a new wallet, and 1 lost connection. All 6 passed when run again. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
 | Automated accessibility check on the payment, people, apps and lost phone screens | TESTED LOCALLY | axe, WCAG 2.2 AA: no violations on those screens. Also: keyboard only, text at 200%, touch areas of 48 pixels or more. No real screen reader was tried. Not scanned: the scam shop page, the recovery-link screen, adding an app, and the error screens. Keyboard only and large text were tried on the honest payment only |
 | Our own voice is given the contract's sentence, and Chrome starts to speak it | TESTED LOCALLY | browser: `honest shop, start to finish`. Nobody has listened to it yet |
 | The live copy at https://vow-wallet.duckdns.org | WORKS ON TESTNET, passkey SIMULATED | the judge's tests against the public address, and the People and apps test: 9 in all. 7 passed at once. 2 met our own limit of 6 new wallets a minute, and passed when run again. Paid [8b1f6e2b](https://stellar.expert/explorer/testnet/tx/8b1f6e2bce1ad5e5c89ac17bfc8179cbf7ef8ce88bb5babb4e529e216b873ff9). At most 51 MB of memory used |
@@ -18,7 +18,7 @@ Everything here was run on 27 December 2026 on Windows 11 with Rust 1.96.0 and N
 | Clean folder, following only the README | WORKS ON TESTNET, passkey SIMULATED | `git clone`, `npm ci` (55 s), then setup and start: both sites were up after 4 min 7 s. A wallet made there paid the shop: [5e456518](https://stellar.expert/explorer/testnet/tx/5e456518444300692f3d19597fee18b07cab48d25d972e0b2e665ab574729899) |
 | Passkey in contract and browser tests | SIMULATED | a software key, and Chrome's virtual passkey |
 | Pool in the contract tests | SIMULATED | a pretend pool with the same `submit` and `get_positions` shape as Blend, not Blend |
-| The recovery person | SIMULATED | one of our own throwaway keys, used by our own test server. The screen says so |
+| The recovery person, if the owner chooses nobody | SIMULATED | one of our own throwaway keys, used by our own test server. The screen says so |
 
 Not covered by the random attacks: adding apps, names and recovery. Those have named tests only.
 
@@ -39,6 +39,9 @@ The attacks were sent on purpose to show the refusal: an ordinary wallet stops a
 | Honest: save 50 lumens in Blend | WENT THROUGH | [7979c768](https://stellar.expert/explorer/testnet/tx/7979c7684039d5ca378c2aac5e787e622624fc5c40757ef18e138a339c11dd8e) |
 | Real Blend: savings withdrawn to a thief | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [bcf88910](https://stellar.expert/explorer/testnet/tx/bcf889106ebfcdced4f3497bd3438366376ed0713f489acb81eeefe59e733e5e) |
 | Real Blend: loan in the owner's name, money to a thief | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [5ab5bed3](https://stellar.expert/explorer/testnet/tx/5ab5bed3421501335021a432f5075135f2809dfd79f56cb605a844fc065353c0) |
+| Honest: 50 dollars for 100 lumens | WENT THROUGH | [7dddc049](https://stellar.expert/explorer/testnet/tx/7dddc04918e0914b3d9585a5d7be54ec8c7b17b9275bc664a3b2517211fbd167) |
+| The price falls by half a percent after the yes | WENT THROUGH, inside the limit | [d223f18c](https://stellar.expert/explorer/testnet/tx/d223f18c7d05e33be5c04626cd7b07f799c44731039f04eab4a9bce426d59280) |
+| The price halves after the yes | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [35dd263d](https://stellar.expert/explorer/testnet/tx/35dd263de1768950b60f27eb7c830cc7dc62543fd0295cb010150cd4308be100) |
 | Honest: take 20 of her own lumens out of Blend | WENT THROUGH | [bc3ae35c](https://stellar.expert/explorer/testnet/tx/bc3ae35c2ad228f9dcaba3c7c0a0ceffdefa2896ae7c5dd6aef8d3eb8b1cbd21) |
 
 All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, and the thief's balance, were the same before and after. The Blend rows use Blend's own test pool (`npm run blend`).

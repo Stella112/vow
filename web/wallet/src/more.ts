@@ -1,0 +1,50 @@
+// Swapping, and saving in Blend. Both only make a request. The ending is heard and approved like any other.
+import { blendEnding, blendStep, money, swapEnding, swapStep, type Money, type Step } from "./chain.ts";
+import { announce, button, el, show, type Saved } from "./ui.ts";
+import { amount, parseAmount, type Ending } from "./words.ts";
+
+type Ready = (me: Saved, step: Step, ending: (m: Money) => Ending | Promise<Ending>, missing: (m: Money) => string | null) => Promise<void>;
+
+/** Rounded down to cents, for numbers that change with a price. */
+export const about = (n: bigint) => amount(n - (n % 100_000n));
+
+function askAmount(title: string, note: string, label: string, next: (n: bigint) => void, cancel: () => void) {
+  const input = el("input", { type: "text", id: "amount", inputMode: "decimal", autocomplete: "off" });
+  input.setAttribute("aria-describedby", "note");
+  const go = (e: Event) => {
+    e.preventDefault();
+    const n = parseAmount(input.value);
+    if (n) return next(n);
+    announce("Type the amount as a number, for example 50.");
+    input.focus();
+  };
+  show(title, el("form", { onsubmit: go }, el("label", { htmlFor: "amount" }, label), el("p", { id: "note", className: "note" }, note), input,
+    el("button", { type: "submit", className: "main" }, "Next: hear the ending")), button("Cancel", cancel));
+}
+
+export function swapScreen(me: Saved, ready: Ready, cancel: () => void) {
+  askAmount("Swap dollars for lumens", "The price can move. You will hear the least you end with. If the price gets worse than that, nothing happens. This is a demo swap, not a real market.",
+    "How many dollars do you want to swap?",
+    (n) => void ready(me, swapStep(n), (m) => swapEnding(n, m), (m) => (m.inHand < n ? "dollars" : null)), cancel);
+}
+
+export async function blendScreen(me: Saved, ready: Ready, cancel: () => void) {
+  const here = show("Blend savings", el("p", {}, "Asking Blend."), button("Back to my wallet", cancel));
+  const m = await money(me.wallet).catch(() => null);
+  if (!here()) return;
+  if (!m?.blend) {
+    show("Blend savings", el("p", { className: "alarm" }, "Blend could not be read right now. Your savings there are not known at this moment."), button("Back to my wallet", cancel, true));
+    return announce("Blend could not be read right now.");
+  }
+  const { shares, worth } = m.blend;
+  const text = "Blend is a lending app that VOW did not make. This is its test pool. It counts your savings in shares, not in lumens.";
+  const save = () => askAmount("Save lumens in Blend", "Blend counts shares, so the ending you hear speaks of units.", "How many lumens do you want to save?",
+    (n) => void ready(me, blendStep(me.wallet, "save", n), (x) => blendEnding("save", n, x), (x) => (x.lumens < n ? "lumens" : null)), cancel);
+  const take = () => askAmount("Take lumens out of Blend", "Blend counts shares, so the ending you hear speaks of units.", "How many lumens do you want to take out?",
+    (n) => void ready(me, blendStep(me.wallet, "take", n), (x) => blendEnding("take", n, x), (x) => ((x.blend?.worth ?? 0n) < n ? "savings in Blend" : null)), cancel);
+  show("Blend savings", el("p", {}, text),
+    ...(m.lumens > 0n ? [button("Save lumens in Blend", save, true)] : [el("p", {}, "You have no lumens to save. Swap some dollars for lumens first.")]),
+    ...(shares > 0n && worth > 0n ? [button("Take lumens out of Blend", take)] : []),
+    button("Back to my wallet", cancel));
+  announce(text);
+}

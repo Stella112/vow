@@ -17,7 +17,7 @@ Wallets ask people to approve instructions they cannot check. For a blind person
 
 **Why Stellar**
 
-The wallet is a Soroban custom account. It checks passkeys inside the contract, uses the newer signature type from protocol 27, and refuses the shared-code trick that protocol 28 makes possible. It reads savings and debts in Blend.
+The wallet is a Soroban custom account. It checks passkeys inside the contract, uses the newer signature type from protocol 27, and refuses the shared-code trick that protocol 28 makes possible. It reads savings and debts in Blend, and "at least" in the ending protects a swap when the price moves.
 
 **Proof on testnet**
 - Honest payment: https://stellar.expert/explorer/testnet/tx/8c352de0404e463a6be65fb469346a1aa0912249132c48d7afb1bb43db0eeebd
@@ -36,7 +36,7 @@ People who cannot see the screen, and anybody who has ever approved something wi
 
 **Honest limits**
 
-Test network only and not audited. In all the linked proofs the passkey is simulated by a software key. No real phone, no real screen reader and no blind person has tested it yet. The recovery person, the shops, Demo Savings and the dollars are stand-ins. It does not stop you approving a scammer by choice, a hacked phone or a changed page can lie, each app must be described to the wallet first, and a refused payment can still cost a network fee. Checking results is not new: Stacks and Lighthouse on Solana do related things.
+Test network only and not audited. In all the linked proofs the passkey is simulated by a software key. No real phone, no real screen reader and no blind person has tested it yet. The shops, Demo Savings, Demo Swap and the dollars are stand-ins, and so is the recovery person if the owner chooses none. It does not stop you approving a scammer by choice, a hacked phone or a changed page can lie, each app must be described to the wallet first, and a refused payment can still cost a network fee. Checking results is not new: Stacks and Lighthouse on Solana do related things.
 
 **AI tools:** Claude Code wrote the code and tests under the owner's plan. No AI runs inside the product.
 

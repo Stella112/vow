@@ -1,4 +1,4 @@
-# Status, 27 December 2026
+# Status, 28 December 2026
 
 **Gates 0 to 3, 5 and 6 are passed. Gate 8 is built and works on testnet.** Gates 4 and 7 need the owner's own phone. VOW is online at https://vow-wallet.duckdns.org. The code is not published.
 
@@ -6,9 +6,13 @@
 |---|---|
 | Wallet contract, final version | WORKS ON TESTNET, with a SIMULATED passkey |
 | Demo savings, honest shop, scam shop, shared-code shop | WORKS ON TESTNET |
-| Real Blend: save, take back, theft refused, loan refused | WORKS ON TESTNET, from a script. The page can add Blend to a wallet but has no Blend savings screen |
+| Real Blend: save, take back, theft refused, loan refused | WORKS ON TESTNET, from a script. Saving and taking out also in the page |
+| Demo swap, also when the price moves after the yes | WORKS ON TESTNET, from a script and in the page |
+| Earphones choice, similar-name warning, "read everything to me" | WORKS ON TESTNET in Chrome on this PC |
+| A trusted person or second device for a lost phone | WORKS ON TESTNET in Chrome on this PC, with separate SIMULATED phones |
+| Teams that share one wallet | PLANNED, not built. It needs a change in the wallet contract |
 | Talking page: Welcome, Home, Request, Result | WORKS ON TESTNET in Chrome on this PC, with a SIMULATED passkey |
-| People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC. The passkey and the recovery person are SIMULATED |
+| People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC. The passkey is SIMULATED, and so is the recovery person if the owner chooses none |
 | Shop pages and fee payer | WORKS ON TESTNET, online and on this PC |
 | README, submission text, video script | WRITTEN |
 | Clean folder, following only the README | WORKS ON TESTNET, with a SIMULATED passkey, in 4 minutes |
@@ -19,9 +23,11 @@
 - Tests on the iPad and phone, with eyes closed and VoiceOver on
 - A yes before the code is published. Git commits carry the owner's git name and email address
 - The hackathon rules page, pasted
-- More free disk space. Less than 1 GB is free
+- More free disk space. About 2 GB is free
 
 **Known risks**
+- A helper's key is kept in the helper's browser. Whoever can read that browser can ask for a new key, which the owner's phone can stop within 3 days.
+- The demo swap has a limited amount of test lumens. When they run out, swaps fail and nothing is taken.
 - The addresses are free DuckDNS names. If the owner loses that account, the link and every wallet made there stop working.
 - Three throwaway testnet keys are stored on the server, readable only by its administrator.
 - Whoever holds the old phone and can unlock it can stop recovery again and again. That follows from the rule that the old key can stop it.

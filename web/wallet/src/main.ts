@@ -3,10 +3,12 @@ import {
   type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
 import { lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
+import { askForThem, chosenHelper, helpSomebody, helping, newPhone, trustThem } from "./helper.ts";
+import { about, blendScreen, swapScreen } from "./more.ts";
 import { approve, createPasskey, type Answer } from "./passkey.ts";
 import { inTime } from "../../../shared/again.ts";
 import { hush } from "./speech.ts";
-import { announce, button, el, keep, load, now, passkeyId, reader, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { aloud, announce, button, el, keep, load, now, passkeyId, readScreen, reader, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import { amount, parseAmount, type Ending } from "./words.ts";
 
 const SHOPS = import.meta.env.VITE_SHOPS_URL as string;
@@ -26,6 +28,7 @@ const REASONS: Record<number, string> = {
 // ----- screens -----
 
 function welcome() {
+  const helper = chosenHelper();
   const make = button("Create my wallet", async () => {
     if (!keep("test", "1")) return announce("This browser cannot remember your wallet, so none was made. Leave private browsing or allow site data.");
     make.disabled = true;
@@ -33,7 +36,7 @@ function welcome() {
     try {
       const passkey = await createPasskey();
       announce("Making your wallet. This takes about ten seconds.");
-      const made = await createWallet(passkey.key);
+      const made = await createWallet(passkey.key, chosenHelper());
       keep("vow", JSON.stringify({ ...made, passkey: btoa(String.fromCharCode(...passkey.id)), key: btoa(String.fromCharCode(...passkey.key)) } satisfies Saved));
       start();
     } catch (error) {
@@ -43,13 +46,21 @@ function welcome() {
   }, true);
   const intro = "You hear how a payment will end. You approve that ending with your finger or face. If that ending is broken, the payment is undone.";
   show("Welcome to VOW", el("p", {}, intro), button("Hear this", () => talk(intro)), make,
+    el("p", { className: "note" }, helper ? "You chose who helps if you lose this phone." : "Want a trusted person or a second device to help if you lose this phone? Open their helper link here first. Without one, our test server plays that part."),
+    ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []),
+    button("Help somebody else who loses a phone", () => void helpSomebody(back)),
     el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."));
 }
 
-const hidden = () => load("hide") === "yes";
+/** "yes": hidden. "ear": hidden, and said only after the owner says that earphones are in. */
+const hidden = () => ["yes", "ear"].includes(load("hide") ?? "");
+const earOnly = () => load("hide") === "ear";
 
 function balanceText(m: Money) {
   const parts = [`You have ${amount(m.inHand)} dollars.`, `You have ${amount(m.saved)} dollars in Demo Savings.`];
+  if (m.lumens > 0n) parts.push(`You have ${about(m.lumens)} lumens.`);
+  if (!m.blend) parts.push("Your Blend savings could not be read right now.");
+  else if (m.blend.shares > 0n) parts.push(`You have about ${about(m.blend.worth)} lumens in Blend.`);
   if (m.owed > 0n) parts.push(`You owe ${amount(m.owed)} dollars.`);
   return parts.join(" ");
 }
@@ -58,14 +69,28 @@ async function home(me: Saved) {
   const words = el("p", { className: "sentence" }, "Reading your balance.");
   let text = "";
   const paint = () => {
-    words.textContent = text === "" ? "Reading your balance." : hidden() ? "Your balance is hidden." : text;
+    words.textContent = text === "" ? "Reading your balance." : earOnly() ? "Your balance is only for your earphones." : hidden() ? "Your balance is hidden." : text;
     hide.textContent = hidden() ? "Show my balance" : "Hide my balance";
+    if (earOnly()) ears.remove();
+    else hide.after(ears);
   };
+  const ears = button("Only in my earphones", () => { keep("hide", "ear"); hush(); paint();
+    // This button is gone now, and a screen reader must not lose its place.
+    document.querySelector<HTMLElement>("h1")!.focus();
+    announce(words.textContent!);
+  });
+  const hear = () => {
+    if (!earOnly()) return hidden() ? announce("Your balance is hidden. Show it first.") : talk(text || "Still reading your balance.");
+    const ask = "Are your earphones in? VOW cannot check that. Everybody near you can hear the balance if they are not.";
+    show("Your earphones", el("p", {}, ask), button("They are in. Say my balance", () => talk(text || "Still reading your balance. Press again.", true), true), button("Back to my wallet", () => void home(me)));
+    announce(ask);
+  };
+  const more = el("div");
   const hide = button("Hide my balance", () => { keep("hide", hidden() ? "no" : "yes"); hush(); paint(); announce(words.textContent!); });
   const alarm = el("div");
   const here = show("Your wallet", alarm, words,
-    button("Hear my balance", () => (hidden() ? announce("Your balance is hidden. Show it first.") : talk(text || "Still reading your balance.")), true),
-    hide,
+    button("Hear my balance", hear, true),
+    hide, ears,
     button("Pay a person", () => payPerson(me)),
     button("People and apps", () => void peopleAndApps(me, back)),
     button("Lost phone", () => void lostPhone(me, back)),
@@ -73,14 +98,19 @@ async function home(me: Saved) {
     el("a", { className: "button", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
     el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
     button("Put 200 dollars in savings", () => void saving(me)),
+    more,
   );
+  paint();
   try {
     const [m, book] = await Promise.all([money(me.wallet), readBook(me.wallet)]);
     if (!here()) return;
     // This phone is waiting to become the owner, or is not the owner any more.
-    if (book.owner !== me.key) return newKey(me, book, back);
+    if (book.owner !== me.key) return void newKey(me, book, back);
     text = balanceText(m);
     paint();
+    const knows = (at: string) => book.apps.some(([a]) => a === at);
+    more.append(...(knows(config.lumens) && knows(config.swap) ? [button("Swap dollars for lumens", () => swapScreen(me, ready, () => cancelled(me)))] : []),
+      ...(knows(config.lumens) && knows(config.blendPool) ? [button("Save in Blend", () => void blendScreen(me, ready, () => void home(me)))] : []));
     const warning = warnOfRecovery(me, book, back);
     if (warning) alarm.append(warning.box);
     announce(`${warning ? `${warning.text} ` : ""}${words.textContent}`);
@@ -103,7 +133,7 @@ function payPerson(me: Saved) {
       return;
     }
     const step = payPersonStep(who, n!);
-    void ready(me, step, (m) => paymentEnding(step, n!, m), n!);
+    void ready(me, step, (m) => paymentEnding(step, n!, m), short(n!));
   };
   show("Pay a person", el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
     el("label", { htmlFor: "to" }, "Their Stellar address"), to,
@@ -115,7 +145,7 @@ function payPerson(me: Saved) {
 async function saving(me: Saved) {
   const n = 2_000_000_000n;
   const step: Step = { to: config.savings, f: "deposit", args: [{ address: "WALLET" }, { i128: String(n) }] };
-  await ready(me, step, (m) => savingEnding(n, m), n);
+  await ready(me, step, (m) => savingEnding(n, m), short(n));
 }
 
 /** The shop sent only a call. What it should cost comes from the owner, never from the shop. */
@@ -129,7 +159,7 @@ function request(me: Saved, step: Step) {
       input.focus();
       return;
     }
-    void ready(me, step, (m) => paymentEnding(step, n, m), n);
+    void ready(me, step, (m) => paymentEnding(step, n, m), short(n));
   };
   const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
     el("label", { htmlFor: "price" }, "What price did you agree to, in dollars?"),
@@ -144,13 +174,16 @@ function cancelled(me: Saved) {
   announce("Cancelled. Nothing was paid.");
 }
 
-async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs: bigint) {
+const short = (n: bigint) => (m: Money) => (m.inHand < n ? "dollars" : null);
+
+async function ready(me: Saved, step: Step, ending: (m: Money) => Ending | Promise<Ending>, missing: (m: Money) => string | null) {
   const here = show("Checking the payment", el("p", {}, "A practice run is being made. No money moves."), button("Cancel", () => cancelled(me)));
   let p: Plan;
   try {
     const m = await money(me.wallet);
-    if (m.inHand < needs) throw new Error(`You do not have enough. You have ${amount(m.inHand)} dollars.`);
-    p = await plan(me.wallet, step, ending(m));
+    const less = missing(m);
+    if (less) throw new Error(`You do not have enough ${less}.${hidden() || less !== "dollars" ? "" : ` You have ${amount(m.inHand)} dollars.`}`);
+    p = await plan(me.wallet, step, await ending(m));
   } catch (error) {
     if (here()) problem(me, why(error));
     return;
@@ -164,7 +197,7 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending, needs:
     hush();
     if (performance.now() > p.staleAt) {
       announce("This request is too old. Hear it again.");
-      return void ready(me, step, ending, needs);
+      return void ready(me, step, ending, missing);
     }
     yes.disabled = true;
     try {
@@ -260,16 +293,33 @@ function problem(me: Saved | null, text: string) {
 /** A request arrives after the #, which browsers do not send to any server. */
 let waitingRequest = "";
 let recoveryLink: [wallet: string, code: string] | null = null;
+/** Links between an owner and the person or device that helps after a lost phone. */
+let helpLink: (() => void) | null = null;
+const HELP = /^#(?:trust=(G[A-Z2-7]{55})|(helping|newphone|approve)=(C[A-Z2-7]{55})\.([0-9a-f]{64})(?:\.([\w-]{87}))?)$/;
+function readHelpLink(link: RegExpExecArray): (() => void) | null {
+  const [, helper, what, wallet, pass, key] = link;
+  if (helper) return () => (saved() ? problem(saved(), "This phone already has a wallet. A helper is chosen before the wallet is made.") : void trustThem(helper, back));
+  if (what === "helping") return () => void helping(wallet!, pass!, back);
+  if (what === "approve") return key ? () => void askForThem(wallet!, pass!, key, back) : null;
+  return () => (saved() ? problem(saved(), "This phone already has a wallet. Open the link on the new phone.") : newPhone(wallet!, pass!, back));
+}
 function takeRequest() {
   const found = /^#request=([\w-]{1,4000})$/.exec(location.hash);
   const lost = /^#recover=(C[A-Z2-7]{55})\.([0-9a-f]{64})$/.exec(location.hash);
+  const help = HELP.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);
   if (found) waitingRequest = found[1]!;
+  if (help) helpLink = readHelpLink(help);
   if (lost) recoveryLink = [lost[1]!, lost[2]!];
 }
 
 function start() {
   const me = saved();
+  if (helpLink) {
+    const open = helpLink;
+    helpLink = null;
+    return open();
+  }
   if (recoveryLink) {
     const link = recoveryLink;
     recoveryLink = null;
@@ -292,14 +342,24 @@ function start() {
 
 reader.checked = load("reader") === "yes";
 reader.addEventListener("change", () => {
+  if (reader.checked) aloud.checked = false;
   keep("reader", reader.checked ? "yes" : "no");
+  keep("aloud", aloud.checked ? "yes" : "no");
   hush();
   announce(reader.checked ? "Our voice is off." : "Our voice is on.");
 });
+aloud.checked = load("aloud") === "yes";
+aloud.addEventListener("change", () => {
+  if (aloud.checked) reader.checked = false;
+  keep("aloud", aloud.checked ? "yes" : "no");
+  keep("reader", reader.checked ? "yes" : "no");
+  hush();
+  if (aloud.checked) readScreen();
+});
 addEventListener("hashchange", () => {
   takeRequest();
-  if (now.busy) [waitingRequest, recoveryLink] = ["", null];
-  else if (waitingRequest || recoveryLink) start();
+  if (now.busy) [waitingRequest, recoveryLink, helpLink] = ["", null, null];
+  else if (waitingRequest || recoveryLink || helpLink) start();
 });
 addEventListener("beforeunload", (e) => { if (now.busy) e.preventDefault(); });
 if (!("PublicKeyCredential" in window)) {

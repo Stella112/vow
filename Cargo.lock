@@ -2080,6 +2080,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vow-demo-swap"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "vow-demo-switcher"
 version = "0.1.0"
 dependencies = [
@@ -2116,6 +2123,7 @@ dependencies = [
  "soroban-sdk",
  "vow-blend-reader",
  "vow-demo-savings",
+ "vow-demo-swap",
  "vow-honest-shop",
  "vow-position",
  "vow-scam-shop",
