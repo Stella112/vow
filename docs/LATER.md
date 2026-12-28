@@ -1,7 +1,7 @@
 # Not building now
 
 - Registry, vault, guard and policy contracts
-- Teams that share one wallet: several owners inside the wallet contract
+- More than two owners, and adding or removing an owner after the wallet is made
 - A second approval device for payments, delegated signers, separate savings accounts
 - Changing the recovery address after the wallet is made
 - Rewards shown as savings, so that they can be claimed safely

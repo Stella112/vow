@@ -133,11 +133,21 @@ pub enum Lie {
     HighS,
     OtherWallet,
     OtherNetwork,
+    // Only for a wallet with two owners.
+    PartnerMissing,
+    OwnerMissing,
+    OwnerTwice,
+    OwnerAsPartner,
+    PartnerOtherPayload,
+    WrongOrder,
+    OneTooMany,
 }
 
 pub struct World {
     pub e: Env,
     pub key: SigningKey,
+    /// The second owner, in a shared wallet.
+    pub partner: Option<SigningKey>,
     pub wallet: Address,
     pub usd: Address,
     pub points: Address,
@@ -217,6 +227,15 @@ where
 
 impl World {
     pub fn new() -> World {
+        World::with(None)
+    }
+
+    /// A wallet that two people share.
+    pub fn shared() -> World {
+        World::with(Some(key(17)))
+    }
+
+    fn with(partner: Option<SigningKey>) -> World {
         let e = Env::new_with_config(EnvTestConfig {
             capture_snapshot_at_drop: false,
         });
@@ -259,6 +278,7 @@ impl World {
             shop: place(&e, "honest_shop", HonestShop, ()),
             scam: place(&e, "scam_shop", ScamShop, (thief.clone(),)),
             key: key(7),
+            partner,
             nonce: Cell::new(1),
             e: e.clone(),
             wallet,
@@ -300,7 +320,8 @@ impl World {
                 name: Text::from_str(&e, "Ada"),
             },
         ];
-        let args = (public(&e, &w.key), w.setup(), apps, names);
+        let partner = w.partner.as_ref().map(|p| public(&e, p));
+        let args = (public(&e, &w.key), partner, w.setup(), apps, names);
         w.wallet = place_at(&e, &w.wallet, "wallet", Wallet, args);
 
         e.mock_all_auths();
@@ -543,7 +564,34 @@ impl World {
 
     // ----- signing: what a phone and a browser would do -----
 
-    pub fn answer(&self, payload: [u8; 32], lie: Lie) -> Passkey {
+    /// What the phones give back: one answer, or one from each owner of a shared wallet.
+    pub fn answers(&self, payload: [u8; 32], lie: Lie) -> Vec<Passkey> {
+        let e = &self.e;
+        let mine = |lie| self.answer(payload, lie, &self.key, false);
+        let Some(partner) = &self.partner else {
+            return match lie {
+                Lie::OneTooMany => vec![e, mine(Lie::None), mine(Lie::None)],
+                Lie::OwnerMissing => vec![e],
+                Lie::OwnerAsPartner => vec![e, self.answer(payload, Lie::None, &self.key, true)],
+                _ => vec![e, mine(lie)],
+            };
+        };
+        let theirs = |lie| self.answer(payload, lie, partner, true);
+        let good = Lie::None;
+        match lie {
+            Lie::PartnerMissing => vec![e, mine(good)],
+            Lie::OwnerMissing => vec![e, theirs(good)],
+            Lie::OwnerTwice => vec![e, mine(good), mine(good)],
+            Lie::OwnerAsPartner => vec![e, mine(good), self.answer(payload, good, &self.key, true)],
+            Lie::PartnerOtherPayload => vec![e, mine(good), theirs(Lie::OtherPayload)],
+            Lie::WrongOrder => vec![e, theirs(good), mine(good)],
+            Lie::OneTooMany => vec![e, mine(good), theirs(good), theirs(good)],
+            // Only the partner's answer is spoiled: the first good one must not hide it.
+            _ => vec![e, mine(good), theirs(lie)],
+        }
+    }
+
+    fn answer(&self, payload: [u8; 32], lie: Lie, own: &SigningKey, partner: bool) -> Passkey {
         let e = &self.e;
         let site = if lie == Lie::WrongSite {
             "scam.example"
@@ -574,7 +622,7 @@ impl World {
         let key = if lie == Lie::WrongKey {
             key(8)
         } else {
-            self.key.clone()
+            own.clone()
         };
         let raw: Signature = key.sign_prehash(&self.sha(&signed).to_array()).unwrap();
         let low = raw.normalize_s().unwrap_or(raw);
@@ -587,6 +635,7 @@ impl World {
             authenticator_data: Bytes::from_slice(e, &auth),
             client_data: Bytes::from_slice(e, client.as_bytes()),
             signature: BytesN::from_array(e, &signature.to_bytes().into()),
+            partner,
         }
     }
 
@@ -635,7 +684,7 @@ impl World {
             )
         };
         let payload = self.sha(&preimage.to_xdr(Limits::none()).unwrap());
-        let answer: Val = self.answer(payload.to_array(), lie).into_val(e);
+        let answer: Val = self.answers(payload.to_array(), lie).into_val(e);
         let credentials = xdr::SorobanAddressCredentials {
             address: self.wallet.clone().into(),
             nonce,

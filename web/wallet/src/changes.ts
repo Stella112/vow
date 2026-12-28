@@ -1,8 +1,9 @@
 // "People and apps" and "Lost phone". A change is heard first, then approved, then it waits.
 import {
-  KNOWN, Unsure, askRecovery, config, isAddress, planCall, readBook, sayChange, sendOpen, settled,
-  type Book, type Call,
+  KNOWN, Unsure, askRecovery, changeIn, config, isAddress, planCall, readBook, sayChange, sendOpen, settled,
+  type Book, type Call, type Half,
 } from "./chain.ts";
+import { answerPartner, askPartner } from "./team.ts";
 import { askThem, helpSomebody, tellHelper } from "./helper.ts";
 import { soundsLike } from "./names.ts";
 import { approve, createPasskey } from "./passkey.ts";
@@ -35,6 +36,10 @@ async function send(make: () => Promise<string>, done: string, again: () => void
   } catch (error) {
     return failed(error instanceof Unsure ? "The answer was lost, so it is not known if this counted. Look at the list before you try again." : why(error), again);
   }
+  await finished(hash, done, again);
+}
+
+async function finished(hash: string, done: string, again: () => void) {
   const ok = await settled(hash);
   now.busy = false;
   const [title, text] = ok ? ["Done", done] : ok === false ? ["Not done", "The wallet did not take it. Look at your wallet: it may already have counted from somewhere else."] : ["Not known yet", "Stellar has not answered. Look at your wallet before you try again."];
@@ -46,7 +51,7 @@ async function send(make: () => Promise<string>, done: string, again: () => void
 }
 
 /** Shows what will be approved, and asks for the finger or face. */
-async function confirm(me: Saved, title: string, prepare: () => Promise<[text: string, call: Call]>, done: string, again: () => void, warning = "") {
+async function confirm(me: Saved, title: string, prepare: () => Promise<[text: string, call: Call]>, done: string, again: () => void, warning = "", fromPartner = "") {
   const here = show("Checking the change", el("p", {}, "The wallet is asked what this means."), button("Cancel", again));
   let text: string;
   let call: Call;
@@ -59,22 +64,55 @@ async function confirm(me: Saved, title: string, prepare: () => Promise<[text: s
   if (!here()) return;
   const yes = button("Approve this", async () => {
     hush();
-    if (performance.now() > call.staleAt) return void confirm(me, title, prepare, done, again, warning);
+    if (performance.now() > call.staleAt) return void confirm(me, title, prepare, done, again, warning, fromPartner);
     yes.disabled = true;
     try {
       const answer = await approve(passkeyId(me), call.payload);
-      if (stay()) void send(() => call.finish(answer, me.pass), done, again);
+      if (!stay()) return;
+      const second = call.owners.indexOf(me.key) === 1;
+      if (call.half) {
+        const half = call.half(answer, second);
+        const nothing = "The other owner did not approve in time, so nothing changed. Ask them, then try again.";
+        return void askPartner(me, half, (hash) => (hash ? void finished(hash, done, again) : failed(nothing, again)), again);
+      }
+      void send(async () => {
+        const hash = await call.finish(answer, second, me.pass);
+        if (fromPartner) void answerPartner(me, fromPartner, { hash });
+        return hash;
+      }, done, again);
     } catch (error) {
       if (!stay()) return;
       yes.disabled = false;
       announce(why(error));
     }
   }, true);
+  const no = () => { if (fromPartner) void answerPartner(me, fromPartner, { no: true }); again(); };
   const all = warning ? `${warning} ${text}` : text;
   const stay = show(title, ...(warning ? [el("p", { className: "alarm" }, warning)] : []), el("p", { className: "sentence", id: "sentence" }, text),
-    button("Hear this change", () => talk(all)), yes, button("Cancel", again), button("Repeat", () => talk(all)));
+    button("Hear this change", () => talk(all)), yes, button("Cancel", no), button("Repeat", () => talk(all)));
   announce(all);
 }
+
+/** The other owner has proposed a change. It is read from the request itself and said by the contract. */
+export function changeTogether(me: Saved, id: string, half: Half, back: Back) {
+  const again = () => back(me);
+  void readBook(me.wallet).then((book) => {
+    const change = changeIn(half);
+    const warning = mistaken(book, change);
+    const wait = duration(book.changeWait);
+    void confirm(me, "Your partner wants a change", async () => {
+      const text = await sayChange(me.wallet, change);
+      return [`${text} It can count after ${wait}, and either of you can cancel it until then.`, await planCall(me.wallet, "propose", { change }, half)];
+    }, `Your wallet is waiting. The change can count after ${wait}, and either of you can cancel it until then.`, again, warning, id);
+  }).catch((error) => failed(why(error), again));
+}
+
+const mistaken = (book: Book, c: Change) => {
+  const names = [...book.people.map(([, n]) => n), ...book.apps.map(([, n]) => n), ...book.waiting.flatMap((w) => w.name ?? [])];
+  const name = c.tag === "AddName" || c.tag === "AddApp" ? c.values[0].name : "";
+  const like = name && soundsLike(name, names);
+  return like ? `Warning. ${name} sounds like ${like}, a name your wallet already knows. A thief could use this to be paid instead. Choose a clearer name if you can.` : "";
+};
 
 // ----- people and apps -----
 
@@ -90,16 +128,10 @@ export async function peopleAndApps(me: Saved, back: Back) {
   }
   if (!here()) return;
   const wait = duration(book.changeWait);
-  const names = [...book.people.map(([, n]) => n), ...book.apps.map(([, n]) => n), ...book.waiting.flatMap((w) => w.name ?? [])];
-  const mistaken = (c: Change) => {
-    const name = c.tag === "AddName" || c.tag === "AddApp" ? c.values[0].name : "";
-    const like = name && soundsLike(name, names);
-    return like ? `Warning. ${name} sounds like ${like}, a name your wallet already knows. A thief could use this to be paid instead. Choose a clearer name if you can.` : "";
-  };
   const change = (title: string, c: Change) => () => void confirm(me, title, async () => {
     const text = await sayChange(me.wallet, c);
     return [`${text} You can make this count after ${wait}, and you can cancel it until then.`, await planCall(me.wallet, "propose", { change: c })];
-  }, `Your wallet is waiting. You can make the change count after ${wait}, and you can cancel it until then.`, again, mistaken(c));
+  }, `Your wallet is waiting. You can make the change count after ${wait}, and you can cancel it until then.`, again, mistaken(book, c));
 
   const list = (items: [string, string][], verb: string, tag: "RemoveName" | "RemoveApp", none: string) => items.length === 0 ? el("p", {}, none)
     : el("ul", { className: "book" }, ...items.map(([at, name]) => el("li", {}, el("span", {}, name), button(`${verb} ${name}`, change(`${verb} ${name}`, { tag, values: [at] })))));
@@ -149,7 +181,7 @@ const SIMULATED = "Simulated: in this demo, our own test server plays the person
 /** On the phone that still owns the wallet, when somebody asks for a new key. */
 export function warnOfRecovery(me: Saved, book: Book, back: Back) {
   if (!book.recovery) return null;
-  const text = `Warning. Somebody asked for a new key for this wallet. It can take over from ${when(book.recovery.ready)}. If this was not you, stop it.`;
+  const text = `Warning. Somebody asked for a new key for this wallet${book.owners.length > 1 ? (book.recovery.lost === me.key ? ", in place of yours" : ", in place of your partner's") : ""}. It can take over from ${when(book.recovery.ready)}. If this was not you, stop it.`;
   const stop = button("Stop the new key", () => void confirm(me, "Stop the new key",
     async () => ["Stop the new key. This phone keeps the wallet.", await planCall(me.wallet, "stop_recovery", {})], "Stopped. This phone keeps the wallet.", () => back(me)), true);
   return { text, box: el("div", {}, el("p", { className: "alarm" }, text), stop) };
@@ -165,7 +197,7 @@ export async function lostPhone(me: Saved, back: Back) {
     return;
   }
   if (!here()) return;
-  if (book.owner !== me.key) return newKey(me, book, back);
+  if (!book.owners.includes(me.key)) return newKey(me, book, back);
   const warning = warnOfRecovery(me, book, back);
   const home = button("Back to my wallet", () => back(me));
   const others = button("Help somebody else who loses a phone", () => void helpSomebody(back));

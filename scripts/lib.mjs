@@ -14,7 +14,7 @@ export const WASM = "deployments/wasm/";
 const SITE = "localhost";
 const ORIGIN = "http://localhost:5173";
 const U = 10_000_000n;
-const REASONS = { 704: "DifferentEnding", 707: "CodeChanged", 719: "TooMuchOut" };
+const REASONS = { 704: "DifferentEnding", 707: "CodeChanged", 719: "TooMuchOut", 722: "NeedBoth" };
 
 // ----- throwaway keys, kept in the git-ignored .env -----
 
@@ -43,13 +43,13 @@ function publicKey(key) {
 
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
-function passkeyAnswer(key, challenge) {
+function passkeyAnswer(key, challenge, partner = false) {
   const authenticator_data = Buffer.concat([sha256(SITE), Buffer.from([0b101, 0, 0, 0, 0])]);
   const client_data = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge: Buffer.from(challenge).toString("base64url"), origin: ORIGIN, crossOrigin: false }));
   const signature = sign("sha256", Buffer.concat([authenticator_data, sha256(client_data)]), { key, dsaEncoding: "ieee-p1363" });
   const s = BigInt(`0x${signature.subarray(32).toString("hex")}`);
   if (s > N / 2n) Buffer.from((N - s).toString(16).padStart(64, "0"), "hex").copy(signature, 32);
-  return nativeToScVal({ authenticator_data, client_data, signature }, { type: { authenticator_data: ["symbol", "bytes"], client_data: ["symbol", "bytes"], signature: ["symbol", "bytes"] } });
+  return nativeToScVal({ authenticator_data, client_data, partner, signature }, { type: { authenticator_data: ["symbol", "bytes"], client_data: ["symbol", "bytes"], partner: ["symbol", "bool"], signature: ["symbol", "bytes"] } });
 }
 
 // ----- transactions -----
@@ -94,8 +94,8 @@ async function read(source, at, f, args) {
 
 // ----- the wallet -----
 
-/** The owner's approval of exactly these arguments, in the newer signature type (V2). */
-function approve(key, entry, args, until, f = "run") {
+/** The owners' approval of exactly these arguments, in the newer signature type (V2). `by.partner` is the second owner, if any. */
+function approve(by, entry, args, until, f = "run") {
   const old = entry.credentials.addressV2;
   if (!old) throw new Error(`expected V2 credentials, got ${entry.credentials.type}`);
   const root = new xdr.SorobanAuthorizedInvocation({
@@ -111,7 +111,8 @@ function approve(key, entry, args, until, f = "run") {
     rootInvocation: root,
   });
   const preimage = buildAuthorizationEntryPreimage(make(xdr.ScVal.scvVoid()), until, NETWORK);
-  return make(passkeyAnswer(key, sha256(preimage.toXdr())));
+  const payload = sha256(preimage.toXdr());
+  return make(xdr.ScVal.scvVec([by.owner && passkeyAnswer(by.owner, payload), by.partner && passkeyAnswer(by.partner, payload, true)].filter(Boolean)));
 }
 
 /** Dry run, approve, second dry run that includes the approval. Throws if the ending would break. */
@@ -120,7 +121,7 @@ async function plan(w, args, f = "run") {
   if (rpc.Api.isSimulationError(first)) throw new Error(first.error);
   const until = first.latestLedger + 60;
   const entry = first.result.auth[0];
-  const tx = await build(w.payer, call(w.id, f, args, [approve(w.owner, entry, args, until, f)]));
+  const tx = await build(w.payer, call(w.id, f, args, [approve(w, entry, args, until, f)]));
   const second = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(second)) throw new Error(second.error);
   return { entry, until, tx, second };
@@ -137,12 +138,12 @@ const pay = (w, steps, end) => approved(w, "run", { steps, end });
  * Sent on purpose to show the refusal. A dry run of a refused payment gives no resource numbers, so nothing could be sent and there
  * would be no link. So: size it with `loose`, an ending that allows the theft and is NEVER sent,
  * then send the same steps with the ending the owner really approves. `between` is what the
- * world does after the owner's yes and before the payment lands.
+ * world does after the owner's yes and before the payment lands. `by`: who approves what is sent.
  */
-async function attack(w, steps, loose, end, between) {
+async function attack(w, steps, loose, end, between, by = w) {
   const { entry, until, second } = await plan(w, w.spec.funcArgsToScVals("run", { steps, end: loose }));
   const args = w.spec.funcArgsToScVals("run", { steps, end });
-  const operation = call(w.id, "run", args, [approve(w.owner, entry, args, until)]);
+  const operation = call(w.id, "run", args, [approve(by, entry, args, until)]);
   await between?.();
   const before = await w.see();
   const soroban = new SorobanDataBuilder(second.transactionData.build());

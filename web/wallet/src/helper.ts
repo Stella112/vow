@@ -1,39 +1,16 @@
 // A trusted person or a second device that can ask for a new key when a phone is lost.
 // Their key stays in their own browser. It can only ask: the wallet waits, and the old phone can stop it.
 import { askAsHelper, codeOf, digits, helperAddress, newHelperKey, readBook, settled, config } from "./chain.ts";
+import { bytes, linkToSend, page, say, urlSafe } from "./links.ts";
 import { createPasskey } from "./passkey.ts";
-import { announce, button, el, keep, load, now, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { announce, button, el, keep, load, now, saved, show, talkUnasked, why, type Saved } from "./ui.ts";
 
 type Back = (me: Saved | null) => void;
-interface Helper { secret: string; wallets: { wallet: string; pass: string }[] }
+interface Helper { secret: string; wallets: Known[] }
+/** `key` is the passkey of the owner they help. A shared wallet has two. */
+interface Known { wallet: string; pass: string; key: string }
 
 const helper = (): Helper | null => JSON.parse(load("helper") ?? "null") as Helper | null;
-const page = (hash: string) => `${location.origin}/#${hash}`;
-const bytes = (b64: string) => Uint8Array.from(atob(b64.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-const urlSafe = (b64: string) => b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-/** A link to send to somebody, with a button that copies it. */
-function linkToSend(label: string, link: string, id: string) {
-  const field = el("input", { type: "text", id, readOnly: true, value: link });
-  const copy = button(`Copy ${label}`, async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      announce("Copied. Now send it.");
-    } catch {
-      field.focus();
-      field.select();
-      announce("It could not be copied. The link is selected.");
-    }
-  }, true);
-  return [copy, el("label", { htmlFor: id }, label[0]!.toUpperCase() + label.slice(1)), field];
-}
-
-function say(title: string, text: string, ...more: Node[]) {
-  const here = show(title, el("p", {}, text), button("Hear this", () => talk(text)), ...more);
-  announce(text);
-  return here;
-}
-
 // ----- the owner, before the wallet is made -----
 
 export const chosenHelper = () => load("trust") || undefined;
@@ -51,7 +28,7 @@ export async function trustThem(address: string, back: Back) {
 }
 
 /** The link that tells the trusted person which wallet they help. */
-export const tellHelper = (me: Saved) => linkToSend("the link for my trusted person", page(`helping=${me.wallet}.${me.pass}`), "tell");
+export const tellHelper = (me: Saved) => linkToSend("the link for my trusted person", page(`helping=${me.wallet}.${me.pass}.${urlSafe(me.key)}`), "tell");
 
 // ----- the trusted person -----
 
@@ -62,43 +39,44 @@ export async function helpSomebody(back: Back) {
     if (!keep("helper", JSON.stringify(mine))) return announce("This browser cannot remember your helper key. Leave private browsing or allow site data.");
   }
   const code = await codeOf(helperAddress(mine.secret));
-  const known = await Promise.all(mine.wallets.map(async (w) => [w, await codeOf(w.wallet)] as const));
+  const known = await Promise.all(mine.wallets.map(async (w) => [w, `${await codeOf(w.wallet)}${mine.wallets.some((x) => x !== w && x.wallet === w.wallet) ? `, key ${await digits(bytes(w.key))}` : ""}`] as const));
   const text = `This device can help somebody who loses their phone. It cannot see or move their money. It can only ask their wallet for a new key, and their old phone can stop that. Send them your link before they make their wallet, and read them your numbers: ${code}.`;
   say("Help somebody", text,
     ...linkToSend("my helper link", page(`trust=${helperAddress(mine.secret)}`), "trust"),
     el("h2", {}, "Wallets you help"),
-    ...(known.length ? known.map(([w, c]) => button(`They lost their phone: wallet ${c}`, () => lostTheirs(w.wallet, w.pass, back)))
+    ...(known.length ? known.map(([w, c]) => button(`They lost their phone: wallet ${c}`, () => lostTheirs(w, back)))
       : [el("p", {}, "None yet. After they make their wallet, they send you a link. Open it on this device.")]),
     el("p", { className: "note" }, "Your helper key is kept only in this browser. If you clear this browser, you cannot help them any more."),
     button("Back", () => back(saved())));
 }
 
-export async function helping(wallet: string, pass: string, back: Back) {
+export async function helping(wallet: string, pass: string, key: string, back: Back) {
   const mine = helper();
   const here = show("Helping a wallet", el("p", {}, "Asking that wallet."));
   let right: boolean;
   try {
-    right = mine !== null && (await readBook(wallet)).helper === helperAddress(mine.secret);
+    const book = mine && await readBook(wallet);
+    right = book !== null && book.helper === helperAddress(mine!.secret) && book.owners.some((o) => urlSafe(o) === key);
   } catch {
     if (here()) say("That did not work", "Stellar could not be reached. Open the link again.", button("Back", () => back(saved()), true));
     return;
   }
   if (!here()) return;
   if (!right) return void say("That did not work", "That wallet did not choose this device to help it.", button("Back", () => back(saved()), true));
-  const wallets = [...mine!.wallets.filter((w) => w.wallet !== wallet), { wallet, pass }];
+  const wallets = [...mine!.wallets.filter((w) => w.wallet !== wallet || w.key !== key), { wallet, pass, key }];
   keep("helper", JSON.stringify({ ...mine!, wallets }));
   await helpSomebody(back);
   announce("Done. You can help this wallet now.");
 }
 
-function lostTheirs(wallet: string, pass: string, back: Back) {
+function lostTheirs({ wallet, pass, key }: Known, back: Back) {
   say("They lost their phone", "Send them this link. They open it on their new phone. It makes a new key there and gives them a link to send back to you.",
-    ...linkToSend("the link for their new phone", page(`newphone=${wallet}.${pass}`), "newphone"),
+    ...linkToSend("the link for their new phone", page(`newphone=${wallet}.${pass}.${key}`), "newphone"),
     button("Back", () => void helpSomebody(back)));
 }
 
 /** The trusted person hears which key they are asking for, and asks. */
-export async function askForThem(wallet: string, pass: string, key: string, back: Back) {
+export async function askForThem(wallet: string, pass: string, lost: string, key: string, back: Back) {
   const mine = helper();
   if (!mine) return void say("That did not work", "This device does not help any wallet. Open the link on the device that does.", button("Back", () => back(saved()), true));
   const [whose, code] = await Promise.all([codeOf(wallet), digits(bytes(key))]);
@@ -108,7 +86,7 @@ export async function askForThem(wallet: string, pass: string, key: string, back
     now.busy = true;
     announce("Asking their wallet.");
     try {
-      const hash = await askAsHelper(wallet, pass, bytes(key), mine.secret);
+      const hash = await askAsHelper(wallet, pass, bytes(lost), bytes(key), mine.secret);
       const ok = await settled(hash);
       now.busy = false;
       const end = ok ? "Their wallet has the request. After the wait, their new phone can take over. Their old phone can stop it until then."
@@ -128,7 +106,7 @@ export async function askForThem(wallet: string, pass: string, key: string, back
 
 // ----- the owner's new phone -----
 
-export function newPhone(wallet: string, pass: string, back: Back) {
+export function newPhone(wallet: string, pass: string, lost: string, back: Back) {
   const text = "This makes a new key on this phone for your wallet. Then you send a link to your trusted person, who asks your wallet to accept it.";
   const make = button("Make a new key on this phone", async () => {
     if (!keep("test", "1")) return announce("This browser cannot remember your wallet. Leave private browsing or allow site data.");
@@ -138,7 +116,7 @@ export function newPhone(wallet: string, pass: string, back: Back) {
       const passkey = await createPasskey();
       if (!stay() || saved()) return;
       const text64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
-      const me: Saved = { wallet, pass, passkey: text64(passkey.id), key: text64(passkey.key) };
+      const me: Saved = { wallet, pass, lost, passkey: text64(passkey.id), key: text64(passkey.key) };
       keep("vow", JSON.stringify(me));
       back(me);
     } catch (error) {
@@ -155,6 +133,6 @@ export async function askThem(me: Saved): Promise<{ text: string; parts: Node[] 
   const code = await digits(bytes(me.key));
   return {
     text: `Your new key is ready, and your wallet does not know it yet. Send the link to your trusted person, then read them these numbers: ${code}.`,
-    parts: linkToSend("the link for my trusted person", page(`approve=${me.wallet}.${me.pass}.${urlSafe(me.key)}`), "approve"),
+    parts: linkToSend("the link for my trusted person", page(`approve=${me.wallet}.${me.pass}.${me.lost}.${urlSafe(me.key)}`), "approve"),
   };
 }

@@ -49,7 +49,7 @@ const switchShop = await read(k.deployer, switcher, "shop", []);
 say("4. The wallet");
 const setup = { site: sha256(SITE), origin: Buffer.from(ORIGIN), recovery: k.recovery.publicKey(), change_wait: 86_400n, recovery_wait: 259_200n };
 const wallet = await create(k.deployer, "wallet", specs.wallet.funcArgsToScVals("__constructor", {
-  owner: publicKey(k.owner), setup, names: [],
+  owner: publicKey(k.owner), partner: undefined, setup, names: [],
   apps: [
     app(usd, "dollars", ["transfer"], true),
     app(savings, "Demo Savings", ["deposit", "withdraw", "borrow"], false, savings),

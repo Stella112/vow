@@ -13,6 +13,7 @@
     "swap": "node scripts/swap.mjs",
     "blend": "node scripts/blend.mjs",
     "changes": "node scripts/changes.mjs",
+    "team": "node scripts/team.mjs",
     "config": "node scripts/make-config.mjs",
     "types": "tsc -p .",
     "build:local": "node scripts/build.mjs local",

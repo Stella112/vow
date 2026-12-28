@@ -4,7 +4,7 @@ import {
   authorizeEntry, buildAuthorizationEntryPreimage, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { again, inTime } from "../../../shared/again.ts";
-import { base64, instance, ownerIn } from "../../../shared/instance.ts";
+import { base64, instance, ownersIn } from "../../../shared/instance.ts";
 import config from "../../../shared/config.json";
 import type { Answer } from "./passkey.ts";
 import { amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
@@ -154,7 +154,34 @@ export async function blendEnding(what: "save" | "take", n: bigint, now: Money):
   };
 }
 
-export interface Plan {
+/** A request that one owner of a shared wallet has approved, on its way to the other. */
+export interface Half {
+  f: "run" | "propose";
+  args: string[];
+  nonce: string;
+  until: number;
+  /** The first approval, and what the transaction needs. */
+  answer: string;
+  data: string;
+  /** True if the second owner approved first. */
+  partner: boolean;
+}
+
+/** What `run` and `propose` have in common for one owner or two. */
+interface Shareable {
+  owners: string[];
+  /** For the other owner, after this phone's approval. */
+  half?: (answer: Answer, partner: boolean) => Half;
+}
+
+export async function ownersOf(wallet: string): Promise<string[]> {
+  const { code, storage } = await reach(() => instance(server, wallet));
+  if (code !== config.walletCode) throw new Error(OLD);
+  return ownersIn(storage);
+}
+export const OLD = "This test wallet is from before an update of VOW. Go to your wallet to make a new one.";
+
+export interface Plan extends Shareable {
   sentence: string;
   /** What the practice run showed. "blocked": it fails whatever the ending says. Without a `reason`, the other app failed and not the wallet. */
   practice: "same" | "different" | "blocked";
@@ -167,7 +194,7 @@ export interface Plan {
   /** On this page's own clock. After this the wallet would say it is too late. */
   staleAt: number;
   payload?: Uint8Array<ArrayBuffer>;
-  finish?: (answer: Answer, pass: string) => Promise<string>;
+  finish?: (answer: Answer, partner: boolean, pass: string) => Promise<string>;
 }
 
 /** Read from the call itself and the permissions that the practice run needed, never from the shop's own words. */
@@ -219,12 +246,14 @@ async function namesOf(addresses: string[], wallet: string) {
 const DISAGREE = "The page and the wallet contract disagree about the sentence. Do not approve.";
 
 /** An approval of exactly one call on the wallet, ready to be signed by the passkey. */
-async function approvable(wallet: string, f: string, args: xdr.ScVal[], used: rpc.Api.SimulateTransactionSuccessResponse) {
+async function approvable(wallet: string, f: string, args: xdr.ScVal[], used: rpc.Api.SimulateTransactionSuccessResponse, first?: Half) {
   const draft = used.result!.auth[0]!;
   if (draft.credentials.type !== "sorobanCredentialsAddressV2" || draft.rootInvocation.subInvocations.length) throw new Error("Unexpected approval from Stellar");
-  const { address: who, nonce } = draft.credentials.addressV2;
+  const { address: who } = draft.credentials.addressV2;
+  // The second owner approves the very same thing as the first.
+  const nonce = first ? BigInt(first.nonce) : draft.credentials.addressV2.nonce;
   if (Address.fromScAddress(who).toString() !== wallet) throw new Error("Unexpected approval from Stellar");
-  const until = used.latestLedger + 60;
+  const until = first?.until ?? used.latestLedger + 60;
   const approval = (signature: xdr.ScVal) => new xdr.SorobanAuthorizationEntry({
     credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(new xdr.SorobanAddressCredentials({ address: who, nonce, signatureExpirationLedger: until, signature })),
     rootInvocation: new xdr.SorobanAuthorizedInvocation({
@@ -235,8 +264,19 @@ async function approvable(wallet: string, f: string, args: xdr.ScVal[], used: rp
   const preimage = buildAuthorizationEntryPreimage(approval(xdr.ScVal.scvVoid()), until, config.passphrase);
   const payload = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
   const field: ["symbol", "bytes"] = ["symbol", "bytes"];
-  const type = { authenticator_data: field, client_data: field, signature: field };
-  return { payload, sign: (answer: Answer) => approval(nativeToScVal(answer, { type })) };
+  const type = { authenticator_data: field, client_data: field, partner: ["symbol", "bool"] as ["symbol", "bool"], signature: field };
+  const one = (answer: Answer, partner: boolean) => nativeToScVal({ ...answer, partner }, { type });
+  const theirs = first && xdr.ScVal.fromXdr(first.answer, "base64");
+  return {
+    payload,
+    /** About five seconds a ledger, less some time to send it. */
+    left: (until - used.latestLedger) * 5_000 - 20_000,
+    sign: (answer: Answer, partner: boolean) => approval(xdr.ScVal.scvVec(theirs ? (partner ? [theirs, one(answer, partner)] : [one(answer, partner), theirs]) : [one(answer, partner)])),
+    half: (answer: Answer, partner: boolean): Half => ({
+      f: f as Half["f"], args: args.map((a) => a.toXdr("base64")), nonce: String(nonce), until, partner,
+      answer: one(answer, partner).toXdr("base64"), data: used.transactionData.build().toXdr("base64"),
+    }),
+  };
 }
 
 async function sendCall(wallet: string, pass: string, f: string, args: xdr.ScVal[], data: xdr.SorobanTransactionData, entry?: xdr.SorobanAuthorizationEntry) {
@@ -244,10 +284,28 @@ async function sendCall(wallet: string, pass: string, f: string, args: xdr.ScVal
   return hash!;
 }
 
-export async function plan(wallet: string, step: Step, end: Ending): Promise<Plan> {
+const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
+const CHANGED = "Your partner's request is not what this phone finds now. Do not approve. Ask them to start again.";
+const sameAs = (first: Half, args: xdr.ScVal[]) => first.args.length === args.length && args.every((a, i) => a.toXdr("base64") === first.args[i]);
+
+/** The other owner's request, taken apart and checked from the start as if it were our own. */
+export async function planTogether(wallet: string, first: Half): Promise<Plan> {
+  const [steps, end] = first.args.map((a) => xdr.ScVal.fromXdr(a, "base64"));
+  const [step, more] = steps!.value as xdr.ScVal[];
+  if (!step || more || !end) throw new Error(CHANGED);
+  const ending: Ending = {
+    ...(scValToNative(end) as Ending),
+    coins: (field(end, "coins").value as xdr.ScMapEntry[]).map(({ key, val }) => [scValToNative(key), scValToNative(val)]),
+  };
+  return plan(wallet, { to: scValToNative(field(step, "to")), f: scValToNative(field(step, "f")), args: (field(step, "args").value as xdr.ScVal[]).map((raw) => ({ raw })) }, ending, first);
+}
+
+export async function plan(wallet: string, step: Step, end: Ending, first?: Half): Promise<Plan> {
   const call = { to: step.to, f: step.f, args: step.args.map((a) => toVal(a, wallet)) };
   const args = (e: Ending, may: May[]) => spec.funcArgsToScVals("run", { steps: [{ ...call, may }], end: e });
-  const fixed = { id: end.id, until: end.until, staleAt: performance.now() + 200_000 };
+  const owners = await ownersOf(wallet);
+  // In a shared wallet the first owner decides sooner, so that time is left for the second.
+  const fixed = { owners, id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000) };
 
   // 1. The sentence, from the contract and from our own writer.
   const strict = args(end, []);
@@ -266,16 +324,18 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
   if (!rpc.Api.isSimulationSuccess(look)) return { sentence: ours, practice: "blocked", reason: reasonIn(look.error), ...fixed };
   const may = permissions(look.result!.auth[0]!.rootInvocation.subInvocations);
   const signedArgs = args(end, may);
+  if (first && !sameAs(first, signedArgs)) throw new Error(CHANGED);
 
   // 3. The practice run of the real thing.
   const [sized, real] = await Promise.all([simulate(wallet, "run", args(open, may)), simulate(wallet, "run", signedArgs)]);
   if (!rpc.Api.isSimulationSuccess(sized)) return { sentence: ours, practice: "blocked", reason: reasonIn(sized.error), ...fixed };
   const same = rpc.Api.isSimulationSuccess(real);
   const used = same ? real : sized;
-  const { payload, sign } = await approvable(wallet, "run", signedArgs, used);
+  const { payload, sign, half, left } = await approvable(wallet, "run", signedArgs, used, first);
+  if (first) fixed.staleAt = performance.now() + left;
 
-  const finish = async (answer: Answer, pass: string) => {
-    const entry = sign(answer);
+  const finish = async (answer: Answer, partner: boolean, pass: string) => {
+    const entry = sign(answer, partner);
     const checked = await simulate(wallet, "run", signedArgs, [entry]);
     let data: xdr.SorobanTransactionData;
     if (rpc.Api.isSimulationSuccess(checked)) {
@@ -284,18 +344,19 @@ export async function plan(wallet: string, step: Step, end: Ending): Promise<Pla
       // Refused in practice. Sent all the same, so that the wallet contract refuses it on the ledger.
       // Sized from the practice run that worked, plus room for the passkey check and for reading the payees.
       const reads = await Promise.all(end.gets.map((g) => read(g.coin, "balance", [address(g.who)])));
-      const builder = new SorobanDataBuilder(used.transactionData.build());
+      // The first owner's numbers belong to the payment number and mark that both approved.
+      const builder = new SorobanDataBuilder(first ? xdr.SorobanTransactionData.fromXdr(first.data, "base64") : used.transactionData.build());
       const have = new Set([...builder.getReadOnly(), ...builder.getReadWrite()].map((k) => k.toXdr("base64")));
       const more = reads.flatMap((r) => r.keys.getReadOnly()).filter((k) => !have.has(k.toXdr("base64")) && have.add(k.toXdr("base64")));
       builder.appendFootprint(more, []);
       const r = builder.build().resources;
-      builder.setResources(r.instructions + 15_000_000, r.diskReadBytes + 2_000, r.writeBytes + 1_000);
+      builder.setResources(r.instructions + 15_000_000 * owners.length, r.diskReadBytes + 2_000, r.writeBytes + 1_000);
       builder.setResourceFee(BigInt(used.minResourceFee) * 2n + 200_000n);
       data = builder.build();
     }
     return sendCall(wallet, pass, "run", signedArgs, data, entry);
   };
-  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn((real as rpc.Api.SimulateTransactionErrorResponse).error), tried: same ? undefined : triedTo(step, may, end, wallet), ...fixed, payload, finish };
+  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn((real as rpc.Api.SimulateTransactionErrorResponse).error), tried: same ? undefined : triedTo(step, may, end, wallet), ...fixed, payload, finish, half: owners.length > 1 && !first ? half : undefined };
 }
 
 /** The request may or may not have reached Stellar. */
@@ -316,12 +377,25 @@ async function payer(path: string, body: object): Promise<Record<string, string>
 }
 
 /** `helper`: the trusted person or second device, or nobody for the SIMULATED one. */
-export async function createWallet(key: Uint8Array, helper?: string): Promise<{ wallet: string; pass: string; code?: string }> {
-  const { wallet, pass, code, made, money } = await payer("create", { key: base64(key), recovery: helper });
+export async function createWallet(key: Uint8Array, helper?: string, partner?: { key: string; mark: string }): Promise<{ wallet: string; pass: string; code?: string; ticket?: string }> {
+  const { wallet, pass, code, ticket, made, money } = await payer("create", { key: base64(key), recovery: helper, partner: partner?.key, mark: partner?.mark });
   const ends = await Promise.all([settled(made!), settled(money!)]);
   if (!wallet || !pass || ends.some((ok) => !ok)) throw new Error("Stellar did not make the wallet. Try again.");
-  return { wallet, pass, code };
+  return { wallet, pass, code, ticket };
 }
+
+/** The mailbox between two owners. `put` replaces what is in it. */
+export const together = async (wallet: string, pass: string, put?: object): Promise<unknown> =>
+  JSON.parse((await payer("together", { wallet, pass, put: put && JSON.stringify(put) })).text || "null");
+export const redeem = async (wallet: string, key: string, secret: string, ticket: string) => (await payer("redeem", { wallet, key, secret, ticket })).code!;
+
+/** Is this transaction really about these arguments? The mailbox could name any transaction. */
+export const isAbout = (hash: string, args: string[]) => patiently(async () => {
+  const found = await server.getTransaction(hash);
+  if (found.status === "NOT_FOUND") return null;
+  const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return hex(new Uint8Array(found.envelopeXdr.toXdr())).includes(hex(new Uint8Array(xdr.ScVal.fromXdr(args.at(-1)!, "base64").toXdr())));
+});
 
 /** The SIMULATED recovery person asks the wallet for this new key. */
 export async function askRecovery(wallet: string, code: string, key: Uint8Array): Promise<{ pass: string; code: string }> {
@@ -332,8 +406,8 @@ export async function askRecovery(wallet: string, code: string, key: Uint8Array)
 }
 
 /** The trusted person's own key signs this, on their own device. Our server only pays the network fee. */
-export async function askAsHelper(wallet: string, pass: string, key: Uint8Array, secret: string): Promise<string> {
-  const args = spec.funcArgsToScVals("ask_recovery", { new_key: key });
+export async function askAsHelper(wallet: string, pass: string, lost: Uint8Array, key: Uint8Array, secret: string): Promise<string> {
+  const args = spec.funcArgsToScVals("ask_recovery", { lost, new_key: key });
   const practice = await simulate(wallet, "ask_recovery", args);
   if (!rpc.Api.isSimulationSuccess(practice)) throw refusal(practice.error);
   const entry = await authorizeEntry(practice.result!.auth[0]!, Keypair.fromSecret(secret), practice.latestLedger + 60, config.passphrase);
@@ -388,14 +462,16 @@ export async function outcome(wallet: string, p: Plan, hash?: string): Promise<O
 
 export interface Waiting { id: number; name?: string; sentence: string; ready: number }
 export interface Book {
-  /** The passkey that owns the wallet now, base64. */
-  owner: string;
+  /** The passkeys that own the wallet now, base64. Two in a shared wallet. */
+  owners: string[];
+  /** Made before the contract was last changed. */
+  old: boolean;
   people: [address: string, name: string][];
   apps: [address: string, name: string][];
   waiting: Waiting[];
   /** Who may ask for a new key: chosen when the wallet was made. */
   helper: string;
-  recovery?: { key: string; ready: number };
+  recovery?: { lost: string; key: string; ready: number };
   changeWait: number;
   recoveryWait: number;
   ledgerTime: number;
@@ -403,7 +479,7 @@ export interface Book {
 
 /** Everything the wallet contract remembers, read from its own storage and not from this browser. */
 export async function readBook(wallet: string): Promise<Book> {
-  const [storage, ledger] = await Promise.all([reach(() => instance(server, wallet)), reach(() => server.getLatestLedger())]);
+  const [{ code, storage }, ledger] = await Promise.all([reach(() => instance(server, wallet)), reach(() => server.getLatestLedger())]);
   const names: [string, string][] = [];
   const isApp = new Set<string>();
   const one = new Map<string, xdr.ScVal>();
@@ -414,7 +490,6 @@ export async function readBook(wallet: string): Promise<Book> {
   }
   const setup = scValToNative(one.get("Setup")!);
   const recovery = one.has("Recovery") ? scValToNative(one.get("Recovery")!) : undefined;
-  const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
   const changes = one.has("Changes") ? (one.get("Changes")!.value as xdr.ScMapEntry[]) : [];
   const waiting = await Promise.all(changes.map(async ({ key, val }) => ({
     id: Number(scValToNative(key)),
@@ -426,12 +501,13 @@ export async function readBook(wallet: string): Promise<Book> {
   })));
   names.sort((a, b) => a[1].localeCompare(b[1]));
   return {
-    owner: ownerIn(storage),
+    owners: ownersIn(storage),
+    old: code !== config.walletCode,
     people: names.filter(([a]) => !isApp.has(a)),
     apps: names.filter(([a]) => isApp.has(a)),
     waiting,
     helper: String(setup.recovery),
-    recovery: recovery && { key: base64(recovery.key), ready: Number(recovery.ready) },
+    recovery: recovery && { lost: recovery.lost ? base64(recovery.lost) : "", key: base64(recovery.key), ready: Number(recovery.ready) },
     changeWait: Number(setup.change_wait), recoveryWait: Number(setup.recovery_wait), ledgerTime: Number(ledger.closeTime),
   };
 }
@@ -443,10 +519,10 @@ export const KNOWN: NewApp[] = [
   { at: config.blendPool, name: "Blend", can: ["submit"], coin: false, decimals: 7, reader: config.blendReader },
 ];
 
-export interface Call {
+export interface Call extends Shareable {
   payload: Uint8Array<ArrayBuffer>;
   staleAt: number;
-  finish: (answer: Answer, pass: string) => Promise<string>;
+  finish: (answer: Answer, partner: boolean, pass: string) => Promise<string>;
 }
 
 const REFUSED: Record<number, string> = {
@@ -455,6 +531,7 @@ const REFUSED: Record<number, string> = {
   715: "The wallet does not accept this name. Use letters, single spaces, hyphens and apostrophes.",
   716: "That name or that address is already taken.",
   717: "The wait is not over yet.",
+  722: "Both owners must approve this.",
   718: "This is not waiting any more.",
 };
 const refusal = (error: string) => new Error(REFUSED[reasonIn(error) ?? 0] ?? "The wallet did not accept this in the practice run. Nothing was sent.");
@@ -472,21 +549,31 @@ export async function sayChange(wallet: string, change: Change): Promise<string>
 }
 
 /** One of `propose`, `cancel` and `stop_recovery`, which the owner approves with the passkey. */
-export async function planCall(wallet: string, f: "propose" | "cancel" | "stop_recovery", values: object): Promise<Call> {
+export async function planCall(wallet: string, f: "propose" | "cancel" | "stop_recovery", values: object, first?: Half): Promise<Call> {
   const args = spec.funcArgsToScVals(f, values);
-  const practice = await simulate(wallet, f, args);
+  if (first && !sameAs(first, args)) throw new Error(CHANGED);
+  const [practice, owners] = await Promise.all([simulate(wallet, f, args), ownersOf(wallet)]);
   if (!rpc.Api.isSimulationSuccess(practice)) throw refusal(practice.error);
-  const { payload, sign } = await approvable(wallet, f, args, practice);
+  const { payload, sign, half, left } = await approvable(wallet, f, args, practice, first);
+  const both = f === "propose" && owners.length > 1;
   return {
-    payload,
-    staleAt: performance.now() + 200_000,
-    finish: async (answer, pass) => {
-      const entry = sign(answer);
+    payload, owners,
+    // Either owner alone may cancel or stop.
+    half: both && !first ? half : undefined,
+    staleAt: performance.now() + (first ? left : both ? 100_000 : 200_000),
+    finish: async (answer, partner, pass) => {
+      const entry = sign(answer, partner);
       const checked = await simulate(wallet, f, args, [entry]);
       if (!rpc.Api.isSimulationSuccess(checked)) throw refusal(checked.error);
       return sendCall(wallet, pass, f, args, checked.transactionData.build(), entry);
     },
   };
+}
+
+/** The change that the other owner has proposed. */
+export function changeIn(first: Half): Change {
+  const [tag, value] = scValToNative(xdr.ScVal.fromXdr(first.args[0]!, "base64")) as [Change["tag"], unknown];
+  return { tag, values: [value] } as Change;
 }
 
 /** `apply` and `finish_recovery`: anybody may send these once the wait is over. */

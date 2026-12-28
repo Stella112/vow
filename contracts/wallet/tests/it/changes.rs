@@ -4,23 +4,23 @@ use vow_wallet::*;
 
 const APP_CODE: &[u8] = include_bytes!("../../fixtures/other_code.wasm");
 
-fn named(w: &World, who: &Address, name: &str) -> Change {
+pub fn named(w: &World, who: &Address, name: &str) -> Change {
     Change::AddName(NewName {
         who: who.clone(),
         name: Text::from_str(&w.e, name),
     })
 }
 
-fn stop_recovery(w: &World) -> bool {
+pub fn stop_recovery(w: &World) -> bool {
     w.e.set_auths(&[w.approve("stop_recovery", vec![&w.e], Lie::None)]);
     let ok = w.client().try_stop_recovery().is_ok();
     w.e.set_auths(&[]);
     ok
 }
 
-fn ask_recovery(w: &World, key: &BytesN<65>) {
+pub fn ask_recovery(w: &World, key: &BytesN<65>) {
     w.e.mock_all_auths();
-    w.client().ask_recovery(key);
+    w.client().ask_recovery(&public(&w.e, &w.key), key);
     w.e.set_auths(&[]);
 }
 
@@ -214,7 +214,10 @@ fn recovery_stopped_by_the_old_key() {
 fn a_stranger_cannot_start_or_stop_recovery() {
     let w = World::new();
     let new = public(&w.e, &key(21));
-    assert!(w.client().try_ask_recovery(&new).is_err());
+    assert!(w
+        .client()
+        .try_ask_recovery(&public(&w.e, &w.key), &new)
+        .is_err());
     ask_recovery(&w, &new);
     assert!(w.client().try_stop_recovery().is_err());
     assert!(w.client().recovery().is_some());

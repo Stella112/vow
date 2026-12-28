@@ -38,8 +38,12 @@ All made on 27 December 2026.
 | `VOW_WAIT_SECONDS` shortens the waits, for tests only | Waiting 1 or 3 days cannot be tested. The normal page always uses 1 and 3 days |
 | The page picks the most natural English voice on the device, a Nigerian one first | The first British voice sounded robotic. Edge offers natural Nigerian voices. Online voices send the sentence to the browser's maker |
 | On 28 December 2026 the owner decided that the product must match their description, also where the plan said "not now" | Built: the demo swap, Blend savings in the page, the earphones choice, the similar-name warning, "read everything to me", and a trusted person or second device for a lost phone |
-| All of that without changing the wallet contract | It is the part that passed the attacks. Its hash is the same as before |
-| Teams sharing one wallet are not built | It needs a second owner inside the wallet contract, and all attacks again, too close to the deadline |
+| Two owners for one wallet, inside the wallet contract | The owner decided on 28 December that teams must be built. All attacks were run again on the new contract, and all testnet proofs were made again |
+| Two owners, and not more | It is the smallest thing that answers the problem of one person approving something bad |
+| Paying and changing names or apps need both. Cancelling and stopping a new key need one | A stolen phone must be stopped at once, and stopping moves no money |
+| The second phone rebuilds the whole request itself and compares it byte for byte | The first phone or our server could lie |
+| The second owner gets a recovery link of their own, bought with a secret that never leaves their phone | Otherwise the first owner could take over both keys |
+| A recovery names the lost key, and never accepts a key that is already an owner | Two owners must stay two people |
 | The demo swap does not check the least the owner accepts | So that a moved price is caught by the wallet itself, and not by the swap |
 | A swap and a Blend saving are promised 99 percent of today's rate | Prices move between the yes and the payment |
 | The page asks "Are your earphones in?" | A web page cannot reliably know it |

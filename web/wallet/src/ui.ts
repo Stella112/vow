@@ -14,7 +14,9 @@ export const now = { busy: false };
 
 /** `pass` lets the fee payer know a wallet it made. It cannot move money.
  * `code` is the owner's recovery link, until the owner has saved it elsewhere. `key` is this phone's public passkey, to see if it still owns the wallet. */
-export interface Saved { wallet: string; passkey: string; pass: string; code?: string; key: string }
+export interface Saved { wallet: string; passkey: string; pass: string; code?: string; key: string;
+  /** In a shared wallet: what the partner needs to join. On a new phone: the key it replaces. */
+  ticket?: string; lost?: string }
 export const load = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 export const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
 export const saved = (): Saved | null => {

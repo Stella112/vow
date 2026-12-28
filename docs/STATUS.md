@@ -10,7 +10,7 @@
 | Demo swap, also when the price moves after the yes | WORKS ON TESTNET, from a script and in the page |
 | Earphones choice, similar-name warning, "read everything to me" | WORKS ON TESTNET in Chrome on this PC |
 | A trusted person or second device for a lost phone | WORKS ON TESTNET in Chrome on this PC, with separate SIMULATED phones |
-| Teams that share one wallet | PLANNED, not built. It needs a change in the wallet contract |
+| Two people share one wallet | WORKS ON TESTNET, from a script and in Chrome on this PC, with two SIMULATED phones |
 | Talking page: Welcome, Home, Request, Result | WORKS ON TESTNET in Chrome on this PC, with a SIMULATED passkey |
 | People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC. The passkey is SIMULATED, and so is the recovery person if the owner chooses none |
 | Shop pages and fee payer | WORKS ON TESTNET, online and on this PC |
@@ -26,6 +26,9 @@
 - More free disk space. About 2 GB is free
 
 **Known risks**
+- Test wallets made before two owners were added cannot be used any more. The page says so and offers a new one.
+- In a shared wallet, the recovery person could replace both keys, one after the other, if both owners ignore the warnings for 3 days each.
+- The half-approved request waits on our server for five minutes. The server can lose it, but cannot change it unnoticed: the second phone and the contract check it again.
 - A helper's key is kept in the helper's browser. Whoever can read that browser can ask for a new key, which the owner's phone can stop within 3 days.
 - The demo swap has a limited amount of test lumens. When they run out, swaps fail and nothing is taken.
 - The addresses are free DuckDNS names. If the owner loses that account, the link and every wallet made there stop working.

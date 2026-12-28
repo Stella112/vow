@@ -29,6 +29,8 @@ pub enum No {
     TooMuchOut = 719,
     OldRules = 720,
     AlreadyPaid = 721,
+    /// A wallet with two owners was answered by only one of them, or by the same one twice.
+    NeedBoth = 722,
 }
 
 /// One call the wallet will make, and the nested calls it permits underneath.
@@ -145,6 +147,8 @@ pub struct Waiting {
 #[contracttype]
 #[derive(Clone)]
 pub struct Recovery {
+    /// The owner's key that is replaced. With two owners, the other key stays.
+    pub lost: BytesN<65>,
     pub key: BytesN<65>,
     pub ready: u64,
 }
@@ -156,6 +160,8 @@ pub struct Passkey {
     pub authenticator_data: Bytes,
     pub client_data: Bytes,
     pub signature: BytesN<64>,
+    /// Given by the second owner, and not by the first.
+    pub partner: bool,
 }
 
 #[contracttype]
@@ -171,6 +177,8 @@ pub struct Setup {
 #[contracttype]
 pub enum Key {
     Owner,
+    /// The second owner of a shared wallet, if there is one.
+    Partner,
     Setup,
     App(Address),
     Name(Address),

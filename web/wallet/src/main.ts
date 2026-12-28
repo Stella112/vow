@@ -1,8 +1,9 @@
 import {
-  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, readBook, readRequest, savingEnding,
-  type Money, type Outcome, type Plan, type Step,
+  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, planTogether, readBook, readRequest, savingEnding,
+  type Half, type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
-import { lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
+import { answerPartner, askPartner, askedOfMe, chosenPartner, joinSomebody, joinWallet, partnerLink, shareWith } from "./team.ts";
+import { changeTogether, lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
 import { askForThem, chosenHelper, helpSomebody, helping, newPhone, trustThem } from "./helper.ts";
 import { about, blendScreen, swapScreen } from "./more.ts";
 import { approve, createPasskey, type Answer } from "./passkey.ts";
@@ -28,7 +29,7 @@ const REASONS: Record<number, string> = {
 // ----- screens -----
 
 function welcome() {
-  const helper = chosenHelper();
+  const [helper, partner] = [chosenHelper(), chosenPartner()];
   const make = button("Create my wallet", async () => {
     if (!keep("test", "1")) return announce("This browser cannot remember your wallet, so none was made. Leave private browsing or allow site data.");
     make.disabled = true;
@@ -36,8 +37,9 @@ function welcome() {
     try {
       const passkey = await createPasskey();
       announce("Making your wallet. This takes about ten seconds.");
-      const made = await createWallet(passkey.key, chosenHelper());
+      const made = await createWallet(passkey.key, helper, partner);
       keep("vow", JSON.stringify({ ...made, passkey: btoa(String.fromCharCode(...passkey.id)), key: btoa(String.fromCharCode(...passkey.key)) } satisfies Saved));
+      keep("partner", "");
       start();
     } catch (error) {
       make.disabled = false;
@@ -48,6 +50,8 @@ function welcome() {
   show("Welcome to VOW", el("p", {}, intro), button("Hear this", () => talk(intro)), make,
     el("p", { className: "note" }, helper ? "You chose who helps if you lose this phone." : "Want a trusted person or a second device to help if you lose this phone? Open their helper link here first. Without one, our test server plays that part."),
     ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []),
+    ...(partner ? [el("p", { className: "note" }, "This wallet will have two owners. Both must approve every payment."), button("Do not share it", () => { keep("partner", ""); welcome(); })]
+      : [button("Share a wallet with somebody", () => void joinSomebody(back))]),
     button("Help somebody else who loses a phone", () => void helpSomebody(back)),
     el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."));
 }
@@ -87,13 +91,14 @@ async function home(me: Saved) {
   };
   const more = el("div");
   const hide = button("Hide my balance", () => { keep("hide", hidden() ? "no" : "yes"); hush(); paint(); announce(words.textContent!); });
-  const alarm = el("div");
-  const here = show("Your wallet", alarm, words,
+  const [alarm, asked, team] = [el("div"), el("div"), el("div")];
+  const here = show("Your wallet", alarm, asked, words,
     button("Hear my balance", hear, true),
     hide, ears,
     button("Pay a person", () => payPerson(me)),
     button("People and apps", () => void peopleAndApps(me, back)),
     button("Lost phone", () => void lostPhone(me, back)),
+    team,
     el("h2", {}, "Try it"),
     el("a", { className: "button", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
     el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
@@ -105,7 +110,12 @@ async function home(me: Saved) {
     const [m, book] = await Promise.all([money(me.wallet), readBook(me.wallet)]);
     if (!here()) return;
     // This phone is waiting to become the owner, or is not the owner any more.
-    if (book.owner !== me.key) return void newKey(me, book, back);
+    if (book.old) return oldWallet();
+    if (!book.owners.includes(me.key)) return void newKey(me, book, back);
+    if (book.owners.length > 1) {
+      team.append(el("p", { className: "note" }, "You share this wallet. Both owners approve every payment."), ...(me.ticket ? [button("Link for my partner", () => partnerLink(me, back))] : []));
+      void watch(me, book.owners.indexOf(me.key) === 1, asked, here);
+    }
     text = balanceText(m);
     paint();
     const knows = (at: string) => book.apps.some(([a]) => a === at);
@@ -117,6 +127,40 @@ async function home(me: Saved) {
   } catch {
     if (here()) announce("Stellar could not be reached. Your balance is not known right now.");
   }
+}
+
+/** While a shared wallet is on the screen: does the other owner ask for something? */
+async function watch(me: Saved, second: boolean, place: HTMLElement, here: () => boolean) {
+  for (let shown = ""; here(); await new Promise((r) => setTimeout(r, 4_000))) {
+    const ask = await askedOfMe(me, second);
+    if (!here() || (ask?.id ?? "") === shown) continue;
+    shown = ask?.id ?? "";
+    place.replaceChildren();
+    if (!ask) continue;
+    const text = "Your partner asks you to approve something.";
+    place.append(el("p", { className: "alarm" }, text), button("Hear what your partner asks", () => void partnerAsks(me, ask.id, ask.half), true));
+    announce(text);
+    talkUnasked(text);
+  }
+}
+
+/** This phone checks the other owner's request from the start. */
+async function partnerAsks(me: Saved, id: string, half: Half) {
+  if (half.f === "propose") return changeTogether(me, id, half, back);
+  const here = show("Checking the payment", el("p", {}, "This phone makes its own practice run. No money moves."), button("Cancel", () => void home(me)));
+  try {
+    const p = await planTogether(me.wallet, half);
+    if (here()) decide(me, p, () => void home(me), id);
+  } catch (error) {
+    if (here()) problem(me, why(error));
+  }
+}
+
+function oldWallet() {
+  const text = "This test wallet was made before an update of VOW, and it cannot be used any more. Its test dollars are worth nothing. You can make a new wallet.";
+  show("Your wallet is too old", el("p", {}, text), button("Hear this", () => talk(text)),
+    button("Make a new wallet", () => { keep("vow", "null"); start(); }, true));
+  announce(text);
 }
 
 const back = (me: Saved | null) => (me ? void home(me) : start());
@@ -188,7 +232,15 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending | Promi
     if (here()) problem(me, why(error));
     return;
   }
-  if (!here()) return;
+  if (here()) decide(me, p, () => void ready(me, step, ending, missing));
+}
+
+/** The ending is heard here, and approved or not. `asked` is the partner's request, if this phone is the second one. */
+function decide(me: Saved, p: Plan, again: () => void, asked = "") {
+  const no = () => {
+    if (asked) void answerPartner(me, asked, { no: true });
+    cancelled(me);
+  };
   if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The other side failed in the practice run, so nothing was sent. A person must be able to hold this test coin.");
 
   const warning = `Warning. In a practice run, this payment tried to ${p.tried}. If you approve, your wallet checks the real ending. If it is not the ending below, all of it is undone.`;
@@ -197,14 +249,23 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending | Promi
     hush();
     if (performance.now() > p.staleAt) {
       announce("This request is too old. Hear it again.");
-      return void ready(me, step, ending, missing);
+      return again();
     }
     yes.disabled = true;
     try {
       // Called straight from the tap, as iPhone and iPad require.
       const answer = await approve(passkeyId(me), p.payload!);
       // Cancelled while the finger check was open: the answer is thrown away.
-      if (stay()) void follow(me, p, answer);
+      if (!stay()) return;
+      const second = p.owners.indexOf(me.key) === 1;
+      if (p.half) {
+        const half = p.half(answer, second);
+        return void askPartner(me, half, async (hash) => {
+          waiting();
+          await result(me, p, await outcome(me.wallet, p, hash), hash);
+        }, back);
+      }
+      void follow(me, p, answer, second, asked);
     } catch (error) {
       if (!stay()) return;
       yes.disabled = false;
@@ -216,7 +277,7 @@ async function ready(me: Saved, step: Step, ending: (m: Money) => Ending | Promi
     el("p", { className: "sentence", id: "sentence" }, p.sentence),
     button("Hear the ending", () => talk(all)),
     yes,
-    button("Cancel", () => cancelled(me)),
+    button("Cancel", no),
     button("Repeat", () => talk(all)),
   );
   announce(all);
@@ -227,12 +288,13 @@ function waiting() {
   show("Waiting for Stellar", el("p", {}, "You approved. It cannot be cancelled now. Keep this page open."));
 }
 
-async function follow(me: Saved, p: Plan, answer: Answer) {
+async function follow(me: Saved, p: Plan, answer: Answer, second: boolean, asked: string) {
   waiting();
   announce("Approved. Waiting for Stellar.");
   let hash: string | undefined;
   try {
-    hash = await p.finish!(answer, me.pass);
+    hash = await p.finish!(answer, second, me.pass);
+    if (asked) void answerPartner(me, asked, { hash });
   } catch (error) {
     if (!(error instanceof Unsure)) {
       now.busy = false;
@@ -295,13 +357,16 @@ let waitingRequest = "";
 let recoveryLink: [wallet: string, code: string] | null = null;
 /** Links between an owner and the person or device that helps after a lost phone. */
 let helpLink: (() => void) | null = null;
-const HELP = /^#(?:trust=(G[A-Z2-7]{55})|(helping|newphone|approve)=(C[A-Z2-7]{55})\.([0-9a-f]{64})(?:\.([\w-]{87}))?)$/;
+const HELP = /^#(?:trust=(G[A-Z2-7]{55})|partner=([\w-]{87})\.([0-9a-f]{64})|team=(C[A-Z2-7]{55})\.([0-9a-f]{64})\.([0-9a-f]{64})|(helping|newphone|approve)=(C[A-Z2-7]{55})\.([0-9a-f]{64})\.([\w-]{87})(?:\.([\w-]{87}))?)$/;
 function readHelpLink(link: RegExpExecArray): (() => void) | null {
-  const [, helper, what, wallet, pass, key] = link;
+  const [, helper, partner, mark, shared, sharedPass, ticket, what, wallet, pass, lost, key] = link;
+  const taken = "This phone already has a wallet. Open the link on a phone without one.";
+  if (partner) return () => (saved() ? problem(saved(), taken) : void shareWith(partner, mark!, back));
+  if (shared) return () => (saved() ? problem(saved(), taken) : void joinWallet(shared, sharedPass!, ticket!, back));
   if (helper) return () => (saved() ? problem(saved(), "This phone already has a wallet. A helper is chosen before the wallet is made.") : void trustThem(helper, back));
-  if (what === "helping") return () => void helping(wallet!, pass!, back);
-  if (what === "approve") return key ? () => void askForThem(wallet!, pass!, key, back) : null;
-  return () => (saved() ? problem(saved(), "This phone already has a wallet. Open the link on the new phone.") : newPhone(wallet!, pass!, back));
+  if (what === "helping") return () => void helping(wallet!, pass!, lost!, back);
+  if (what === "approve") return key ? () => void askForThem(wallet!, pass!, lost!, key, back) : null;
+  return () => (saved() ? problem(saved(), "This phone already has a wallet. Open the link on the new phone.") : newPhone(wallet!, pass!, lost!, back));
 }
 function takeRequest() {
   const found = /^#request=([\w-]{1,4000})$/.exec(location.hash);

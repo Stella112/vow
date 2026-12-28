@@ -11,6 +11,15 @@ const REQUESTS: u64 = 20_000;
 /// Split over threads only to save time. Each part has its own fixed seed.
 const PARTS: u64 = 8;
 const SEED: u64 = 2026;
+const TEAM_LIES: [Lie; 7] = [
+    Lie::PartnerMissing,
+    Lie::OwnerMissing,
+    Lie::OwnerTwice,
+    Lie::OwnerAsPartner,
+    Lie::PartnerOtherPayload,
+    Lie::WrongOrder,
+    Lie::OneTooMany,
+];
 const LIES: [Lie; 7] = [
     Lie::WrongSite,
     Lie::SubAddress,
@@ -29,6 +38,7 @@ struct Tally {
     paid_ada: u64,
     gifts: u64,
     lies: u64,
+    shared: u64,
     refused: BTreeMap<String, u64>,
 }
 
@@ -159,7 +169,12 @@ fn attack(part: u64) -> Tally {
     let mut last: Option<End> = None;
     for i in 0..REQUESTS / PARTS {
         if i % 50 == 0 {
-            w = World::new();
+            // Every second wallet has two owners.
+            w = if i % 100 == 0 {
+                World::new()
+            } else {
+                World::shared()
+            };
             was = w.see();
             used.clear();
             last = None;
@@ -173,7 +188,8 @@ fn attack(part: u64) -> Tally {
             end.id = last.id.clone();
         }
         let lie = if g.gen_bool(0.1) {
-            *pick(&mut g, &LIES)
+            let team = w.partner.is_some() && g.gen_bool(0.5);
+            *pick(&mut g, if team { &TEAM_LIES } else { &LIES })
         } else {
             Lie::None
         };
@@ -200,6 +216,7 @@ fn attack(part: u64) -> Tally {
                     "BROKEN {part}/{i}: {was:?} -> {now:?}"
                 );
                 t.through += 1;
+                t.shared += u64::from(w.partner.is_some());
                 t.moved += u64::from(now != was);
                 t.paid_ada += u64::from(!end.gets.is_empty());
             }
@@ -229,6 +246,7 @@ fn twenty_thousand_random_attacks() {
         all.paid_ada += t.paid_ada;
         all.gifts += t.gifts;
         all.lies += t.lies;
+        all.shared += t.shared;
         for (why, n) in t.refused {
             *all.refused.entry(why).or_default() += n;
         }
@@ -241,10 +259,14 @@ fn twenty_thousand_random_attacks() {
         "money landed just before {} times, {} spoiled signatures, none accepted",
         all.gifts, all.lies
     );
+    println!(
+        "{} of those that went through were approved by two owners",
+        all.shared
+    );
     println!("refused: {:?}", all.refused);
     assert_eq!(all.sent, REQUESTS);
     assert!(
-        all.moved > 100 && all.paid_ada > 100,
+        all.moved > 100 && all.paid_ada > 100 && all.shared > 100,
         "the test proves nothing"
     );
 }

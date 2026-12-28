@@ -13,7 +13,7 @@ const usd = new Asset("VUSD", k.issuer.publicKey()).contractId(NETWORK);
 const ada = k.thief.publicKey(); // any account that can hold the test coin
 const walletSpec = spec("wallet");
 const wallet = await create(k.deployer, "wallet", walletSpec.funcArgsToScVals("__constructor", {
-  owner: publicKey(k.owner), names: [], apps: [app(usd, "dollars", ["transfer"], true)],
+  owner: publicKey(k.owner), partner: undefined, names: [], apps: [app(usd, "dollars", ["transfer"], true)],
   setup: { site: sha256(SITE), origin: Buffer.from(ORIGIN), recovery: k.recovery.publicKey(), change_wait: WAIT, recovery_wait: WAIT },
 }));
 await send(k.issuer, call(usd, "mint", [addr(wallet), i128(100n * U)]));
@@ -62,7 +62,7 @@ worked("The owner pays Ada", await payAda(k.owner));
 
 say("2. A lost phone");
 const newPhone = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey;
-const ask = () => send(k.recovery, plain("ask_recovery", { new_key: publicKey(newPhone) }));
+const ask = () => send(k.recovery, plain("ask_recovery", { lost: publicKey(k.owner), new_key: publicKey(newPhone) }));
 worked("The recovery person asks for a new key", await ask());
 worked("The old phone stops it", await approved(w, "stop_recovery", {}));
 worked("The recovery person asks again", await ask());

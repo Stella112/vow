@@ -6,4 +6,5 @@ mod random;
 mod sentence;
 mod shared_code;
 mod swap;
+mod team;
 mod world;

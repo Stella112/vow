@@ -1,7 +1,8 @@
 // The fee payer must refuse all of this before it ever signs. No network is needed.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { Account, Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
 import { feeAccount } from "../../server/accounts.ts";
 import { handle, passFor, tooMany } from "../../server/payer.ts";
@@ -88,7 +89,7 @@ test("a helper's request needs the helper's own approval", async () => {
 test("recovery needs the link of the key that owns the wallet now", async (t) => {
   const owner = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 9)]);
   const storage = [new xdr.ScMapEntry({ key: nativeToScVal(["Owner"], { type: ["symbol"] as never }), val: nativeToScVal(owner, { type: "bytes" }) })];
-  t.mock.method(rpc.Server.prototype, "getLedgerEntries", async () => ({ entries: [{ val: { value: { val: { type: "scvContractInstance", value: { storage } } } } }] }));
+  t.mock.method(rpc.Server.prototype, "getLedgerEntries", async () => ({ entries: [{ val: { value: { val: { type: "scvContractInstance", value: { storage, executable: { type: "" } } } } } }] }));
   const path = "/api/recover";
   const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64");
   const code = await passFor(wallet, env, "recovery", owner.toString("base64"));
@@ -99,6 +100,47 @@ test("recovery needs the link of the key that owns the wallet now", async (t) =>
   assert.deepEqual(await ask({ wallet, key, code: pass }, { path }), [400, "This recovery link is not right"]);
   assert.deepEqual(await ask({ wallet: other, key, code }, { path }), [400, "This recovery link is not right"]);
   assert.deepEqual(await ask({ wallet, key: "AAAA", code }, { path }), [400, "Bad passkey"]);
+});
+
+test("a shared wallet: each owner has their own recovery link", async (t) => {
+  const [first, second] = [9, 5].map((n) => Buffer.concat([Buffer.from([4]), Buffer.alloc(64, n)]));
+  const slot = (name: string, key: Buffer) => new xdr.ScMapEntry({ key: nativeToScVal([name], { type: ["symbol"] as never }), val: nativeToScVal(key, { type: "bytes" }) });
+  const storage = [slot("Owner", first!), slot("Partner", second!)];
+  t.mock.method(rpc.Server.prototype, "getLedgerEntries", async () => ({ entries: [{ val: { value: { val: { type: "scvContractInstance", value: { storage, executable: { type: "" } } } } } }] }));
+  let asked: string[] = [];
+  t.mock.method(rpc.Server.prototype, "getAccount", async (id: string) => new Account(id, "1"));
+  t.mock.method(rpc.Server.prototype, "simulateTransaction", async (tx: { operations: { func: { value: { args: xdr.ScVal[] } } }[] }) => {
+    asked = tx.operations[0]!.func.value.args.map((x) => Buffer.from(scValToNative(x) as Uint8Array).toString("base64"));
+    throw new Error("far enough");
+  });
+  const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64");
+  for (const owner of [first!, second!]) {
+    const code = await passFor(wallet, env, "recovery", owner.toString("base64"));
+    await ask({ wallet, key, code }, { path: "/api/recover" });
+    assert.deepEqual(asked, [owner.toString("base64"), key]);
+  }
+});
+
+test("a partner's ticket only works with the secret that never left their phone", async () => {
+  const key = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64");
+  const secret = "ab".repeat(32);
+  const mark = createHash("sha256").update(secret).digest("hex");
+  const ticket = await passFor(wallet, env, "ticket", `${key} ${mark}`);
+  const path = "/api/redeem";
+  assert.deepEqual(await ask({ wallet, key, secret, ticket }, { path }), [200, undefined]);
+  for (const change of [{ secret: mark }, { secret: undefined }, { wallet: other }, { ticket: "0".repeat(64) }, { ticket: pass }]) {
+    assert.deepEqual(await ask({ wallet, key, secret, ticket, ...change }, { path }), [400, "Bad ticket"]);
+  }
+  assert.deepEqual(await ask({ key, partner: key, mark }, { path: "/api/create" }), [400, "Bad partner"]);
+  assert.deepEqual(await ask({ key, partner: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 2)]).toString("base64") }, { path: "/api/create" }), [400, "Bad partner"]);
+});
+
+test("the mailbox is only for the owners of that wallet", async () => {
+  const path = "/api/together";
+  assert.deepEqual(await ask({ wallet, pass: "0".repeat(64) }, { path }), [400, "Not one of our wallets"]);
+  assert.deepEqual(await ask({ wallet: other, pass, put: "x" }, { path }), [400, "Not one of our wallets"]);
+  assert.deepEqual(await ask({ wallet, pass, put: "x".repeat(50_000) }, { path }), [400, "Bad message"]);
+  assert.deepEqual(await ask({ wallet, pass, put: "hello" }, { path }), [200, undefined]);
 });
 
 test("a lost connection to Stellar: the very same transaction is sent again, never a second one", async (t) => {

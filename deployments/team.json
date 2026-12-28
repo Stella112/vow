@@ -1,0 +1,108 @@
+{
+  "network": "Stellar testnet",
+  "when": "2026-12-28T15:31:30.060Z",
+  "passkey": "SIMULATED by software keys",
+  "recovery_person": "SIMULATED by our own throwaway key",
+  "waits": "20 seconds on this wallet only. The page's wallets wait 1 day and 3 days",
+  "contracts": {
+    "wallet": "CBBRXXVUVETH2XOTCVR4L5HUXKHQLNDGFDILFT7W7WV4NH5QK2YX4UVW"
+  },
+  "results": [
+    {
+      "name": "Both owners approve: pay 10",
+      "result": "PAID",
+      "sentence": "SOMEBODY NEW, code 3431 1330 8504 1525 2819 gets 10 dollars. You pay at most 10 dollars and keep at least 90. Nothing else changes.",
+      "before": {
+        "inWallet": "100",
+        "payeeHas": "40"
+      },
+      "after": {
+        "inWallet": "90",
+        "payeeHas": "50"
+      },
+      "cost": {
+        "work": 9510057,
+        "readBytes": 116,
+        "writeBytes": 540,
+        "transactionBytes": 3068,
+        "feePaidStroops": "40265"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/1865734f949eacd6a41b43dbbb7323db0ae46cfa416a6cfe83fdb87f098ed3b3"
+    },
+    {
+      "name": "Only the first owner approves",
+      "result": "STOPPED by the wallet, error 722 = NeedBoth. Sent on purpose to show the refusal",
+      "sentence": "SOMEBODY NEW, code 3431 1330 8504 1525 2819 gets 10 dollars. You pay at most 10 dollars and keep at least 80. Nothing else changes.",
+      "before": {
+        "inWallet": "90",
+        "payeeHas": "50"
+      },
+      "after": {
+        "inWallet": "90",
+        "payeeHas": "50"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/4d75d865ad6386fa8282c949f10b470f7ee0596647ed51f048723ac0ed0dbdd9"
+    },
+    {
+      "name": "Only the second owner approves",
+      "result": "STOPPED by the wallet, error 722 = NeedBoth. Sent on purpose to show the refusal",
+      "sentence": "SOMEBODY NEW, code 3431 1330 8504 1525 2819 gets 10 dollars. You pay at most 10 dollars and keep at least 80. Nothing else changes.",
+      "before": {
+        "inWallet": "90",
+        "payeeHas": "50"
+      },
+      "after": {
+        "inWallet": "90",
+        "payeeHas": "50"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/ddf47016691c7688efed4d12713b63865001f82ffa468fd0212e2e8a194ad860"
+    },
+    {
+      "name": "The first owner and the new phone approve: pay 10",
+      "result": "PAID",
+      "sentence": "SOMEBODY NEW, code 3431 1330 8504 1525 2819 gets 10 dollars. You pay at most 10 dollars and keep at least 80. Nothing else changes.",
+      "before": {
+        "inWallet": "90",
+        "payeeHas": "50"
+      },
+      "after": {
+        "inWallet": "80",
+        "payeeHas": "60"
+      },
+      "cost": {
+        "work": 9529728,
+        "readBytes": 116,
+        "writeBytes": 540,
+        "transactionBytes": 3068,
+        "feePaidStroops": "40270"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/520c4e80ab60056e4105d2f89cd4ddeeb57a0e997e9902121ef33244cebb55cd"
+    }
+  ],
+  "steps": [
+    {
+      "name": "Both propose the name Ada",
+      "link": "https://stellar.expert/explorer/testnet/tx/32b9a75c513c91b1c894efb424483d006b4d067c924dfff8068c6666cb8afe7e"
+    },
+    {
+      "name": "The second owner alone cancels it",
+      "link": "https://stellar.expert/explorer/testnet/tx/d7dc2f551c8feab754dfc0e8f9952dd1650c0c71bdccb42ea617cf635e638bf0"
+    },
+    {
+      "name": "The recovery person asks for a new key for the second owner",
+      "link": "https://stellar.expert/explorer/testnet/tx/488979b438fc4dcbca4c7280c3ea4cba496e6989bf2d779200d943ff8a36b61b"
+    },
+    {
+      "name": "The first owner alone stops it",
+      "link": "https://stellar.expert/explorer/testnet/tx/12ae8175158cb8fff7e98ba5ab4dad27fa67387f512e312dec5978986a0c52ac"
+    },
+    {
+      "name": "The recovery person asks again",
+      "link": "https://stellar.expert/explorer/testnet/tx/5b3505c94b45f4144dc998edbd2f478141ff9e5a6d0c87e7ed394bf840a7cfcd"
+    },
+    {
+      "name": "After the wait, only the second owner's key is replaced",
+      "link": "https://stellar.expert/explorer/testnet/tx/19b7f5d3d55ed5bbde530d47e1e75c4ba9de10395572c1e1ea8b355b7b163a52"
+    }
+  ]
+}

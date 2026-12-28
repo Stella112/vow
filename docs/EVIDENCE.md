@@ -5,15 +5,16 @@ Run on 27 and 28 December 2026 on Windows 11 with Rust 1.96.0 and Node 26.4.0. T
 | Claim | Status | Proof |
 |---|---|---|
 | Reference tests and robot (second version of the kit) pass | TESTED LOCALLY | `cargo test --locked -- --nocapture` in `reference/vow_wallet`: 6 passed, 0 failed. Robot: 20,000 sent, 870 went through, 0 broken |
-| Final contract: named attacks, honest flows, sentence, changes, recovery | TESTED LOCALLY | 28 December, with the demo swap added, against the built WASM files (`VOW_WASM`): 69 passed, 0 failed, which is 68 named tests and the robot. The wallet file is unchanged. Before that, `cargo test -p vow-wallet --test it`: 62 named tests passed, 0 failed (the command also runs the robot below, so it counts 63). After the last change (the word "units" in the sentence) they were run again against the final built WASM file with `VOW_WASM`: 62 passed, 0 failed |
-| Final contract: 20,000 random attacks with real signature checks | TESTED LOCALLY | 28 December, with swaps among the random requests, against the built files: 1,249 went through, 971 moved money, 156 paid Ada, money landed just before 4,100 times, 1,996 spoiled signatures and none accepted, 0 broken endings. The day before: 1,246 went through, 947 moved money, 152 paid Ada, money landed just before 4,031 times, 2,106 spoiled signatures and none accepted, 0 broken endings. Run again against the final built WASM file: the same counts |
+| Final contract: named attacks, honest flows, sentence, changes, recovery, swaps, two owners | TESTED LOCALLY | 28 December, against the built WASM file (`VOW_WASM`): `cargo test -p vow-wallet --test it`, 79 passed, 0 failed, which is 78 named tests and the robot |
+| Final contract: 20,000 random attacks with real signature checks | TESTED LOCALLY | 28 December, against the built file, half of the wallets with two owners: 1,242 went through (619 approved by two owners), 954 moved money, 141 paid Ada, money landed just before 4,083 times, 2,000 spoiled signatures and none accepted, 0 broken endings |
 | Each new rule was missing before it was added | TESTED LOCALLY | 8 tests failed on the old logic: salary taken, same number twice, old rules, savings falling too far, and 4 more |
-| Contracts build to WASM | TESTED LOCALLY | `stellar contract build` with CLI 30.1.0. Wallet: 38,337 bytes, hash `d6575df2900f1d9d393ad0e9c2d57bcffd16e7f74057ebd6409c6955619bc28d` |
-| Fee payer refuses everything but one signed call to a wallet it made | TESTED LOCALLY | `npm run test:unit`: 21 passed, 0 failed (with the amount and signature tests) |
-| Judge's flow in real Chrome against testnet | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`, 28 December: 20 tests, all passed. 14 passed in the full run. The other 6 were a new test and 5 that failed there: 2 page faults, now fixed, 2 tests that expected Blend to be unknown to a new wallet, and 1 lost connection. All 6 passed when run again. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
+| Contracts build to WASM | TESTED LOCALLY | `stellar contract build` with CLI 30.1.0. Wallet: 39,675 bytes, hash `a9b4f7c2282a61188fc2d3ea10ada40b0ba324d31b4464bd2aae99c67b70ba5a` |
+| Fee payer refuses everything but one signed call to a wallet it made | TESTED LOCALLY | `npm run test:unit`: 24 passed, 0 failed (with the amount and signature tests) |
+| Two owners in real Chrome against testnet | WORKS ON TESTNET, passkeys SIMULATED | 28 December, `npm run test:browser`: 25 different tests, all passed on the final contract. In the full run 22 of 24 passed. One failure met our own limit of 6 new wallets a minute, so the tests with two owners now have their own local server. The other was a test that spoiled the wrong part of a request: the phone was safe, but gave another reason. It was replaced by two harder ones, and all 6 passed. Both approve [55d09f71](https://stellar.expert/explorer/testnet/tx/55d09f71cbef61ba0f5b0e340b36fe7323ba0169cc5217f1d59c6b3ad8c2ac54), a theft stopped after both approved [2a9e3cc7](https://stellar.expert/explorer/testnet/tx/2a9e3cc784aaca8d970e7a78e32d982c5a9c65bcc4659a0ee1af141ed4e5747a) |
+| Judge's flow in real Chrome against testnet, with the contract before two owners were added | WORKS ON TESTNET, passkey SIMULATED | `npm run test:browser`, 28 December: 20 tests, all passed. 14 passed in the full run. The other 6 were a new test and 5 that failed there: 2 page faults, now fixed, 2 tests that expected Blend to be unknown to a new wallet, and 1 lost connection. All 6 passed when run again. This includes People and apps, Pay a person and Lost phone, with two SIMULATED phones. Links made by the page itself: paid [d3eea253](https://stellar.expert/explorer/testnet/tx/d3eea2534b9b35f24b6df5744779b2eb36e272fd125ceb17542bed5b4ceaaa26), STOPPED [e88fa6f1](https://stellar.expert/explorer/testnet/tx/e88fa6f10f40bb96df8e88d28f68ca91ec430f2e21c57326ad3c4f8a83b84493) |
 | Automated accessibility check on the payment, people, apps and lost phone screens | TESTED LOCALLY | axe, WCAG 2.2 AA: no violations on those screens. Also: keyboard only, text at 200%, touch areas of 48 pixels or more. No real screen reader was tried. Not scanned: the scam shop page, the recovery-link screen, adding an app, and the error screens. Keyboard only and large text were tried on the honest payment only |
 | Our own voice is given the contract's sentence, and Chrome starts to speak it | TESTED LOCALLY | browser: `honest shop, start to finish`. Nobody has listened to it yet |
-| The live copy at https://vow-wallet.duckdns.org | WORKS ON TESTNET, passkey SIMULATED | the judge's tests against the public address, and the People and apps test: 9 in all. 7 passed at once. 2 met our own limit of 6 new wallets a minute, and passed when run again. Paid [8b1f6e2b](https://stellar.expert/explorer/testnet/tx/8b1f6e2bce1ad5e5c89ac17bfc8179cbf7ef8ce88bb5babb4e529e216b873ff9). At most 51 MB of memory used |
+| The live copy, 27 December | WORKS ON TESTNET, passkey SIMULATED | the judge's tests against the public address, and the People and apps test: 9 in all. 7 passed at once. 2 met our own limit of 6 new wallets a minute, and passed when run again. Paid [8b1f6e2b](https://stellar.expert/explorer/testnet/tx/8b1f6e2bce1ad5e5c89ac17bfc8179cbf7ef8ce88bb5babb4e529e216b873ff9). At most 51 MB of memory used |
 | The live copy, 28 December, after the new screens | WORKS ON TESTNET, passkey SIMULATED | 8 tests against the public address, 8 passed: swap and Blend savings, earphones, reading aloud, similar names, a link from another website, both shops. Paid [0f7c5317](https://stellar.expert/explorer/testnet/tx/0f7c5317e16a028b312d21bf97f4df4aba4b3b7abacbea2106082146148f86f1), stopped [6d69ce8b](https://stellar.expert/explorer/testnet/tx/6d69ce8b46e65accf2354ee74dbd39e89ba000f0fad3468a0cc87c19c04637ed), [f0e48d69](https://stellar.expert/explorer/testnet/tx/f0e48d69d30f70f8c8dab90fc62739fdef0d3e5abc813d6cb4d89959b57f412f), [3ee091f1](https://stellar.expert/explorer/testnet/tx/3ee091f101879827df533d9c4d4eb8cda2366870a8dc09fd349727b298bfe13d). The trusted helper was tested on this PC only, with waits of 20 seconds: [bff4e90d](https://stellar.expert/explorer/testnet/tx/bff4e90d28e4e80ccb4a0d8e000b6c22addbe515624787b506f918ba89a0e067) |
 | Scams tried on the live copy | STOPPED | [935618ca](https://stellar.expert/explorer/testnet/tx/935618ca50e8e9a378a0be410159644ba391c4f6ad238ee5ac2f7a5f5ebf1e06), [c462af31](https://stellar.expert/explorer/testnet/tx/c462af31e34bb660a1e6eeb6db5983190561a7ee184d4714a6fcc269c33da022), [47df63d2](https://stellar.expert/explorer/testnet/tx/47df63d24507638ab39a33c243a044e7f06b82d728b6f53dcb89c4ea817b803a) |
 | Clean folder, following only the README | WORKS ON TESTNET, passkey SIMULATED | `git clone`, `npm ci` (55 s), then setup and start: both sites were up after 4 min 7 s. A wallet made there paid the shop: [5e456518](https://stellar.expert/explorer/testnet/tx/5e456518444300692f3d19597fee18b07cab48d25d972e0b2e665ab574729899) |
@@ -31,56 +32,72 @@ The attacks were sent on purpose to show the refusal: an ordinary wallet stops a
 
 | What | Result | Record |
 |---|---|---|
-| Owner puts 200 in Demo Savings | successful | [a50d78e1](https://stellar.expert/explorer/testnet/tx/a50d78e1aecfb7f9ef569d6c78cb0d2d62f24519c5d97cd532f041fa4e7f1ad3) |
-| Honest: pay Corner Shop 50 | PAID | [8c352de0](https://stellar.expert/explorer/testnet/tx/8c352de0404e463a6be65fb469346a1aa0912249132c48d7afb1bb43db0eeebd) |
-| Scam: takes 100 more than the price | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [4fac3a9a](https://stellar.expert/explorer/testnet/tx/4fac3a9a3de877ec135131c3bf66e4420f1da59efb53d0ca159a4db46649a3ef) |
-| Scam: empties the savings | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [9d8c0abb](https://stellar.expert/explorer/testnet/tx/9d8c0abb4e788243a47809a769a17e76ebcedced172159778f04127cff05b429) |
-| Scam: borrows in the owner's name | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [4b56ccf4](https://stellar.expert/explorer/testnet/tx/4b56ccf4ffc66ac50baf933041f10c3db54f5b4e91b505413c86bfa3b13efacb) |
-| Scam: 100 salary lands after the yes and a hidden step takes it | STOPPED by the wallet, error 719 = TooMuchOut. Sent on purpose to show the refusal | [207e580b](https://stellar.expert/explorer/testnet/tx/207e580b9161454cb31d2e85b158f5ac5d2897370d4472e0c08d6213eb9bc766) |
-| Scam: the shop's owner switches its code after the yes (real shared code, protocol 28) | STOPPED by the wallet, error 707 = CodeChanged. Sent on purpose to show the refusal | [e427f975](https://stellar.expert/explorer/testnet/tx/e427f975d281d9558bc71f8c57efbfa5fdc1c10d42f775f480d8aea235fcb2a9) |
-| Honest: save 50 lumens in Blend | WENT THROUGH | [7979c768](https://stellar.expert/explorer/testnet/tx/7979c7684039d5ca378c2aac5e787e622624fc5c40757ef18e138a339c11dd8e) |
-| Real Blend: savings withdrawn to a thief | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [bcf88910](https://stellar.expert/explorer/testnet/tx/bcf889106ebfcdced4f3497bd3438366376ed0713f489acb81eeefe59e733e5e) |
-| Real Blend: loan in the owner's name, money to a thief | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [5ab5bed3](https://stellar.expert/explorer/testnet/tx/5ab5bed3421501335021a432f5075135f2809dfd79f56cb605a844fc065353c0) |
-| Honest: 50 dollars for 100 lumens | WENT THROUGH | [7dddc049](https://stellar.expert/explorer/testnet/tx/7dddc04918e0914b3d9585a5d7be54ec8c7b17b9275bc664a3b2517211fbd167) |
-| The price falls by half a percent after the yes | WENT THROUGH, inside the limit | [d223f18c](https://stellar.expert/explorer/testnet/tx/d223f18c7d05e33be5c04626cd7b07f799c44731039f04eab4a9bce426d59280) |
-| The price halves after the yes | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [35dd263d](https://stellar.expert/explorer/testnet/tx/35dd263de1768950b60f27eb7c830cc7dc62543fd0295cb010150cd4308be100) |
-| Honest: take 20 of her own lumens out of Blend | WENT THROUGH | [bc3ae35c](https://stellar.expert/explorer/testnet/tx/bc3ae35c2ad228f9dcaba3c7c0a0ceffdefa2896ae7c5dd6aef8d3eb8b1cbd21) |
+| Owner puts 200 in Demo Savings | successful | [052e0a35](https://stellar.expert/explorer/testnet/tx/052e0a352e847078ff33ab17455d6007c5554e1422c48d85541860a069727b97) |
+| Honest: pay Corner Shop 50 | PAID | [ed441f0d](https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca) |
+| Scam: takes 100 more than the price | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [6b59efba](https://stellar.expert/explorer/testnet/tx/6b59efbabaf52bc7ef28a84dd76ae3ec404989c1541a07f43d83707cf128e19d) |
+| Scam: empties the savings | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [40aee7b6](https://stellar.expert/explorer/testnet/tx/40aee7b6dc4c9667f9260008f3e5c8450037234c6bc0ba6a8045c5df35d4f3b2) |
+| Scam: borrows in the owner's name | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [36ef73cb](https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67) |
+| Scam: 100 salary lands after the yes and a hidden step takes it | STOPPED by the wallet, error 719 = TooMuchOut. Sent on purpose to show the refusal | [d7f052f3](https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0) |
+| Scam: the shop's owner switches its code after the yes (real shared code, protocol 28) | STOPPED by the wallet, error 707 = CodeChanged. Sent on purpose to show the refusal | [ebc9395f](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
+| Honest: save 50 lumens in Blend | WENT THROUGH | [1fa01653](https://stellar.expert/explorer/testnet/tx/1fa0165374384fa7ad91aacb20c70c9d6cb9c4bb6c7727448b634b84321a76f5) |
+| Real Blend: savings withdrawn to a thief | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [a176b47f](https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623) |
+| Real Blend: loan in the owner's name, money to a thief | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [58b6ed41](https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3) |
+| Honest: 50 dollars for 100 lumens | WENT THROUGH | [69824caa](https://stellar.expert/explorer/testnet/tx/69824caabb90d8e9088a26e8d59a6bb26c64823c513b36a0408bd8ec4df180b8) |
+| The price falls by half a percent after the yes | WENT THROUGH, inside the limit | [d69b5775](https://stellar.expert/explorer/testnet/tx/d69b5775ed738d8e385d009a6965159d3c667659c6e70f6943719718b9aed0e5) |
+| The price halves after the yes | STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal | [5b09c1c0](https://stellar.expert/explorer/testnet/tx/5b09c1c096c5747eaf91fb5ab9eb56ac91b2fe2a93d680433b178f83f7eb6fe3) |
+| Honest: take 20 of her own lumens out of Blend | WENT THROUGH | [e170eccc](https://stellar.expert/explorer/testnet/tx/e170eccc78cf6500bfecf5c5420a4cb2b50d04caade3f4ef93ba0629e98aa0fd) |
 
 All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, and the thief's balance, were the same before and after. The Blend rows use Blend's own test pool (`npm run blend`).
 
-**Cost of the honest payment:** 8,371,776 units of work reserved (the network allows 400,000,000), 144 bytes read from disk, 648 bytes written, a transaction of 3,432 bytes, fee 0.0128151 test XLM.
+**Cost of the honest payment:** 8,438,315 units of work reserved (the network allows 400,000,000), 144 bytes read from disk, 648 bytes written, a transaction of 3,468 bytes, fee 0.0197547 test XLM.
 
 **Names and a lost phone** (`npm run changes`), on a wallet that waits 20 seconds instead of days. The recovery person is SIMULATED.
 
 | Step | Record |
 |---|---|
-| The owner proposes the name Ada | [430ac4fe](https://stellar.expert/explorer/testnet/tx/430ac4feda41c86babc35b36b8ca0c23cc9a06e3e81c8a19deec3940130b3eb0) |
+| The owner proposes the name Ada | [f671daf0](https://stellar.expert/explorer/testnet/tx/f671daf094925b505987485436c91be4d6217ae8c65cee7f3284c83a59f5bcca) |
 | Making it count without waiting | refused in the dry run, error 717, nothing sent |
-| The owner proposes another name | [93772163](https://stellar.expert/explorer/testnet/tx/93772163732252af0c4dd8e8ef6c76b34ef5c193f86c9a1379915075882b1ef7) |
-| The owner cancels that one | [35c5339e](https://stellar.expert/explorer/testnet/tx/35c5339e49bdeb4727492e1b10d529950ae9a9d78812314242ccf6058a54cbc7) |
-| After the wait, Ada counts | [522dc75f](https://stellar.expert/explorer/testnet/tx/522dc75f920456c9a750029b8ed94e30fa0851e97eea7443bbcf239e0c497e98) |
-| The owner pays Ada | [0f42302c](https://stellar.expert/explorer/testnet/tx/0f42302c3cea74c960ea9e841b486809f784c25e887cc690e3dc5d4bc9a2ea51) |
-| The recovery person asks for a new key | [b8c8ba64](https://stellar.expert/explorer/testnet/tx/b8c8ba6468dd2432a98983bed0772dcb78a5e9e4fdf3b8c424b4e267ea3eb665) |
-| The old phone stops it | [90b3790f](https://stellar.expert/explorer/testnet/tx/90b3790f6fbb4bbfe339e3b190700f8895e32b8338bb3a55a54d5f87bae57276) |
-| The recovery person asks again | [65203784](https://stellar.expert/explorer/testnet/tx/652037848bb3424df488b2425dc4c64e4543dd2f40b39d06fec1415856f22db3) |
+| The owner proposes another name | [a0689273](https://stellar.expert/explorer/testnet/tx/a0689273e6048932e07db5a56259d07b4d7e2532989b53928f378f7cfc5bc657) |
+| The owner cancels that one | [034d0c64](https://stellar.expert/explorer/testnet/tx/034d0c646e7804b96963495a55e62dfda13583149be125815e5395fc595ba303) |
+| After the wait, Ada counts | [8234d06b](https://stellar.expert/explorer/testnet/tx/8234d06b77a85eb7cb260ef2f539e1e99ab1c04f1f6930fb50011cc13454f0d0) |
+| The owner pays Ada | [86b1d658](https://stellar.expert/explorer/testnet/tx/86b1d658b78be894fc1ff27886f753c3edd399aab4422dc771b6241b8b4cb11d) |
+| The recovery person asks for a new key | [f7c23d32](https://stellar.expert/explorer/testnet/tx/f7c23d32baad316623806e53813df8bc330d5b8a223d18910238fed9cc0e53ff) |
+| The old phone stops it | [94f472bc](https://stellar.expert/explorer/testnet/tx/94f472bc56003c8756a3cba0d698dcaa408e130f9762fb3e2300b027ca9e63e7) |
+| The recovery person asks again | [4b57d7a8](https://stellar.expert/explorer/testnet/tx/4b57d7a82e2ce57256870c05fa2c52d8a6bb716670e4a6eaa8027bca8cd82b26) |
 | Finishing without waiting | refused in the dry run, error 717, nothing sent |
-| After the wait, the new key takes over | [70eea8c5](https://stellar.expert/explorer/testnet/tx/70eea8c5203119223b3b228d8f3417a429da3a6b7941abf9c58838b248c7432a) |
+| After the wait, the new key takes over | [d377fddd](https://stellar.expert/explorer/testnet/tx/d377fdddbec26368aa66347648b45b3de2941591b72fb51b0604e0a6d2542777) |
 | The old phone tries to pay | refused in the dry run, nothing sent |
-| The new phone pays | [2c185d32](https://stellar.expert/explorer/testnet/tx/2c185d326fa0ba7afa615b4adc635c3fb8cb2324a73c450f6d2dbf69f3f94491) |
+| The new phone pays | [766c20de](https://stellar.expert/explorer/testnet/tx/766c20de99376a6a90ed57ae025814f8048884caa6233faff4ca0e0cf5965c18) |
+
+**A wallet with two owners** (`npm run team`), on a wallet that waits 20 seconds instead of days. The passkeys and the recovery person are SIMULATED.
+
+| Step | Record |
+|---|---|
+| Both owners approve: pay 10 | paid [1865734f](https://stellar.expert/explorer/testnet/tx/1865734f949eacd6a41b43dbbb7323db0ae46cfa416a6cfe83fdb87f098ed3b3) |
+| Only the first owner approves | refused with 722 "need both", money unchanged [4d75d865](https://stellar.expert/explorer/testnet/tx/4d75d865ad6386fa8282c949f10b470f7ee0596647ed51f048723ac0ed0dbdd9) |
+| Only the second owner approves | refused with 722 "need both", money unchanged [ddf47016](https://stellar.expert/explorer/testnet/tx/ddf47016691c7688efed4d12713b63865001f82ffa468fd0212e2e8a194ad860) |
+| Both propose the name Ada | [32b9a75c](https://stellar.expert/explorer/testnet/tx/32b9a75c513c91b1c894efb424483d006b4d067c924dfff8068c6666cb8afe7e) |
+| The second owner alone cancels it | [d7dc2f55](https://stellar.expert/explorer/testnet/tx/d7dc2f551c8feab754dfc0e8f9952dd1650c0c71bdccb42ea617cf635e638bf0) |
+| The recovery person asks for a new key for the second owner | [488979b4](https://stellar.expert/explorer/testnet/tx/488979b438fc4dcbca4c7280c3ea4cba496e6989bf2d779200d943ff8a36b61b) |
+| The first owner alone stops it | [12ae8175](https://stellar.expert/explorer/testnet/tx/12ae8175158cb8fff7e98ba5ab4dad27fa67387f512e312dec5978986a0c52ac) |
+| The recovery person asks again | [5b3505c9](https://stellar.expert/explorer/testnet/tx/5b3505c94b45f4144dc998edbd2f478141ff9e5a6d0c87e7ed394bf840a7cfcd) |
+| After the wait, only the second owner's key is replaced | [19b7f5d3](https://stellar.expert/explorer/testnet/tx/19b7f5d3d55ed5bbde530d47e1e75c4ba9de10395572c1e1ea8b355b7b163a52) |
+| The first owner and the new phone approve: pay 10 | paid [520c4e80](https://stellar.expert/explorer/testnet/tx/520c4e80ab60056e4105d2f89cd4ddeeb57a0e997e9902121ef33244cebb55cd) |
 
 | Contract | Testnet address |
 |---|---|
-| wallet | `CBHLWWYKUTR4VXHW5JVBM3MVE3YCYP4BEGT2AX4LWIUQTZSBP55WNOEQ` |
+| wallet | `CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ` |
 | coin | `CDB2VHONKTORCHKKHWD7LUQUJ7Y2VE6WHIT5LUHFFYPHYSCBEDYFVENL` |
-| demo_savings | `CDER45VTS72L622JH7E7Z2Y4BGA5YWPIJH5GNJYKFTTX5ZY2RWQQ3NRK` |
-| honest_shop | `CC75UR52AFSO5XUJBUORQABZYYG4DRQQVFHYJPYG3OPELHW47AUWPO66` |
-| scam_shop | `CDCVX5PFVU5RKXTNGGAIR2P5YAZN6FXSUYCZ4IMENAVB6QATC57IJGRV` |
-| switcher | `CBMF227A62F7GGYXX3KLUUFRQBWEQG27EP6CS7XQKZ4YD7HPXECCA2KQ` |
-| switch_shop | `CABUG44C2SLRMJB6XWMYLEIQL4OTO46I7ZD3SD3GWK7X5MDEHYUCSDJV` |
+| demo_savings | `CD6I7V4IYRQQJCREHKD36FHAZHN2LJUJII6Y75Z7QWMMBYCKPA3Y5QD4` |
+| honest_shop | `CCCJGVBDU55K3DJ7ECEDRYS6APHQOXUQJB3OZEM247SROATKCB6H3JUO` |
+| scam_shop | `CDSQ7FM47HM33JUNHA5Z3AGOZZJWEZ2PE2BLCM742LTYLELZA2GK7LQY` |
+| switcher | `CDMC6SWM3U2RWPNNUFTH57IXYMK37UAGMXNREV6N7BMYJ42BDE64GEQW` |
+| switch_shop | `CCJH5VDSFJS6C6GOVER7GO5UDKO6SDFDEC6BVY26A2EWNCSQUVR7OPQM` |
 | fake_coin | `CAWN3DBID2WDLFU7225BYTDAK6VGV3F5UBYFLH5S5LKJ6FOKMD33B3SO` |
-| wallet that saves in Blend | `CA4WEEWJGFTRPZ6P6NB5EMYXIVU7CPUOK5LQEG26XPOJTTJWSL7JW7HZ` |
-| blend_reader | `CBRV2SSTIRKTJENNWXEFXWDHI7VWY67AUWET4CCBIYFWGJPPCFARXOI7` |
-| wallet with short waits | `CAONJ4ILI5EFCYFFJCCS3T6QRUYTUCVPHJYRIYNWBCAN5J5E3CO3ZKGC` |
+| wallet that saves in Blend | `CAUO4OASXB7QNITJXEIIDNYJVGKQY73FXCOQJP4MIFKEQZLUZ4IU5GYW` |
+| wallet with two owners | `CBBRXXVUVETH2XOTCVR4L5HUXKHQLNDGFDILFT7W7WV4NH5QK2YX4UVW` |
+| blend_reader | `CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF` |
+| wallet with short waits | `CAXSZYBNX3REHODAC37XLRKM3XSSIXICV4U35CUAQJYFRFGCWT3IEQHM` |
 
 ## Holes found while building, and what checks them now
 
@@ -107,6 +124,7 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | Blend savings were spoken as if shares were coins | browser: `scams that reach the ledger are stopped there` (the deposit sentence) |
 | The Blend script approved a save without naming the savings, and the recovery script accepted any error as a refusal | both scripts now check this, and were run again |
 | On a slow connection, the shop's button could be pressed before it worked, and nothing happened. Found by testing online | browser: `a slow connection: the shop's button waits until it works` |
+| The first owner of a shared wallet would have received the recovery link for both keys. Noticed while designing it | unit: `a partner's ticket only works with the secret that never left their phone` |
 
 ## Sources checked
 

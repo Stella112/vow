@@ -35,6 +35,17 @@ fn setup(e: &Env) -> Result<Setup, No> {
     e.storage().instance().get(&Key::Setup).ok_or(No::NotSetUp)
 }
 
+/// The first owner, then the second if two people share this wallet.
+fn owners(e: &Env) -> Result<Vec<BytesN<65>>, No> {
+    let store = e.storage().instance();
+    let first = store.get(&Key::Owner).ok_or(No::NotSetUp)?;
+    let mut all = Vec::from_array(e, [first]);
+    if let Some(partner) = store.get(&Key::Partner) {
+        all.push_back(partner);
+    }
+    Ok(all)
+}
+
 fn waiting(e: &Env) -> Map<u32, Waiting> {
     let list = e.storage().instance().get(&Key::Changes);
     list.unwrap_or_else(|| Map::new(e))
@@ -45,6 +56,7 @@ impl Wallet {
     pub fn __constructor(
         e: Env,
         owner: BytesN<65>,
+        partner: Option<BytesN<65>>,
         setup: Setup,
         apps: Vec<NewApp>,
         names: Vec<NewName>,
@@ -59,6 +71,12 @@ impl Wallet {
         }
         let store = e.storage().instance();
         store.set(&Key::Owner, &owner);
+        if let Some(partner) = partner {
+            if partner.get_unchecked(0) != 4 || partner == owner {
+                return Err(No::BadChange);
+            }
+            store.set(&Key::Partner, &partner);
+        }
         store.set(&Key::Setup, &setup);
         for app in apps.iter() {
             let change = Change::AddApp(app);
@@ -153,15 +171,19 @@ impl Wallet {
         Ok(words::change(&e, &change))
     }
 
-    /// The recovery address asks for a new passkey. Asking again starts the wait again.
-    pub fn ask_recovery(e: Env, new_key: BytesN<65>) -> Result<(), No> {
+    /// The recovery address asks for a new passkey in place of the `lost` one. Asking again
+    /// starts the wait again.
+    pub fn ask_recovery(e: Env, lost: BytesN<65>, new_key: BytesN<65>) -> Result<(), No> {
         let setup = setup(&e)?;
         setup.recovery.require_auth();
-        if new_key.get_unchecked(0) != 4 {
+        // Two owners must stay two: nobody may end up with both keys.
+        let owners = owners(&e)?;
+        if new_key.get_unchecked(0) != 4 || !owners.contains(&lost) || owners.contains(&new_key) {
             return Err(No::BadChange);
         }
         let ready = e.ledger().timestamp() + setup.recovery_wait;
         let ask = Recovery {
+            lost,
             key: new_key,
             ready,
         };
@@ -177,7 +199,10 @@ impl Wallet {
         if e.ledger().timestamp() < ask.ready {
             return Err(No::MustWait);
         }
-        store.set(&Key::Owner, &ask.key);
+        // Only a recovery changes the owners, and there is only one at a time.
+        let first = store.get(&Key::Owner) == Some(ask.lost);
+        let place = if first { Key::Owner } else { Key::Partner };
+        store.set(&place, &ask.key);
         store.remove(&Key::Recovery);
         store.remove(&Key::Changes);
         book::new_rules(&e);
@@ -203,6 +228,10 @@ impl Wallet {
         e.storage().instance().get(&Key::Rules).unwrap_or(0)
     }
 
+    pub fn owners(e: Env) -> Result<Vec<BytesN<65>>, No> {
+        owners(&e)
+    }
+
     pub fn app(e: Env, at: Address) -> Option<App> {
         e.storage().instance().get(&Key::App(at))
     }
@@ -222,23 +251,40 @@ impl Wallet {
 
 #[contractimpl]
 impl CustomAccountInterface for Wallet {
-    type Signature = Passkey;
+    type Signature = Vec<Passkey>;
     type Error = No;
 
-    /// One passkey answer approves exactly one call, and only one of these four on this wallet.
+    /// An approval is for exactly one call, and only one of these four on this wallet.
+    /// In a shared wallet both owners approve what can cost something. Either one alone can stop.
     fn __check_auth(
         e: Env,
         payload: Hash<32>,
-        answer: Passkey,
+        answers: Vec<Passkey>,
         calls: Vec<Context>,
     ) -> Result<(), No> {
-        let allowed = ["run", "propose", "cancel", "stop_recovery"];
-        match (calls.len(), calls.first()) {
-            (1, Some(Context::Contract(call)))
-                if call.contract == e.current_contract_address()
-                    && allowed.iter().any(|f| call.fn_name == Symbol::new(&e, f)) => {}
+        let f = match (calls.len(), calls.first()) {
+            (1, Some(Context::Contract(call))) if call.contract == e.current_contract_address() => {
+                call.fn_name
+            }
             _ => return Err(No::OnlyEndings),
+        };
+        let is_one_of = |names: [&str; 2]| names.iter().any(|name| f == Symbol::new(&e, name));
+        let needs_all = is_one_of(["run", "propose"]);
+        if !needs_all && !is_one_of(["cancel", "stop_recovery"]) {
+            return Err(No::OnlyEndings);
         }
-        passkey::check(&e, &payload, &answer)
+        let (owners, setup) = (owners(&e)?, setup(&e)?);
+        if answers.len() != if needs_all { owners.len() } else { 1 } {
+            return Err(No::NeedBoth);
+        }
+        for (i, answer) in answers.iter().enumerate() {
+            // The first answer is the first owner's and the second is the partner's.
+            if needs_all && answer.partner != (i == 1) {
+                return Err(No::NeedBoth);
+            }
+            let owner = owners.get(u32::from(answer.partner)).ok_or(No::NeedBoth)?;
+            passkey::check(&e, &payload, &answer, &owner, &setup)?;
+        }
+        Ok(())
     }
 }

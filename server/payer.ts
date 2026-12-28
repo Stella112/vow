@@ -8,7 +8,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { feeAccount } from "./accounts.ts";
 import { again, inTime } from "../shared/again.ts";
-import { instance, ownerIn } from "../shared/instance.ts";
+import { instance, ownersIn } from "../shared/instance.ts";
 import config from "../shared/config.json" with { type: "json" };
 
 export interface Env {
@@ -65,7 +65,7 @@ function needRoom(what: string, most: number) {
 /** `pass`: proves that this server made the wallet. A stranger's copy of our contract has none.
  * `recovery`: the code in the owner's recovery link. It names the owner's key too, so the link stops
  * working as soon as the wallet belongs to another key. */
-export async function passFor(wallet: string, env: Env, what: "pass" | "recovery" = "pass", owner = ""): Promise<string> {
+export async function passFor(wallet: string, env: Env, what: "pass" | "recovery" | "ticket" = "pass", owner = ""): Promise<string> {
   const text = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", text.encode(env.DEPLOYER_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const mark = await crypto.subtle.sign("HMAC", key, text.encode(`VOW ${what} ${wallet} ${owner}`));
@@ -124,6 +124,8 @@ function passkey(key: unknown): Uint8Array {
 /** Makes a wallet that belongs to this passkey and this site, with test money in it. */
 async function create(body: Record<string, unknown>, origin: string, env: Env) {
   const owner = passkey(body.key);
+  const partner = body.partner === undefined ? undefined : passkey(body.partner);
+  need(!partner || (body.partner !== body.key && isMark(body.mark)), "Bad partner");
   const helper = body.recovery;
   need(helper === undefined || (typeof helper === "string" && StrKey.isValidEd25519PublicKey(helper) && helper !== config.payer), "Not a helper's address");
   needRoom("create", 20);
@@ -135,7 +137,7 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   const site = new Uint8Array(await crypto.subtle.digest("SHA-256", text.encode(new URL(origin).hostname)));
   const app = (at: string, name: string, can: string[], coin: boolean, reader?: string) => ({ at, name, can, coin, decimals: 7, reader });
   const constructorArgs = spec.funcArgsToScVals("__constructor", {
-    owner,
+    owner, partner,
     setup: { site, origin: text.encode(origin), recovery: helper ?? config.recovery, change_wait, recovery_wait },
     apps: [
       app(config.coin, "dollars", ["transfer"], true),
@@ -170,24 +172,55 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   });
   // The page waits for Stellar's answer to both.
   const [made, money] = await Promise.all([submit(env, operation), submit(env, mint, { signer: issuer })]);
-  return { wallet, pass: await passFor(wallet, env), code: helper ? undefined : await passFor(wallet, env, "recovery", String(body.key)), made, money };
+  // The partner swaps this for a recovery link of their own. See `redeem`.
+  const ticket = partner && await passFor(wallet, env, "ticket", `${body.partner} ${body.mark}`);
+  return { wallet, ticket, pass: await passFor(wallet, env), code: helper ? undefined : await passFor(wallet, env, "recovery", String(body.key)), made, money };
 }
 
 /** SIMULATED recovery person: our own throwaway key asks for the new passkey for whoever has the
  * owner's recovery link. The wallet still waits, and the old phone can stop it. */
+const isMark = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{64}$/.test(x);
+
+/** The second owner's recovery code. The first owner sees the ticket, but not the secret behind its mark. */
+async function redeem(body: Record<string, unknown>, env: Env) {
+  const { wallet, key, secret, ticket } = body;
+  need(typeof wallet === "string" && StrKey.isValidContract(wallet) && isMark(secret) && isMark(ticket), "Bad ticket");
+  passkey(key);
+  const mark = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))), (b) => b.toString(16).padStart(2, "0")).join("");
+  need(ticket === (await passFor(wallet, env, "ticket", `${key} ${mark}`)), "Bad ticket");
+  return { code: await passFor(wallet, env, "recovery", String(key)) };
+}
+
+/** Where one owner leaves a half-approved request for the other, for five minutes and in memory only.
+ * It proves nothing: the other phone checks everything again, and so does the wallet contract. */
+const mailbox = new Map<string, { text: string; at: number }>();
+async function together(body: Record<string, unknown>, env: Env, now = Date.now()) {
+  const { wallet, pass, put } = body;
+  need(typeof wallet === "string" && pass === (await passFor(wallet, env)), "Not one of our wallets");
+  for (const [who, { at }] of mailbox) if (now - at > 290_000) mailbox.delete(who);
+  if (put !== undefined) {
+    need(typeof put === "string" && put.length < 50_000, "Bad message");
+    if (!mailbox.has(wallet) && mailbox.size >= 500) throw new Refused("Too many people at once. Wait a minute", 429);
+    mailbox.set(wallet, { text: put, at: now });
+  }
+  return { text: mailbox.get(wallet)?.text ?? "" };
+}
+
 async function recover(body: Record<string, unknown>, env: Env) {
   const { wallet, code } = body;
   need(typeof wallet === "string" && StrKey.isValidContract(wallet), "Not a wallet");
   const key = passkey(body.key);
   need(typeof code === "string" && /^[0-9a-f]{64}$/.test(code), "This recovery link is not right");
-  const owner = ownerIn(await again(() => instance(server, wallet)));
-  need(code === (await passFor(wallet, env, "recovery", owner)), "This recovery link is not right");
+  const owners = ownersIn((await again(() => instance(server, wallet))).storage);
+  const codes = await Promise.all(owners.map((o) => passFor(wallet, env, "recovery", o)));
+  const lost = owners[codes.indexOf(code)];
+  need(lost, "This recovery link is not right");
   needRoom("recover", 20);
   const operation = Operation.invokeContractFunction({
     contract: wallet,
     source: config.recovery,
     function: "ask_recovery",
-    args: [nativeToScVal(key, { type: "bytes" })],
+    args: [nativeToScVal(bytes(lost), { type: "bytes" }), nativeToScVal(key, { type: "bytes" })],
   });
   return { hash: await submit(env, operation, { signer: Keypair.fromSecret(env.RECOVERY_SECRET) }), pass: await passFor(wallet, env), code: await passFor(wallet, env, "recovery", String(body.key)) };
 }
@@ -237,7 +270,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (request.headers.get("origin") !== url.origin) throw new Refused("Only for the wallet page", 403);
     const text = await request.text();
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
-    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15 };
+    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15, "/api/redeem": 6, "/api/together": 120 };
     const limit = most[url.pathname];
     if (!limit) throw new Refused("Not found", 404);
     if (tooMany(`${url.pathname} ${who}`, limit)) {
@@ -251,6 +284,8 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     }
     need(body && typeof body === "object", "Not JSON");
     if (url.pathname === "/api/create") return reply(await create(body, url.origin, env));
+    if (url.pathname === "/api/redeem") return reply(await redeem(body, env));
+    if (url.pathname === "/api/together") return reply(await together(body, env));
     return reply(url.pathname === "/api/recover" ? await recover(body, env) : await send(body, env));
   } catch (error) {
     if (error instanceof Refused) return reply({ error: error.message }, error.status);

@@ -1,5 +1,5 @@
 //! Checks that the owner's phone approved exactly this call, on our site, while unlocked.
-use crate::types::{Key, No, Passkey, Setup};
+use crate::types::{No, Passkey, Setup};
 use soroban_sdk::{crypto::Hash, Bytes, BytesN, Env};
 
 const USER_PRESENT_AND_VERIFIED: u8 = 0b101;
@@ -26,16 +26,18 @@ fn starts_with(text: &Bytes, start: &Bytes) -> bool {
     text.len() >= start.len() && text.slice(0..start.len()) == *start
 }
 
-pub fn check(e: &Env, payload: &Hash<32>, answer: &Passkey) -> Result<(), No> {
-    let store = e.storage().instance();
-    let owner: BytesN<65> = store.get(&Key::Owner).ok_or(No::NotSetUp)?;
-    let setup: Setup = store.get(&Key::Setup).ok_or(No::NotSetUp)?;
-
+pub fn check(
+    e: &Env,
+    payload: &Hash<32>,
+    answer: &Passkey,
+    owner: &BytesN<65>,
+    setup: &Setup,
+) -> Result<(), No> {
     let auth = &answer.authenticator_data;
     if auth.len() < 37 {
         return Err(No::BadPasskeyAnswer);
     }
-    if auth.slice(0..32) != Bytes::from(setup.site) {
+    if auth.slice(0..32) != Bytes::from(setup.site.clone()) {
         return Err(No::WrongSite);
     }
     if auth.get_unchecked(32) & USER_PRESENT_AND_VERIFIED != USER_PRESENT_AND_VERIFIED {
@@ -64,6 +66,6 @@ pub fn check(e: &Env, payload: &Hash<32>, answer: &Passkey) -> Result<(), No> {
     signed.append(&e.crypto().sha256(&answer.client_data).into());
     // Stops the transaction if the signature is wrong or has a high S value.
     e.crypto()
-        .secp256r1_verify(&owner, &e.crypto().sha256(&signed), &answer.signature);
+        .secp256r1_verify(owner, &e.crypto().sha256(&signed), &answer.signature);
     Ok(())
 }

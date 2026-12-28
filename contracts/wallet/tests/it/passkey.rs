@@ -5,7 +5,7 @@ use soroban_sdk::{
 };
 use vow_wallet::*;
 
-fn context(w: &World, contract: &Address, f: &str) -> Context {
+pub fn context(w: &World, contract: &Address, f: &str) -> Context {
     Context::Contract(ContractContext {
         contract: contract.clone(),
         fn_name: Symbol::new(&w.e, f),
@@ -14,9 +14,9 @@ fn context(w: &World, contract: &Address, f: &str) -> Context {
 }
 
 /// Asks the wallet's own `__check_auth`. `Err(None)`: the signature check itself stopped it.
-fn ask(w: &World, lie: Lie, calls: &Vec<Context>) -> Outcome {
+pub fn ask(w: &World, lie: Lie, calls: &Vec<Context>) -> Outcome {
     let payload = BytesN::from_array(&w.e, &[9; 32]);
-    let answer = w.answer(payload.to_array(), lie).into_val(&w.e);
+    let answer = w.answers(payload.to_array(), lie).into_val(&w.e);
     w.e.try_invoke_contract_check_auth::<No>(&w.wallet, &payload, answer, calls)
         .map_err(|why| why.ok())
 }
@@ -33,6 +33,9 @@ fn spoiled_answers_are_refused_for_the_right_reason() {
         (Lie::NotUnlocked, Some(No::BadPasskeyAnswer)),
         (Lie::OtherPayload, Some(No::BadPasskeyAnswer)),
         (Lie::NotAnApproval, Some(No::BadPasskeyAnswer)),
+        (Lie::OwnerMissing, Some(No::NeedBoth)),
+        (Lie::OneTooMany, Some(No::NeedBoth)),
+        (Lie::OwnerAsPartner, Some(No::NeedBoth)),
         (Lie::WrongKey, None),
         (Lie::HighS, None),
     ] {

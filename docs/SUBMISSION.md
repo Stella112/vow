@@ -17,18 +17,20 @@ Wallets ask people to approve instructions they cannot check. For a blind person
 
 **Why Stellar**
 
-The wallet is a Soroban custom account. It checks passkeys inside the contract, uses the newer signature type from protocol 27, and refuses the shared-code trick that protocol 28 makes possible. It reads savings and debts in Blend, and "at least" in the ending protects a swap when the price moves.
+The wallet is a Soroban custom account. It checks passkeys inside the contract, uses the newer signature type from protocol 27, and refuses the shared-code trick that protocol 28 makes possible. It reads savings and debts in Blend, and "at least" in the ending protects a swap when the price moves. Two people can share a wallet: both passkeys must approve the same ending, and either person alone can stop a change.
 
 **Proof on testnet**
-- Honest payment: https://stellar.expert/explorer/testnet/tx/8c352de0404e463a6be65fb469346a1aa0912249132c48d7afb1bb43db0eeebd
-- Refused, sent on purpose. Scam: takes 100 more than the price: https://stellar.expert/explorer/testnet/tx/4fac3a9a3de877ec135131c3bf66e4420f1da59efb53d0ca159a4db46649a3ef
-- Refused, sent on purpose. Scam: empties the savings: https://stellar.expert/explorer/testnet/tx/9d8c0abb4e788243a47809a769a17e76ebcedced172159778f04127cff05b429
-- Refused, sent on purpose. Scam: borrows in the owner's name: https://stellar.expert/explorer/testnet/tx/4b56ccf4ffc66ac50baf933041f10c3db54f5b4e91b505413c86bfa3b13efacb
-- Refused, sent on purpose. Scam: 100 salary lands after the yes and a hidden step takes it: https://stellar.expert/explorer/testnet/tx/207e580b9161454cb31d2e85b158f5ac5d2897370d4472e0c08d6213eb9bc766
-- Refused, sent on purpose. Scam: the shop's owner switches its code after the yes (real shared code, protocol 28): https://stellar.expert/explorer/testnet/tx/e427f975d281d9558bc71f8c57efbfa5fdc1c10d42f775f480d8aea235fcb2a9
-- Refused, sent on purpose. Real Blend: savings withdrawn to a thief: https://stellar.expert/explorer/testnet/tx/bcf889106ebfcdced4f3497bd3438366376ed0713f489acb81eeefe59e733e5e
-- Refused, sent on purpose. Real Blend: loan in the owner's name, money to a thief: https://stellar.expert/explorer/testnet/tx/5ab5bed3421501335021a432f5075135f2809dfd79f56cb605a844fc065353c0
-- Wallet contract: CBHLWWYKUTR4VXHW5JVBM3MVE3YCYP4BEGT2AX4LWIUQTZSBP55WNOEQ
+- Honest payment: https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca
+- Refused, sent on purpose. Scam: takes 100 more than the price: https://stellar.expert/explorer/testnet/tx/6b59efbabaf52bc7ef28a84dd76ae3ec404989c1541a07f43d83707cf128e19d
+- Refused, sent on purpose. Scam: empties the savings: https://stellar.expert/explorer/testnet/tx/40aee7b6dc4c9667f9260008f3e5c8450037234c6bc0ba6a8045c5df35d4f3b2
+- Refused, sent on purpose. Scam: borrows in the owner's name: https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67
+- Refused, sent on purpose. Scam: 100 salary lands after the yes and a hidden step takes it: https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0
+- Refused, sent on purpose. Scam: the shop's owner switches its code after the yes (real shared code, protocol 28): https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c
+- Refused, sent on purpose. Real Blend: savings withdrawn to a thief: https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623
+- Refused, sent on purpose. Real Blend: loan in the owner's name, money to a thief: https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3
+- Two owners, both approve: https://stellar.expert/explorer/testnet/tx/1865734f949eacd6a41b43dbbb7323db0ae46cfa416a6cfe83fdb87f098ed3b3
+- Two owners, only one approves, refused, sent on purpose: https://stellar.expert/explorer/testnet/tx/4d75d865ad6386fa8282c949f10b470f7ee0596647ed51f048723ac0ed0dbdd9
+- Wallet contract: CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ
 
 **Who it is for**
 

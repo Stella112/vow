@@ -16,6 +16,8 @@ export default defineConfig({
     { command: "node node_modules/vite/bin/vite.js preview --mode wallet --bypass-lock", url: "http://localhost:5173", reuseExistingServer: false },
     // The same wallet with waits of 20 seconds instead of days.
     { command: "node node_modules/vite/bin/vite.js preview --mode wallet --port 5175 --bypass-lock", url: "http://localhost:5175", reuseExistingServer: false, env: { VOW_WAIT_SECONDS: "20" } },
+    // For the tests with two owners.
+    { command: "node node_modules/vite/bin/vite.js preview --mode wallet --port 5176 --bypass-lock", url: "http://localhost:5176", reuseExistingServer: false },
     { command: "node node_modules/vite/bin/vite.js preview --mode shops", url: "http://localhost:5174/honest.html", reuseExistingServer: false },
   ],
 });

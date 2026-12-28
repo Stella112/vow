@@ -21,7 +21,7 @@ if (reserves[0] !== XLM) throw new Error("Blend's pool has changed: lumens are n
 say("1. The reader and a wallet that knows Blend and lumens");
 const [reader, walletSpec] = [await create(k.deployer, "blend_reader", []), spec("wallet")];
 const wallet = await create(k.deployer, "wallet", walletSpec.funcArgsToScVals("__constructor", {
-  owner: publicKey(k.owner), names: [],
+  owner: publicKey(k.owner), partner: undefined, names: [],
   setup: { site: sha256(SITE), origin: Buffer.from(ORIGIN), recovery: k.recovery.publicKey(), change_wait: 86_400n, recovery_wait: 259_200n },
   apps: [app(XLM, "lumens", ["transfer"], true), app(POOL, "Blend", ["submit"], false, reader)],
 }));

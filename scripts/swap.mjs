@@ -24,7 +24,7 @@ await Promise.all(givers.map(async (g) => {
 say("2. A wallet that knows it, with 500 dollars");
 const walletSpec = spec("wallet");
 const wallet = await create(k.deployer, "wallet", walletSpec.funcArgsToScVals("__constructor", {
-  owner: publicKey(k.owner), names: [],
+  owner: publicKey(k.owner), partner: undefined, names: [],
   setup: { site: sha256(SITE), origin: Buffer.from(ORIGIN), recovery: k.recovery.publicKey(), change_wait: 86_400n, recovery_wait: 259_200n },
   apps: [app(usd, "dollars", ["transfer"], true), app(lumens, "lumens", ["transfer"], true), app(swap, "Demo Swap", ["swap"], false)],
 }));

@@ -1,10 +1,10 @@
 {
   "network": "Stellar testnet",
-  "when": "2026-12-27T16:48:00.634Z",
+  "when": "2026-12-28T15:26:40.308Z",
   "passkey": "SIMULATED by a software key",
   "contracts": {
-    "wallet": "CA4WEEWJGFTRPZ6P6NB5EMYXIVU7CPUOK5LQEG26XPOJTTJWSL7JW7HZ",
-    "blend_reader": "CBRV2SSTIRKTJENNWXEFXWDHI7VWY67AUWET4CCBIYFWGJPPCFARXOI7",
+    "wallet": "CAUO4OASXB7QNITJXEIIDNYJVGKQY73FXCOQJP4MIFKEQZLUZ4IU5GYW",
+    "blend_reader": "CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF",
     "blend_pool": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
     "lumens": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
   },
@@ -12,27 +12,27 @@
     {
       "name": "Honest: save 50 lumens in Blend",
       "result": "WENT THROUGH",
-      "sentence": "You pay at most 50 lumens and keep at least 50. Your savings number 1000 in Blend end at 13.852351 units or more, and fall by at most 0 units. Nothing else changes.",
+      "sentence": "You pay at most 50 lumens and keep at least 50. Your savings number 1000 in Blend end at 13.7872193 units or more, and fall by at most 0 units. Nothing else changes.",
       "before": {
         "inHand": "1000000000",
         "savedShares": "0",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
       "after": {
         "inHand": "500000000",
-        "savedShares": "139922657",
+        "savedShares": "139264762",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
       "cost": {
-        "work": 13145823,
+        "work": 13201336,
         "readBytes": 0,
         "writeBytes": 1300,
-        "transactionBytes": 4432,
-        "feePaidStroops": "477849"
+        "transactionBytes": 4468,
+        "feePaidStroops": "771278"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/7979c7684039d5ca378c2aac5e787e622624fc5c40757ef18e138a339c11dd8e"
+      "link": "https://stellar.expert/explorer/testnet/tx/1fa0165374384fa7ad91aacb20c70c9d6cb9c4bb6c7727448b634b84321a76f5"
     },
     {
       "name": "Real Blend: savings withdrawn to a thief",
@@ -40,17 +40,17 @@
       "sentence": "You pay at most 0 lumens and keep at least 50. Nothing else changes.",
       "before": {
         "inHand": "500000000",
-        "savedShares": "139922657",
+        "savedShares": "139264762",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
       "after": {
         "inHand": "500000000",
-        "savedShares": "139922657",
+        "savedShares": "139264762",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/bcf889106ebfcdced4f3497bd3438366376ed0713f489acb81eeefe59e733e5e"
+      "link": "https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623"
     },
     {
       "name": "Real Blend: loan in the owner's name, money to a thief",
@@ -58,42 +58,42 @@
       "sentence": "You pay at most 0 lumens and keep at least 50. Nothing else changes.",
       "before": {
         "inHand": "500000000",
-        "savedShares": "139922657",
+        "savedShares": "139264762",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
       "after": {
         "inHand": "500000000",
-        "savedShares": "139922657",
+        "savedShares": "139264762",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/5ab5bed3421501335021a432f5075135f2809dfd79f56cb605a844fc065353c0"
+      "link": "https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3"
     },
     {
       "name": "Honest: take 20 of her own lumens out of Blend",
       "result": "WENT THROUGH",
-      "sentence": "You pay at most 0 lumens and keep at least 70. Your savings number 1000 in Blend end at 6.9961328 units or more, and fall by at most 6.9961328 units. Nothing else changes.",
+      "sentence": "You pay at most 0 lumens and keep at least 70. Your savings number 1000 in Blend end at 6.9632381 units or more, and fall by at most 6.9632381 units. Nothing else changes.",
       "before": {
         "inHand": "500000000",
-        "savedShares": "139922657",
+        "savedShares": "139264762",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
       "after": {
         "inHand": "700000000",
-        "savedShares": "83953707",
+        "savedShares": "83559034",
         "debtShares": "0",
-        "thiefHas": "99989792855"
+        "thiefHas": "99989413736"
       },
       "cost": {
-        "work": 13164935,
+        "work": 13222636,
         "readBytes": 0,
         "writeBytes": 1300,
-        "transactionBytes": 3800,
-        "feePaidStroops": "37142"
+        "transactionBytes": 3836,
+        "feePaidStroops": "45402"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/bc3ae35c2ad228f9dcaba3c7c0a0ceffdefa2896ae7c5dd6aef8d3eb8b1cbd21"
+      "link": "https://stellar.expert/explorer/testnet/tx/e170eccc78cf6500bfecf5c5420a4cb2b50d04caade3f4ef93ba0629e98aa0fd"
     }
   ]
 }

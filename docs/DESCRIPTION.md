@@ -41,8 +41,7 @@ If the shop secretly tries to empty her savings, the ending is different. Everyt
 - Blind people and people with low vision
 - People who cannot read well
 - Crypto users who press approve on code
-
-Each wallet has one owner today. Teams that share one wallet are for later.
+- Two people who share one wallet, such as a couple or a small team. Both must approve every payment, each on their own phone
 
 ## What is in the product
 
@@ -64,7 +63,8 @@ Each wallet has one owner today. Teams that share one wallet are for later.
 4. **Result:** "Paid" or "Stopped", with a link to the Stellar record.
 5. **People and apps:** add a name or an app, and hear it before it counts. You are warned if a name sounds like one you already know.
 6. **Lost phone:** a trusted person or your own second device asks for a new key.
-7. **Swap** and **Blend savings:** the same hear, approve and check.
+7. **Share a wallet:** two phones, one wallet. The second phone checks the whole request again before it speaks it.
+8. **Swap** and **Blend savings:** the same hear, approve and check.
 
 All screens have big touch areas, large text and strong contrast, and are built for VoiceOver and TalkBack. **Read everything to me** is for people who see the screen but do not read: it speaks every screen, and the first press on a button only says what the button does.
 
@@ -99,7 +99,7 @@ All screens have big touch areas, large text and strong contrast, and are built 
 
 ## What was tested
 
-With Stellar's own test tools on a computer, against the built contract, with a simulated passkey. **All 69 tests pass.**
+With Stellar's own test tools on a computer, against the built contract, with a simulated passkey. **All 79 tests pass.**
 
 | Attack | Result |
 |---|---|
@@ -120,12 +120,16 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 | App's shared code swapped by its owner | Refused |
 | Swap price falls too far after the yes | Refused |
 | Swap price falls a little, inside the limit | Went through |
+| Only one of two owners approves | Refused |
+| One owner approves twice | Refused |
+| The second owner approves a different ending | Refused |
+| Both owners approve | Went through |
 | Honest payment | Went through |
 | Owner takes out her own savings | Went through |
 
-**Random attacks:** 20,000 random requests were sent. 1,249 went through, and none broke the approved ending. The passkey check was on.
+**Random attacks:** 20,000 random requests were sent. 1,242 went through, and none broke the approved ending. The passkey check was on, and half of the wallets had two owners.
 
-**On Stellar's test network:** an honest payment, saving in Blend and a swap went through. Seven attacks and one swap with a halved price were refused by the wallet contract. Two of the attacks were on Blend's own test pool. The links are in the [README](../README.md).
+**On Stellar's test network:** an honest payment, saving in Blend and a swap went through. Seven attacks and one swap with a halved price were refused by the wallet contract. In a wallet with two owners, both together paid, and each one alone was refused. Two of the attacks were on Blend's own test pool. The links are in the [README](../README.md).
 
 **Cost:** an honest payment reserved about 8.4 million of the 400 million units of work Stellar allows.
 
@@ -140,6 +144,7 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 | Adding a bad app or name | Read aloud, then a 24-hour wait with cancel | Works on the test network |
 | Two people with similar names | Says if this is a new person, and warns about similar names | Works on the test network |
 | Lost phone | A trusted person or second device asks for a new key, with a three-day wait the old phone can cancel | Works on the test network, tested with a 20-second wait |
+| One person in a team approves something bad | Both owners must approve, and each phone checks the ending itself | Works on the test network |
 | Someone nearby hears the balance | Earphones or hidden balance | Works in the page |
 | Real websites | Any site can send a payment request with a plain link | Works for direct payments. Other apps must be added to the wallet first |
 
@@ -151,6 +156,7 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 - It cannot promise that nothing else on the blockchain changed. It promises that your approved ending is not broken.
 - The ending of a payment says how much you keep, even when your balance is hidden. Use earphones for that too.
 - If you choose nobody to help with a lost phone, our own test server plays that part.
+- A shared wallet has two owners, not more. The second one is chosen before the wallet is made.
 - A refused payment can still cost a network fee, which our fee payer pays.
 
 ## Who else is close
