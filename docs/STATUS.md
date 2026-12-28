@@ -1,6 +1,6 @@
 # Status, 28 December 2026
 
-**Gates 0 to 3, 5 and 6 are passed. Gate 8 is built and works on testnet.** Gates 4 and 7 need the owner's own phone. VOW is online at https://vow-wallet.duckdns.org. The code is not published.
+**Gates 0 to 3, 5 and 6 are passed. Gate 8 is built and works on testnet.** Gates 4 and 7 need the owner's own phone. VOW is online at https://vow-wallet.duckdns.org. The code is public at https://github.com/Stella112/vow.
 
 | Part | Status |
 |---|---|
@@ -21,7 +21,7 @@
 
 **Needed from the owner**
 - Tests on the iPad and phone, with eyes closed and VoiceOver on
-- A yes before the code is published. Git commits carry the owner's git name and email address
+- The video, and sending in the submission
 - The hackathon rules page, pasted
 - More free disk space. About 2 GB is free
 

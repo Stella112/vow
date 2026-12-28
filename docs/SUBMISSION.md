@@ -7,7 +7,7 @@ You submit this yourself. Fill in every `UNKNOWN` first.
 **One line:** Pay with your eyes closed: approve how a payment must end, and if that ending is broken, the payment is undone.
 
 **Links**
-- Code: UNKNOWN, not published yet
+- Code: https://github.com/Stella112/vow
 - Live page: https://vow-wallet.duckdns.org
 - Video: UNKNOWN, not recorded yet
 
@@ -43,4 +43,5 @@ Test network only and not audited. In all the linked proofs the passkey is simul
 ## Before you press submit
 - [ ] Read the official rules page again. Our tools cannot open it (HTTP 405)
 - [ ] Everybody in the team is 18 or older
-- [ ] The code is public and the links above open in a private window
+- [x] The code is public, and opens without signing in
+- [ ] The video link opens in a private window
