@@ -1,5 +1,5 @@
 // "Same scam. Two wallets." Keeps pairs of demo wallets ready: an ordinary Stellar account and a VOW
-// wallet, each with 500 test dollars and 200 in Demo Savings. Every pair is used once.
+// wallet, each with 500 test dollars and 200 in Demo Savings. Every pair goes to one visitor.
 // Both keys are throwaway keys in this server's memory, so both approvals are SIMULATED. The
 // payments are real testnet transactions.
 import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";

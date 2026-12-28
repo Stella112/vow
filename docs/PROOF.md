@@ -19,7 +19,7 @@ An ordinary wallet stops at a failed practice run and sends nothing. We sent the
 | Attack | Expected | What happened | Record |
 |---|---|---|---|
 | takes 100 more than the price | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [6b59efba](https://stellar.expert/explorer/testnet/tx/6b59efbabaf52bc7ef28a84dd76ae3ec404989c1541a07f43d83707cf128e19d) |
-| empties the savings | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [40aee7b6](https://stellar.expert/explorer/testnet/tx/40aee7b6dc4c9667f9260008f3e5c8450037234c6bc0ba6a8045c5df35d4f3b2) |
+| takes 100 of the 200 dollars in savings | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [40aee7b6](https://stellar.expert/explorer/testnet/tx/40aee7b6dc4c9667f9260008f3e5c8450037234c6bc0ba6a8045c5df35d4f3b2) |
 | borrows in the owner's name | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [36ef73cb](https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67) |
 | 100 salary lands after the yes and a hidden step takes it | wallet refuses, 719 "too much out" | refused with 719, money unchanged | [d7f052f3](https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0) |
 | the shop's owner switches its code after the yes (real shared code, protocol 28) | wallet refuses, 707 "code changed" | refused with 707, money unchanged | [ebc9395f](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
@@ -118,6 +118,12 @@ The first two use the real feeds. The last two use **simulated** feeds, because 
 | Chainlink, not ours | [`CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4`](https://stellar.expert/explorer/testnet/contract/CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4) |
 | Family recovery, two of three | [`CBV2KUNMJBWUEM5MWQSRT5DD5MOWKNODPUUJU7O3I3IE2XQRSAYE2OAH`](https://stellar.expert/explorer/testnet/contract/CBV2KUNMJBWUEM5MWQSRT5DD5MOWKNODPUUJU7O3I3IE2XQRSAYE2OAH) |
 | Wallet with that recovery | [`CAK4LLWFD5TQLB6BJCVFZOGZCMMONY4ABONTBHNNCVK5ZSRHBVA4H3RQ`](https://stellar.expert/explorer/testnet/contract/CAK4LLWFD5TQLB6BJCVFZOGZCMMONY4ABONTBHNNCVK5ZSRHBVA4H3RQ) |
+| Wallet of the fair price proofs | [`CC6ORIDCLCQYE7QHC5MYHJP3OKKYWXMP5WC6EF26VUX5QGV2CVZD5W6A`](https://stellar.expert/explorer/testnet/contract/CC6ORIDCLCQYE7QHC5MYHJP3OKKYWXMP5WC6EF26VUX5QGV2CVZD5W6A) |
+| Simulated price feeds, one | [`CAZ2J5QB4Q2HNMAJE4TU7J7RCN7KFZVPPABVXZUTBVJYPP7WLOCPBLWR`](https://stellar.expert/explorer/testnet/contract/CAZ2J5QB4Q2HNMAJE4TU7J7RCN7KFZVPPABVXZUTBVJYPP7WLOCPBLWR) |
+| Simulated price feeds, two | [`CBCWSJV7NVERJN2TG5YPDLSHQ6JGS4IYBCTSZVTZ4AJL3ECH5UQEVFJK`](https://stellar.expert/explorer/testnet/contract/CBCWSJV7NVERJN2TG5YPDLSHQ6JGS4IYBCTSZVTZ4AJL3ECH5UQEVFJK) |
+| Price check that asks the simulated feeds | [`CDM3NBV6RITX2YLXGFNDURBXRXVJ5QCM7AZC2UAKBYUTNR57RDC27PLO`](https://stellar.expert/explorer/testnet/contract/CDM3NBV6RITX2YLXGFNDURBXRXVJ5QCM7AZC2UAKBYUTNR57RDC27PLO) |
+| Holds the code of Changing Shop | [`CDMC6SWM3U2RWPNNUFTH57IXYMK37UAGMXNREV6N7BMYJ42BDE64GEQW`](https://stellar.expert/explorer/testnet/contract/CDMC6SWM3U2RWPNNUFTH57IXYMK37UAGMXNREV6N7BMYJ42BDE64GEQW) |
+| Fake coin | [`CAWN3DBID2WDLFU7225BYTDAK6VGV3F5UBYFLH5S5LKJ6FOKMD33B3SO`](https://stellar.expert/explorer/testnet/contract/CAWN3DBID2WDLFU7225BYTDAK6VGV3F5UBYFLH5S5LKJ6FOKMD33B3SO) |
 
 ## Pictures, in case the test network is cleared
 
@@ -127,6 +133,6 @@ The honest payment, `ed441f0d…`:
 
 ![Stellar's record: status successful](paid.png)
 
-The shop that tried to empty the savings, `40aee7b6…`:
+The shop that tried to take 100 of the savings too, `40aee7b6…`:
 
 ![Stellar's record: status failed](refused.png)

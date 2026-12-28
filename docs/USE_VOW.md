@@ -2,7 +2,7 @@
 
 ## Ask for a payment with a link
 
-A request is a link with one call in it. It has no price, no sentence and no ending: the owner types the price, and the wallet contract writes the sentence. So your page cannot tell the owner anything false.
+A request is a link with one call in it. It has no price, no sentence and no ending: the owner types the price, and the wallet contract writes the sentence. So your page cannot change what the wallet says.
 
 This page works as it is. Put in your own address, the coin and the amount. One of our browser tests opens exactly this example.
 
@@ -13,7 +13,7 @@ This page works as it is. Put in your own address, the coin and the amount. One 
 <script>
   const WALLET = "https://vow-wallet.duckdns.org";
   const DOLLARS = "CDB2VHONKTORCHKKHWD7LUQUJ7Y2VE6WHIT5LUHFFYPHYSCBEDYFVENL"; // the test coin, worth nothing
-  const MY_ADDRESS = "GD7QCEKDNR4NXZMMWOI7TTPEOB3G3VBSFRM74BKB65XPVZJKCQU3BSYU"; // put your own testnet address here
+  const MY_ADDRESS = "GDVFIEX7K7GX5GFBPTBA3V22GQSMTTDMGRWJ4DMZU2PTR4D2THLI32KX"; // put your own testnet address here
   const request = {
     to: DOLLARS,
     f: "transfer",
@@ -63,7 +63,7 @@ impl MyReader {
 }
 ```
 
-`MyAppClient` stands for your own contract. A complete one, for Blend, has 45 lines: [contracts/blend_reader](../contracts/blend_reader/src/lib.rs).
+`MyAppClient` stands for your own contract. A complete one, for Blend, has 40 lines: [contracts/blend_reader](../contracts/blend_reader/src/lib.rs).
 
 - Return amounts or shares, never a value in dollars. A price that moves would look like a loss.
 - Give every coin or pool its own number, and never use that number for something else later.

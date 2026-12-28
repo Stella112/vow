@@ -222,9 +222,10 @@ test("a lost phone comes back through a trusted person's own device, not our ser
 test("any website can ask for a payment with a plain link, and cannot choose the price", async ({ page }) => {
   await newWallet(page);
   const wallet = page.url();
-  // The very example of docs/USE_VOW.md. Only the address of the wallet page and of today's test coin are put in.
+  // The very example of docs/USE_VOW.md. Only the addresses of the wallet page, of today's test coin and of somebody who can hold it are put in.
   const example = /```html\n([\s\S]+?)```/.exec(readFileSync("docs/USE_VOW.md", "utf8"))![1]!
-    .replace(/const WALLET = "[^"]+"/, `const WALLET = "${new URL(wallet).origin}"`).replace(/const DOLLARS = "[^"]+"/, `const DOLLARS = "${config.coin}"`);
+    .replace(/const WALLET = "[^"]+"/, `const WALLET = "${new URL(wallet).origin}"`).replace(/const DOLLARS = "[^"]+"/, `const DOLLARS = "${config.coin}"`)
+    .replace(/const MY_ADDRESS = "[^"]+"/, `const MY_ADDRESS = "${config.thief}"`);
   await page.route("https://other-shop.example/", (r) => r.fulfill({ contentType: "text/html", body: example }));
   await page.goto("https://other-shop.example/");
   await press(page, "Pay 7 dollars with VOW");

@@ -25,6 +25,6 @@ To test the built contract files instead of the source, set `VOW_WASM` to the fu
 
 **Where the proofs are:** [docs/PROOF.md](docs/PROOF.md) has the transactions and addresses. [docs/EVIDENCE.md](docs/EVIDENCE.md) says how each claim was checked. [docs/STATUS.md](docs/STATUS.md) says what works today.
 
-**What is simulated:** the passkey in scripts, tests, "Same scam. Two wallets." and "Be the thief", the assistant on the shops page, two price feeds in one proof, the recovery person if the owner chooses none, the shops, Demo Savings, Demo Swap and the dollars. No real phone or screen reader has been tried yet.
+**What is simulated:** the passkey in scripts, tests, "Same scam. Two wallets." and "Be the thief", the assistant on the shops page, the price feeds in two proofs, the recovery person if the owner chooses none, the shops, Demo Savings, Demo Swap and the dollars. No real phone or screen reader has been tried yet.
 
 **Rules for changes:** [CLAUDE.md](CLAUDE.md). Testnet only, no secrets in the repository, and never a made-up result.

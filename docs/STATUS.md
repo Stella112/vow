@@ -32,7 +32,7 @@
 - A helper's key is kept in the helper's browser. Whoever can read that browser can ask for a new key, which the owner's phone can stop within 3 days.
 - The demo swap has a limited amount of test lumens. When they run out, the page says how many are left, and nothing is taken.
 - If Reflector or Chainlink stop writing prices on the test network, or disagree by more than 2 percent, every swap is refused until they are back. The page says why.
-- "Read my day" depends on Stellar's free public server, which answers slowly when many people ask. A day can take 20 seconds.
+- "Read my day" depends on Stellar's free public server, which answers slowly when many people ask. A day can take 20 seconds or more.
 - The addresses are free DuckDNS names. If the owner loses that account, the link and every wallet made there stop working.
 - Three throwaway testnet keys are stored on the server, readable only by its administrator.
 - Whoever holds the old phone and can unlock it can stop recovery again and again. That follows from the rule that the old key can stop it.

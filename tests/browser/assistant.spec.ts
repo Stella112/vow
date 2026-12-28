@@ -41,7 +41,7 @@ test("an assistant is tricked by hidden text, and the wallet says what the payme
 
 test("the link that the skill file teaches opens in the wallet", async ({ page }) => {
   await newWallet(page);
-  const code = /```js\n([\s\S]+?)```/.exec(readFileSync("skills/vow-pay/SKILL.md", "utf8"))![1]!.replace(/to: "[^"]+"/, `to: "${config.coin}"`);
+  const code = /```js\n([\s\S]+?)```/.exec(readFileSync("skills/vow-pay/SKILL.md", "utf8"))![1]!.replace(/to: "[^"]+"/, `to: "${config.coin}"`).replace(/"G[A-Z2-7]{55}"/, `"${config.thief}"`);
   let link = "";
   new Function("console", "Buffer", code)({ log: (x: string) => { link = x; } }, Buffer);
   expect(link).toMatch(/^https:\/\/vow-wallet\.duckdns\.org\/#request=[\w-]+$/);

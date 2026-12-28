@@ -12,7 +12,7 @@ After the owner approves an ending, the contract checks the result, and Stellar 
 - an app the wallet does not know is asked, or a known app is asked for something the wallet never allows
 - an app's code is not the code the wallet met
 - somebody else gets control of an app the owner controls
-- the approval is more than five minutes old, was used before, is for another wallet, website or network, or came from a phone that was not unlocked
+- the approval's time limit has passed or is more than five minutes away, the approval was used before, is for another wallet, website or network, or came from a phone that was not unlocked
 - in a shared wallet, one of the two owners did not approve
 
 New apps and names count only after one day, and a new phone key only after three days. Until then the owner can cancel.
@@ -32,15 +32,16 @@ New apps and names count only after one day, and a new phone key only after thre
 - Everything else that happens in a transaction. The contract checks the owner's money, savings and debts in the apps that are touched. It cannot see the whole blockchain.
 - Savings in an app that was added without a reader. The wallet says so when the app is added.
 - A network fee for a refused payment. Our fee payer pays it.
+- A price check that somebody left out. Our page adds it to every swap, and the wallet contract does not demand it.
 - The price check is not part of the spoken sentence of the contract. The page says it, and it is part of what the owner approves.
 
 ## Our server
 
-It pays fees and makes demo wallets. It holds throwaway test keys and can approve nothing for a wallet that a person made. It sends only calls to wallets that it made itself, and only with that wallet's own approval for exactly that call. The demo wallets of "Same scam. Two wallets." are different: our server holds their keys, and the page says so. If an owner chooses nobody to help with a lost phone, our server's test key plays that part, and the screen says that too.
+It pays fees and makes demo wallets. It holds throwaway test keys and can approve nothing for a wallet that a person made. It sends only calls to wallets that it made itself. A payment or a change needs that wallet's own approval for exactly that call. Making a change count after its wait needs none, and a request for a new key is signed by the helper, or by our server's recovery key for whoever has the owner's recovery link. The demo wallets of "Same scam. Two wallets." are different: our server holds their keys, and the page says so. If an owner chooses nobody to help with a lost phone, our server's test key plays that part, and the screen says that too.
 
 ## Packages
 
-`npm audit` reports two high findings (28 December 2026). Both are about `axios`, which Stellar's own kit, `@stellar/stellar-sdk` 17.5.0, lists as a dependency. The proposed repair would install an older kit, so we did not take it. We checked whether our code can reach it: we import the kit's standard entry, which uses the browser's own `fetch`. After a build, no file in `dist` contains the `axios` package. The kit loads it only from its separate `/axios` entries, which we never import.
+`npm audit` reports two high findings (28 December 2026). Both are about `axios`, which Stellar's own kit, `@stellar/stellar-sdk` 17.5.0, lists as a dependency. The proposed repair would install an older kit, so we did not take it. We checked whether our code can reach it: we import the kit's standard entry, which uses the browser's own `fetch`. After a build, no file in `dist` contains the `axios` package. The word is there, because the kit's small replacement for it, `feaxios`, uses the same names. The kit loads it only from its separate `/axios` entries, which we never import.
 
 ## Found something?
 

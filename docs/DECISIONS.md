@@ -31,7 +31,7 @@ Made on 27 and 28 December 2026.
 | The words for "cancel" and "stop the new key" are written by the page, not the contract | The contract has no sentence for them. Both only undo something that is waiting, and move no money |
 | The recovery link stops working when the wallet gets a new owner key | The lost phone may still hold the old link |
 | "I have saved it, remove it from this phone" | A finder of an unlocked phone could otherwise copy the link |
-| The recovery person is our own test server, labelled SIMULATED | A real one needs a second person or service, which is not built |
+| The recovery person is our own test server, labelled SIMULATED | Only used if the owner chooses nobody. A trusted person or a second device can take its place since 28 December |
 | Savings and debts are spoken as "units" | Blend counts in shares, not coins. The contract does not know what a share is worth |
 | After a lost answer the fee payer never makes a second transaction | The first one may already have been counted |
 | Built contracts are kept in `deployments/wasm` | A judge can try VOW without installing Rust |
@@ -51,8 +51,8 @@ Made on 27 and 28 December 2026.
 | The helper and the owner compare 20 digits of the new key | A link could be swapped on the way |
 | One new page, "Same scam. Two wallets.", first on the welcome screen | The owner decided it on 28 December: a judge must see in the first minute what happens without VOW |
 | The VOW side of that page uses the page's own payment code, and only the finger is simulated on our server | It must show the real product, not a copy of it |
-| "Stopped. Your money is safe." needs the wallet contract's own error in Stellar's record | A payment can also fail by accident, and that proves nothing |
-| Each pair of demo wallets is used once, and four are kept ready | Nobody waits for them, and no result can be an old one |
+| On the two demo pages, "stopped" needs the wallet contract's or the price check's own error in Stellar's record | A payment can also fail by accident, and that proves nothing |
+| Each pair of demo wallets is used once, except by the same visitor in "Be the thief", and four are kept ready | Nobody waits for them, and no result can be an old one |
 | Balances after the payment come only from a Stellar server that has already seen that ledger | One that is behind would show the old money, as if nothing had happened |
 | The price check is its own contract and a second step of the same payment | The wallet contract stays unchanged, and its `run` already takes several steps |
 | The page works out the numbers of the price check from the ending itself | Then the check and the promise cannot differ |

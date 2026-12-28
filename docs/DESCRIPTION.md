@@ -135,7 +135,7 @@ With Stellar's own test tools on a computer, against the built contracts, with a
 
 **Random attacks:** 20,000 random requests were sent. 1,242 went through, and none broke the approved ending. The passkey check was on, and half of the wallets had two owners.
 
-**On Stellar's test network:** an honest payment, saving in Blend and a swap went through. Seven attacks and one swap with a halved price were refused by the wallet contract, and a swap at a tenth of the market price by the price check. In a wallet with two owners, both together paid, and each one alone was refused. Two of the attacks were on Blend's own test pool. The links are in the [README](../README.md).
+**On Stellar's test network:** an honest payment, saving in Blend and a swap went through. Seven attacks and one swap with a halved price were refused by the wallet contract, and a swap at a tenth of the market price by the price check. In a wallet with two owners, both together paid, and each one alone was refused. Two of the attacks were on Blend's own test pool. The links are in [PROOF.md](PROOF.md).
 
 **Cost:** an honest payment reserved about 8.4 million of the 400 million units of work Stellar allows.
 

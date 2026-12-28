@@ -21,7 +21,7 @@ const request = {
   f: "transfer",
   args: [
     { address: "WALLET" }, // the user's wallet. You do not need to know it
-    { address: "GD7QCEKDNR4NXZMMWOI7TTPEOB3G3VBSFRM74BKB65XPVZJKCQU3BSYU" }, // who gets the money
+    { address: "GDVFIEX7K7GX5GFBPTBA3V22GQSMTTDMGRWJ4DMZU2PTR4D2THLI32KX" }, // who gets the money
     { i128: "70000000" }, // 7 dollars
   ],
 };
