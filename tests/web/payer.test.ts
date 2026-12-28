@@ -146,6 +146,10 @@ test("two demo wallets: none ready is said, and nothing is approved for a strang
     assert.deepEqual(await ask({ id, scam: "savings", approval: entry() }, { path: "/api/rob" }), [400, "These two wallets were already used, or waited too long. Start again"]);
   }
   assert.deepEqual(await ask({}, { path: "/api/progress" }), [200, undefined]);
+  // Ten people behind one address who all wait for a minute.
+  const look = () => handle(new Request("https://wallet.example/api/progress", { method: "POST", headers: { origin: "https://wallet.example" }, body: "{}" }), env, "one office");
+  const codes = await Promise.all(Array.from({ length: 200 }, async () => (await look()).status));
+  assert.deepEqual([...new Set(codes)], [200]);
   assert.equal((await ask({}, { path: "/api/pair", origin: "https://evil.example" }))[0], 403);
 });
 

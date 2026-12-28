@@ -172,7 +172,8 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (request.headers.get("origin") !== url.origin) throw new Refused("Only for the wallet page", 403);
     const text = await request.text();
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
-    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15, "/api/redeem": 6, "/api/together": 120, "/api/pair": 5, "/api/rob": 10, "/api/progress": 60 };
+    // Several people can share one address. "progress" is asked every three seconds and costs nothing.
+    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 20, "/api/redeem": 6, "/api/together": 120, "/api/pair": 10, "/api/rob": 30, "/api/progress": 600 };
     const limit = most[url.pathname];
     if (!limit) throw new Refused("Not found", 404);
     if (tooMany(`${url.pathname} ${who}`, limit)) {

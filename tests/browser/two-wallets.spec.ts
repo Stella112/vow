@@ -177,9 +177,15 @@ test.describe("two wallets", () => {
     // The server still has a pair, but the page cannot reach Stellar.
     await page.route("https://soroban-testnet.stellar.org/**", (route) => (down ? route.abort() : route.continue()));
     await page.route("**/api/pair", (route) => route.fulfill({ json: { id: "0".repeat(64), ordinary: config.thief, vow: config.savings, pass: "0".repeat(64) } }));
+    // While it waits for wallets, one lost answer and one refusal are no reason to give up.
+    let asked = 0;
+    await page.route("**/api/progress", (route) => (++asked === 1 ? route.abort() : asked === 2 ? route.fulfill({ status: 429, json: { error: "Too many requests. Wait a minute" } })
+      : route.fulfill({ json: { ready: asked === 3 ? 0 : 1, making: true, done: 3, of: 6 } })));
     await page.goto(`${WALLET}#two-wallets`);
     await press(page, "Rob them both");
+    await expect(page.locator("main .sentence")).toHaveText("Preparing two new wallets. 3 of 6 steps are done.");
     await expect(page.getByRole("heading", { name: "That did not work" })).toBeVisible({ timeout: 90_000 });
+    expect(asked).toBe(4);
     await expect(page.locator("main")).toContainText(/Stellar (is busy or could not be reached|could not be reached).*There is no new result to show\./);
     await expect(page.getByRole("region")).toHaveCount(0);
     // An old result is only shown when asked for, and says that it is old.

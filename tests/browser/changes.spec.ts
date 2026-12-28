@@ -113,7 +113,7 @@ test("a lost phone: stopped by the old phone once, then recovered", async ({ pag
   await addPasskey(finder);
   await finder.goto(link);
   await press(finder, "Make a new key on this phone");
-  await expect(finder.getByRole("status")).toHaveText("This recovery link is not right");
+  await expect(finder.getByRole("status")).toHaveText("This recovery link is not right.");
   await page.route(config.rpc, async (r) => { await new Promise((d) => setTimeout(d, 1500)); await r.continue(); });
   await page.reload();
   await press(page, "Lost phone");

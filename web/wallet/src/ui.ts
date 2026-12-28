@@ -143,5 +143,6 @@ export function show(title: string, ...children: Child[]) {
 export const why = (error: unknown) => {
   const e = error as Error;
   if (e.name === "NotAllowedError") return "The finger or face check was cancelled. Nothing was approved.";
-  return e.message || "Something went wrong. Nothing was approved.";
+  const text = e.message || "Something went wrong. Nothing was approved.";
+  return /[.?!]$/.test(text) ? text : `${text}.`;
 };

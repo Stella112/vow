@@ -7,6 +7,15 @@ const MONTHS = "January February March April May June July August September Octo
 const today = () => { const d = new Date(); return `Today, ${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 const short = (page: Page) => page.locator("p.sentence");
 
+/** By keyboard only: Tab until the button is reached, then Enter. */
+async function byKey(page: Page, name: string) {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.waitFor();
+  for (let i = 0; i < 40 && !(await button.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
 async function approveIt(page: Page, end = "Paid") {
   await press(page, end === "Paid" ? "Approve this ending" : "Approve this ending anyway");
   await heading(page, end);
@@ -43,7 +52,8 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
   await heading(page, "How this will end");
   await approveIt(page);
 
-  await press(page, "Read my day");
+  // From here to the end of this screen without a mouse.
+  await byKey(page, "Read my day");
   await heading(page, "Reading your days");
   await accessible(page);
   await heading(page, today());
@@ -81,28 +91,29 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
   }
   console.log("HORIZON", JSON.stringify(sums));
   expect(sums.VUSD).toBe(500 - 200 - 50 - 20);
-  expect(sums.lumens!.toFixed(2)).toBe(Number(/You have ([\d.]+) lumens/.exec(text!)![1]).toFixed(2));
+  // The page cuts after two digits and never rounds up, so that it does not say more than there is.
+  expect(Number(sums.lumens!.toFixed(7).slice(0, -5))).toBe(Number(/You have ([\d.]+) lumens/.exec(text!)![1]));
 
   // Hearing it: whole, one by one, again, slower.
-  await press(page, "Hear this day");
+  await byKey(page, "Hear this day");
   expect(await last()).toBe(`0.95 ${today()}. ${text}`);
-  await press(page, "Tell me each one");
+  await byKey(page, "Tell me each one");
   expect(await last()).toMatch(/^0\.95 1 of 5\. At .* you received 500 dollars, newly made\.$/);
-  await press(page, "Next");
-  await press(page, "Repeat");
+  await byKey(page, "Next");
+  await byKey(page, "Repeat");
   expect(await last()).toMatch(/^0\.95 2 of 5\. /);
-  await press(page, "Slower");
+  await byKey(page, "Slower");
   expect(await last()).toMatch(/^0\.70 2 of 5\. /);
-  await press(page, "Normal speed");
-  await press(page, "Stop talking");
+  await byKey(page, "Normal speed");
+  await byKey(page, "Stop talking");
 
   // Yesterday, before this wallet was made.
-  await press(page, "Yesterday");
+  await byKey(page, "Yesterday");
   await expect(short(page)).toHaveText("No money moved. At the end of that day your wallet was empty.");
-  await press(page, "Choose a day");
+  await byKey(page, "Choose a day");
   await accessible(page);
   await expect(page.getByRole("main").getByRole("button")).toHaveCount(8); // 7 days, and back
-  await press(page, today());
+  await byKey(page, today());
   await heading(page, today());
 
   // Only in my earphones: nothing about the day may be on the screen.

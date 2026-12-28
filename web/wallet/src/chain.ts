@@ -448,12 +448,21 @@ export const settled = (hash: string) => patiently(async () => {
 export interface Pair { id: string; ordinary: string; vow: string; pass: string }
 /** Waits for a pair if none is ready. `tell` hears how far our server really is. */
 export async function takePair(tell: (done: number, of: number) => void, wanted: () => boolean): Promise<Pair> {
-  for (const end = performance.now() + 120_000; performance.now() < end && wanted(); await new Promise((r) => setTimeout(r, 3_000))) {
-    const { ready, making, done, of } = (await payer("progress", {})) as unknown as { ready: number; making: boolean; done: number; of: number };
-    if (ready || !making) break;
-    tell(done, of);
+  let lost = 0;
+  for (const end = performance.now() + 120_000; wanted(); await new Promise((r) => setTimeout(r, 3_000))) {
+    let quick = true;
+    try {
+      const { ready, making, done, of } = (await payer("progress", {})) as unknown as { ready: number; making: boolean; done: number; of: number };
+      quick = ready > 0;
+      if (ready || !making || performance.now() > end) return (await payer("pair", {})) as unknown as Pair;
+      lost = 0;
+      tell(done, of);
+    } catch (error) {
+      // One lost answer is no reason to give up, and neither is somebody who was quicker.
+      if (++lost === 3 || !quick) throw error;
+    }
   }
-  return (await payer("pair", {})) as unknown as Pair;
+  throw new Error("You stopped watching. Nothing was sent.");
 }
 
 /** The VOW wallet's SIMULATED finger answers for this approval, if our server finds it on its list.

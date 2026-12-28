@@ -158,7 +158,7 @@ The price check (`npm run fair`), the recovery by two of three helpers (`npm run
 | Previa: a daily limit kept by the contract | its README, https://github.com/Expat-Q/Previa, read on 28 December 2026 |
 | Vanguard and TechCabal, as linked in the README | both sites answer 403 to programs. A person should open them before the submission |
 | Package versions in BUILD_PROMPT section 6 are the latest | npm registry and crates.io index |
-| The times on our screens and in the README | measured on 28 December on a computer in Nigeria, against testnet: "Rob them both" with prepared wallets 23 to 27 seconds (5 runs of the final code), a new wallet 13 and 14 seconds, "Be the thief" 15 and 25 seconds, `npm run demo` 513 seconds. Right after the server starts, "Rob them both" took 59 seconds, because it had to make the wallets first |
+| The times on our screens and in the README | measured on 28 December on our own computer, 0.28 seconds away from Stellar's test server: "Rob them both" with prepared wallets 23 to 27 seconds (5 runs), a new wallet 13 and 14 seconds, "Be the thief" 15 and 25 seconds, `npm run demo` 513 seconds. Right after the server starts, "Rob them both" took 59 seconds, because it had to make the wallets first |
 | Hackathon rules page | UNKNOWN. The site refuses automated reading (HTTP 405) |
 | `npm audit` reports `axios`, used by the Stellar SDK, as high severity | Our script imports the SDK's standard build, not its separate axios build. Check again before release |
 | Cloudflare free plan: 10 ms of CPU for each request, 1 second to start, 50 outside calls | https://developers.cloudflare.com/workers/platform/limits/ |
