@@ -25,12 +25,12 @@ A spending limit says how much may leave. VOW says how it must end.
 
 **The payment worked. The loan is still there.** A wallet borrowed 100 lumens from Blend's own test pool and paid 100 back. In that minute the loan had grown.
 
-| What was approved | Paying 100 back |
+| What was approved | What happened |
 |---|---|
-| Only a spending limit | [paid](https://stellar.expert/explorer/testnet/tx/97c04814e2b511580d46305713bfedf3da3035b07b941308a1035f9e3e68ad46), and 0.0003484 lumens were still owed, which keep growing |
-| "The loan ends at 0" | [refused](https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f), nothing moved |
-| "The loan ends at 0", sending a little more | [paid](https://stellar.expert/explorer/testnet/tx/3c9115b3a85ea244c7234889a93a2658780976424c18d92444316236ef2d19b6), the debt is 0, and Blend gave the rest back |
-| The same, but the request also sends the savings to a thief | [refused](https://stellar.expert/explorer/testnet/tx/5129591199c9946d36ebb245dc73b467868910156eefc114b82c521e3344d002) |
+| Pay 100 back, with only a spending limit | [paid](https://stellar.expert/explorer/testnet/tx/92d93f43e63a1e9bbc0d2dc547ec1895bb32631c85cf960d0e19d293f50e3d50), and 0.0005572 lumens were still owed, which keep growing |
+| Pay 100 back, "the loan ends at 0" | [refused](https://stellar.expert/explorer/testnet/tx/d28ca91a274d47c94c5dbade6d9314872811dc985d4364dedc46821234d915b9), nothing moved |
+| Pay a little more, "the loan ends at 0" | [paid](https://stellar.expert/explorer/testnet/tx/7d7fb5a93f2515215351825a216a37823b8c93f352562f773a634b2d7ea61e1b), the debt is 0, and Blend gave the rest back |
+| The same, but the request also sends savings to a thief | [refused](https://stellar.expert/explorer/testnet/tx/24aa76c6906b47fc833df5850b16e37bcfe186a1c63f4a75c8282cec2037c83c) |
 
 **[Run the first two yourself](https://vow-wallet.duckdns.org/#loan)**, for real, with one press. [Agent Card](https://github.com/402md/agentcard) is a good example of a spending limit on Stellar: an AI agent pays with a card that has a daily cap and a most per payment.
 
@@ -125,7 +125,7 @@ We sent these attacks **on purpose**. An ordinary wallet stops at a failed pract
 | The shop borrows in the owner's name | [refused, 704](https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67) |
 | Salary lands after the yes, and a hidden step takes it | [refused, 719](https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0) |
 | A swap for a tenth of the market price | [refused, 801, by the price check](https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb) |
-| A loan paid back with too little, approved as "the loan ends at 0" | [refused, 704](https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f) |
+| A loan paid back with too little, approved as "the loan ends at 0" | [refused, 704](https://stellar.expert/explorer/testnet/tx/d28ca91a274d47c94c5dbade6d9314872811dc985d4364dedc46821234d915b9) |
 | The shop's code changes after the yes | [refused, 707](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
 
 All proofs, with real Blend, moving prices, names, a lost phone, two owners and **the contract addresses**, are in [docs/PROOF.md](docs/PROOF.md). The wallet used above is [`CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ`](https://stellar.expert/explorer/testnet/contract/CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ).

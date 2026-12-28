@@ -1,9 +1,9 @@
 {
   "network": "Stellar testnet",
-  "when": "2026-12-28T20:39:09.329Z",
+  "when": "2026-12-28T21:19:40.687Z",
   "passkey": "SIMULATED by a software key",
   "contracts": {
-    "wallet": "CAGRZA5JLQZMWHOZIM5UHRPVAGAJFFQEEJ6ZZEAXTYG64Z2T5TSBYR5T",
+    "wallet": "CAS6PDWRZ6LTHG3SUJ6VTPK3OMDLJAWYJDJ25E2EGB24RZUVXBKLNOYG",
     "blend_reader": "CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF",
     "blend_pool": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
     "lumens": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
@@ -12,7 +12,7 @@
     {
       "name": "Honest: save 150 lumens in Blend",
       "result": "WENT THROUGH",
-      "sentence": "You pay at most 150 lumens and keep at least 50. Your savings number 1000 in Blend end at 41.3169769 units or more, and fall by at most 0 units. Nothing else changes.",
+      "sentence": "You pay at most 150 lumens and keep at least 50. Your savings number 1000 in Blend end at 41.3115596 units or more, and fall by at most 0 units. Nothing else changes.",
       "before": {
         "inHand": "2000000000",
         "savedShares": "0",
@@ -22,46 +22,46 @@
       },
       "after": {
         "inHand": "500000000",
-        "savedShares": "417342839",
+        "savedShares": "417288118",
         "debtShares": "0",
         "owed": "0",
         "thiefHas": "99989413736"
       },
       "cost": {
-        "work": 13203108,
+        "work": 13050950,
         "readBytes": 0,
         "writeBytes": 1300,
         "transactionBytes": 4468,
-        "feePaidStroops": "730264"
+        "feePaidStroops": "724425"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/2e9d85e8f2c55cdba8b4aff5300cccace9ff02131d74da38b2420a1b1ebdee7e"
+      "link": "https://stellar.expert/explorer/testnet/tx/6878298d15dce08c2a6bff7d1af384fb91545559256db76dc1aa4d6822800f25"
     },
     {
       "name": "Honest: borrow 100 lumens",
       "result": "WENT THROUGH",
-      "sentence": "You pay at most 0 lumens and keep at least 150. Your debt number 0 in Blend ends at 19.5495072 units or less, and rises by at most 19.5495072 units. Nothing else changes.",
+      "sentence": "You pay at most 0 lumens and keep at least 150. Your debt number 0 in Blend ends at 19.546421 units or less, and rises by at most 19.546421 units. Nothing else changes.",
       "before": {
         "inHand": "500000000",
-        "savedShares": "417342839",
+        "savedShares": "417288118",
         "debtShares": "0",
         "owed": "0",
         "thiefHas": "99989413736"
       },
       "after": {
         "inHand": "1500000000",
-        "savedShares": "417342839",
-        "debtShares": "195494868",
-        "owed": "1000000353",
+        "savedShares": "417288118",
+        "debtShares": "195464006",
+        "owed": "1000000351",
         "thiefHas": "99989413736"
       },
       "cost": {
-        "work": 14577880,
+        "work": 14421200,
         "readBytes": 0,
         "writeBytes": 1328,
         "transactionBytes": 4108,
-        "feePaidStroops": "119967"
+        "feePaidStroops": "118017"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/eb8ec92a7073d9c57cb6a4ab9c349119fc46f7ff4ec61a36a2dbcee8ba416e1c"
+      "link": "https://stellar.expert/explorer/testnet/tx/ce81581269bcfaed1ce9f41dce979bf48e02703edbec630ec64e70323197eeff"
     },
     {
       "name": "Pay back 100, approved as \"the loan ends at 0\"",
@@ -69,93 +69,120 @@
       "sentence": "You pay at most 100 lumens and keep at least 50. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
       "before": {
         "inHand": "1500000000",
-        "savedShares": "417342839",
-        "debtShares": "195494868",
-        "owed": "1000000700",
+        "savedShares": "417288118",
+        "debtShares": "195464006",
+        "owed": "1000004872",
         "thiefHas": "99989413736"
       },
       "after": {
         "inHand": "1500000000",
-        "savedShares": "417342839",
-        "debtShares": "195494868",
-        "owed": "1000002439",
+        "savedShares": "417288118",
+        "debtShares": "195464006",
+        "owed": "1000006611",
         "thiefHas": "99989413736"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f"
+      "link": "https://stellar.expert/explorer/testnet/tx/d28ca91a274d47c94c5dbade6d9314872811dc985d4364dedc46821234d915b9"
     },
     {
-      "name": "Pay back 100, approved only as a spending limit",
-      "result": "WENT THROUGH",
-      "sentence": "You pay at most 100 lumens and keep at least 50. Nothing else changes.",
-      "before": {
-        "inHand": "1500000000",
-        "savedShares": "417342839",
-        "debtShares": "195494868",
-        "owed": "1000002787",
-        "thiefHas": "99989413736"
-      },
-      "after": {
-        "inHand": "500000000",
-        "savedShares": "417342839",
-        "debtShares": "681",
-        "owed": "3484",
-        "thiefHas": "99989413736"
-      },
-      "cost": {
-        "work": 13175609,
-        "readBytes": 0,
-        "writeBytes": 1328,
-        "transactionBytes": 4124,
-        "feePaidStroops": "44814"
-      },
-      "link": "https://stellar.expert/explorer/testnet/tx/97c04814e2b511580d46305713bfedf3da3035b07b941308a1035f9e3e68ad46"
-    },
-    {
-      "name": "Close the loan, but the page also sends the savings to a thief",
+      "name": "Close the loan, but the request also sends the savings to a thief",
       "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
-      "sentence": "You pay at most 0.01 lumens and keep at least 49.99. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
+      "sentence": "You pay at most 100.11 lumens and keep at least 49.89. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
       "before": {
-        "inHand": "500000000",
-        "savedShares": "417342839",
-        "debtShares": "681",
-        "owed": "3484",
+        "inHand": "1500000000",
+        "savedShares": "417288118",
+        "debtShares": "195464006",
+        "owed": "1000007306",
         "thiefHas": "99989413736"
       },
       "after": {
-        "inHand": "500000000",
-        "savedShares": "417342839",
-        "debtShares": "681",
-        "owed": "3484",
+        "inHand": "1500000000",
+        "savedShares": "417288118",
+        "debtShares": "195464006",
+        "owed": "1000009393",
         "thiefHas": "99989413736"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/5129591199c9946d36ebb245dc73b467868910156eefc114b82c521e3344d002"
+      "link": "https://stellar.expert/explorer/testnet/tx/24aa76c6906b47fc833df5850b16e37bcfe186a1c63f4a75c8282cec2037c83c"
     },
     {
       "name": "Close the loan, approved as \"the loan ends at 0\"",
       "result": "WENT THROUGH",
-      "sentence": "You pay at most 0.01 lumens and keep at least 49.99. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
+      "sentence": "You pay at most 100.11 lumens and keep at least 49.89. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
       "before": {
-        "inHand": "500000000",
-        "savedShares": "417342839",
-        "debtShares": "681",
-        "owed": "3484",
+        "inHand": "1500000000",
+        "savedShares": "417288118",
+        "debtShares": "195464006",
+        "owed": "1000009741",
         "thiefHas": "99989413736"
       },
       "after": {
-        "inHand": "499996516",
-        "savedShares": "417342839",
+        "inHand": "499989564",
+        "savedShares": "417288118",
         "debtShares": "0",
         "owed": "0",
         "thiefHas": "99989413736"
       },
       "cost": {
-        "work": 13461881,
+        "work": 13469631,
         "readBytes": 0,
         "writeBytes": 1300,
         "transactionBytes": 4468,
-        "feePaidStroops": "46087"
+        "feePaidStroops": "45965"
       },
-      "link": "https://stellar.expert/explorer/testnet/tx/3c9115b3a85ea244c7234889a93a2658780976424c18d92444316236ef2d19b6"
+      "link": "https://stellar.expert/explorer/testnet/tx/7d7fb5a93f2515215351825a216a37823b8c93f352562f773a634b2d7ea61e1b"
+    },
+    {
+      "name": "Honest: borrow 100 lumens again",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 0 lumens and keep at least 149.9989564. Your debt number 0 in Blend ends at 19.5461763 units or less, and rises by at most 19.5461763 units. Nothing else changes.",
+      "before": {
+        "inHand": "499989564",
+        "savedShares": "417288118",
+        "debtShares": "0",
+        "owed": "0",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "1499989564",
+        "savedShares": "417288118",
+        "debtShares": "195461559",
+        "owed": "1000000352",
+        "thiefHas": "99989413736"
+      },
+      "cost": {
+        "work": 14575825,
+        "readBytes": 0,
+        "writeBytes": 1328,
+        "transactionBytes": 4108,
+        "feePaidStroops": "119336"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/daea10f1efe3f88d8636a9b6069df81a404bb42db6753de4548d675312848882"
+    },
+    {
+      "name": "Pay back 100, approved only as a spending limit",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 100 lumens and keep at least 49.9989564. Nothing else changes.",
+      "before": {
+        "inHand": "1499989564",
+        "savedShares": "417288118",
+        "debtShares": "195461559",
+        "owed": "1000004872",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "499989564",
+        "savedShares": "417288118",
+        "debtShares": "1089",
+        "owed": "5572",
+        "thiefHas": "99989413736"
+      },
+      "cost": {
+        "work": 13173071,
+        "readBytes": 0,
+        "writeBytes": 1328,
+        "transactionBytes": 4124,
+        "feePaidStroops": "44689"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/92d93f43e63a1e9bbc0d2dc547ec1895bb32631c85cf960d0e19d293f50e3d50"
     }
   ]
 }

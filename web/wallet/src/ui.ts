@@ -106,7 +106,8 @@ export function announce(text: string, secret = false) {
   status.textContent = "";
   if (!secret) readSoon(text, false);
   // Words that are already on the screen are only for screen readers, so nobody sees them twice.
-  status.classList.toggle("unseen", secret || letters(main.textContent!).includes(letters(text)));
+  const here = letters(main.textContent!);
+  status.classList.toggle("unseen", secret || text.split(/(?<=[.!?]) /).every((sentence) => here.includes(letters(sentence))));
   // A change after the screen has settled is read out by VoiceOver and TalkBack.
   setTimeout(() => (status.textContent = text), 150);
 }

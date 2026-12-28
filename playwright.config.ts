@@ -6,7 +6,8 @@ const online = process.env.VOW_WALLET_URL;
 
 export default defineConfig({
   testDir: "tests/browser",
-  timeout: 150_000,
+  // Real payments. On a slow line each answer of Stellar takes most of a second, and some tests ask hundreds of times.
+  timeout: 240_000,
   expect: { timeout: 45_000 },
   fullyParallel: true,
   workers: 3,

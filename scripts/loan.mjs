@@ -72,24 +72,33 @@ async function refused(name, step, end, loose) {
 const { data } = await read(k.deployer, POOL, "get_reserve", [addr(XLM)]);
 await honest("Honest: save 150 lumens in Blend", submit([[SUPPLY, 150n * U]], gives(150n * U)), ending(50n * U, 150n * U, [[COLLATERAL, false, ((150n * U * RATE) / data.b_rate) * 99n / 100n, 0n]]));
 const LOANED = 100n * U;
-const most = up(LOANED * RATE, await rate());
-await honest("Honest: borrow 100 lumens", submit([[BORROW, LOANED]]), ending(150n * U, 0n, [[LOAN, true, most, most]]));
-
-say("2. The owner pays back exactly what was borrowed. Interest has been added since");
+const borrow = async (name) => {
+  const [{ inHand }, most] = [await see(), up(LOANED * RATE, await rate())];
+  await honest(name, submit([[BORROW, LOANED]]), ending(BigInt(inHand) + LOANED, 0n, [[LOAN, true, most, most]]));
+  say("   Waiting a minute, so that interest is added");
+  await new Promise((r) => setTimeout(r, 60_000));
+  return BigInt(inHand) + LOANED;
+};
+let inHand = await borrow("Honest: borrow 100 lumens");
+const atZero = (n) => ending(inHand - n, n, [[LOAN, true, 0n, 0n]]);
 const exact = submit([[REPAY, LOANED]], gives(LOANED));
-const atZero = (inHand, n) => ending(inHand - n, n, [[LOAN, true, 0n, 0n]]);
-await refused('Pay back 100, approved as "the loan ends at 0"', exact, atZero(150n * U, LOANED), ending(0n, HUGE));
-const left = await honest("Pay back 100, approved only as a spending limit", exact, ending(150n * U - LOANED, LOANED));
-if (BigInt(left.after.debtShares) === 0n) throw new Error("Nothing was left of the loan, so this run shows nothing");
 
-say("3. Closing the loan: a little more than is owed, and Blend gives the rest back");
+say("2. The owner pays back what was borrowed. The ending says that the loan ends at 0");
+await refused('Pay back 100, approved as "the loan ends at 0"', exact, atZero(LOANED), ending(0n, HUGE));
+
+say("3. A little more than is owed. Blend gives the rest back");
 const cent = U / 100n;
-const inHand = BigInt(left.after.inHand);
-const closing = (BigInt(left.after.owed) / cent + 1n) * cent;
-await refused("Close the loan, but the page also sends the savings to a thief", submit([[REPAY, closing], [WITHDRAW, 100n * U]], gives(closing), thief), atZero(inHand, closing), ending(0n, HUGE, [[COLLATERAL, false, 0n, HUGE]]));
-const closed = await honest('Close the loan, approved as "the loan ends at 0"', submit([[REPAY, closing]], gives(closing)), atZero(inHand, closing));
+const { owed } = await see();
+const closing = (BigInt(owed) * 1001n / 1000n / cent + 1n) * cent; // the same as `toClose` in the page
+await refused("Close the loan, but the request also sends the savings to a thief", submit([[REPAY, closing], [WITHDRAW, 50n * U]], gives(closing), thief), atZero(closing), ending(0n, HUGE, [[COLLATERAL, false, 0n, HUGE]]));
+const closed = await honest('Close the loan, approved as "the loan ends at 0"', submit([[REPAY, closing]], gives(closing)), atZero(closing));
 if (closed.after.debtShares !== "0") throw new Error("The loan is still open");
 console.log(`It cost ${inHand - BigInt(closed.after.inHand)} of the ${closing} that were sent (7 decimals).`);
+
+say("4. The same loan again, and the same payment of 100, approved only as a spending limit");
+inHand = await borrow("Honest: borrow 100 lumens again");
+const left = await honest("Pay back 100, approved only as a spending limit", exact, ending(inHand - LOANED, LOANED));
+if (BigInt(left.after.debtShares) === 0n) throw new Error("Nothing was left of the loan, so this run shows nothing");
 
 writeFileSync("deployments/loan.json", JSON.stringify({
   network: "Stellar testnet", when: new Date().toISOString(), passkey: "SIMULATED by a software key",

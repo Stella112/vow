@@ -1,6 +1,9 @@
-# VOW: pay with your eyes closed
+# VOW
 
-**In one line:** VOW is a talking wallet. You hear how a payment will end, you approve that ending, and if the result breaks it, the payment is cancelled.
+**Pay with your eyes closed.**<br>
+**You approve how it ends.**
+
+**In one line:** VOW is a talking wallet. You hear how a payment will end, you approve that ending, and anything else is cancelled.
 
 **Where it stands:** it works on Stellar's test network, online at https://vow-wallet.duckdns.org. All tests so far used a simulated passkey. No real phone test, real screen reader test or blind person's test has been recorded yet. Test money only. Not audited.
 
@@ -13,7 +16,9 @@ People approve payments they cannot see or understand.
 - **Crypto users** press approve on code they cannot read.
 - **Companies** do too. On 1 April 2026, attackers took about $285 million from Drift after its approvers signed requests that looked routine but carried hidden permissions ([TRM Labs](https://www.trmlabs.com/es/resources/blog/north-korean-hackers-attack-drift-protocol-in-285-million-heist)).
 
-**Why it is still not fixed:** most wallets show a warning or a preview. A preview is only a guess. It does not stop the payment if something different happens.
+**Why it is still not fixed:** many wallets show a warning or a preview. A preview is only a guess. It does not stop the payment if something different happens.
+
+**A spending limit is not enough either.** It says how much may leave. VOW says how it must end. You borrow 100 and pay 100 back, but the loan has grown a little. With a limit the payment works, and the loan is still there. With "the loan ends at 0" that payment is cancelled, and VOW offers the right amount.
 
 ## The solution
 
@@ -54,21 +59,24 @@ If the shop secretly tries to empty her savings, the ending is different. Everyt
 | Scam shop | Lets a judge pick a trick and try to steal |
 | Demo swap | Swaps dollars for lumens at the market's price |
 | Price check | Undoes a swap that is much worse than the market, from two price feeds |
+| Receipt | After each payment: what you approved, next to what happened, read from Stellar |
+| File for developers | `web/kit/ending.ts`: says how a payment must end. Our own page uses it |
 | Family recovery | Two of three helpers must sign to ask for a new key. A contract and a proof, without pages yet |
+| Link for assistants | An AI assistant can ask for a payment with a link. It can never approve one |
 | Fee payer | Pays the network fee, so the user needs no XLM |
 
 ## Screens
 
 1. **Welcome:** create the wallet with a finger or face. No secret words to write down.
-2. **Home:** hear your balance. It can be hidden, or played only after you say your earphones are in. VOW cannot check the earphones itself.
+2. **Home:** your balance, any warning, and four choices.
+   - **Pay:** a person, or one of the demo shops.
+   - **Read my day:** what came in, what went out and what was stopped. It says so if something could not be read.
+   - **Savings and loans:** save, borrow, **pay back some** and **close my loan** in Blend's own test pool. Swap dollars for lumens at a price that two feeds check.
+   - **People and apps:** add a name or an app, and hear it before it counts. You are warned if a name sounds like one you already know. A lost phone and a hidden balance are here too.
 3. **Request:** hear the ending. Buttons for approve, cancel and repeat.
-4. **Result:** "Paid" or "Stopped", with a link to the Stellar record.
-5. **People and apps:** add a name or an app, and hear it before it counts. You are warned if a name sounds like one you already know.
-6. **Lost phone:** a trusted person or your own second device asks for a new key.
-7. **Share a wallet:** two phones, one wallet. The second phone checks the whole request again before it speaks it.
-8. **Swap** and **Blend savings:** the same hear, approve and check. Blend savings earn interest, and the screen says how much they have grown.
-9. **Read my day:** hear what came in, what went out and what was stopped. It says so if something could not be read.
-10. **Same scam. Two wallets.** and **Be the thief:** no wallet needed. See one scam hit two wallets, or write your own attack.
+4. **Result:** "Paid" or "Stopped", the receipt, and a link to the Stellar record.
+5. **Share a wallet:** two phones, one wallet. The second phone checks the whole request again before it speaks it.
+6. **Three pages for judges, no wallet needed:** "Same scam. Two wallets.", "Be the thief", and "The payment worked. The loan is still there."
 
 All screens have big touch areas, large text and strong contrast, and are built for VoiceOver and TalkBack. **Read everything to me** is for people who see the screen but do not read: it speaks every screen, and the first press on a button only says what the button does.
 
@@ -130,6 +138,7 @@ With Stellar's own test tools on a computer, against the built contracts, with a
 | One owner approves twice | Refused |
 | The second owner approves a different ending | Refused |
 | Both owners approve | Went through |
+| A loan paid back with too little, approved as "ends at 0", on the test network | Refused |
 | Honest payment | Went through |
 | Owner takes out her own savings | Went through |
 
@@ -146,6 +155,7 @@ With Stellar's own test tools on a computer, against the built contracts, with a
 | Website lies about the payment | The contract writes the sentence | Works on the test network |
 | Savings kept in other apps | Reader contract checks them | Works on the test network, with real Blend |
 | Unknown app | Refused | Tested |
+| A loan looks paid but is not | The ending says "0", or the payment is cancelled | Works on the test network, with real Blend |
 | Prices move during a swap | The ending says "at least" | Works on the test network |
 | A shop offers a terrible price | Two price feeds are asked, and the swap is undone | Works on the test network |
 | One dishonest helper | Two of three helpers must sign | Contract and proof on the test network, no pages |
@@ -171,6 +181,8 @@ With Stellar's own test tools on a computer, against the built contracts, with a
 
 ## Who else is close
 
+- [Agent Card](https://github.com/402md/agentcard): a spending limit for AI agents on Stellar. It says how much may leave. VOW says how it must end.
+- [Dialtone](https://github.com/edycutjong/dialtone): lets an older parent pay by talking, and makes every new payee wait. VOW checks how each payment ends.
 - [Truepane](https://github.com/enzoblain/Truepane): checks the payee and amount shown in the browser's payment box. VOW also covers swaps, savings and loans, and speaks.
 - [Leash by scottof](https://github.com/scottof/leash): checks the result for an AI agent looking after a loan. VOW is for people paying.
 - [Previa](https://github.com/Expat-Q/Previa): screens payments made by AI agents.

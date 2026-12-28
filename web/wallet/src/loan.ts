@@ -112,7 +112,7 @@ async function results(limit: Try, closes: Try, back: Back) {
   });
   const more = await recorded();
   const here = show(shown ? TITLE : "Here is what happened",
-    el("p", {}, `Both times the wallet paid ${amount(BORROWED)} lumens back. Only the approved ending was different.`),
+    el("p", {}, `Both times it was the same payment: ${amount(BORROWED)} lumens back to Blend. Only the approved ending was different.`),
     el("div", { className: "two" }, card("Only a spending limit", limit, "Stellar record of the spending limit (new tab)"), card("The loan ends at 0", closes, "Stellar record of the ending (new tab)")),
     receipts,
     button("Hear this", () => talk(text)),

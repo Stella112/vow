@@ -16,13 +16,13 @@ Real Blend, its own test pool, on 28 December 2026. The passkey is SIMULATED by 
 
 | What was done | What was approved | Result |
 |---|---|---|
-| Saved 150 lumens, then borrowed 100 | the savings do not fall, the debt rises by the loan and no more | went through: [2e9d85e8](https://stellar.expert/explorer/testnet/tx/2e9d85e8f2c55cdba8b4aff5300cccace9ff02131d74da38b2420a1b1ebdee7e), [eb8ec92a](https://stellar.expert/explorer/testnet/tx/eb8ec92a7073d9c57cb6a4ab9c349119fc46f7ff4ec61a36a2dbcee8ba416e1c) |
-| Paid back 100 | "the loan ends at 0" | refused with 704. The debt would have been 0.0000341 units. Nothing moved: [fe6498d0](https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f) |
-| Paid back 100 | only a spending limit | paid. 0.0003484 lumens were still owed: [97c04814](https://stellar.expert/explorer/testnet/tx/97c04814e2b511580d46305713bfedf3da3035b07b941308a1035f9e3e68ad46) |
-| Sent 0.01 more, and tried to send 100 lumens of the savings to a thief | "the loan ends at 0" | refused with 704, savings unchanged: [51295911](https://stellar.expert/explorer/testnet/tx/5129591199c9946d36ebb245dc73b467868910156eefc114b82c521e3344d002) |
-| Sent 0.01 more | "the loan ends at 0" | paid. The debt is exactly 0. Blend gave the rest back, so it cost 0.0003484 lumens: [3c9115b3](https://stellar.expert/explorer/testnet/tx/3c9115b3a85ea244c7234889a93a2658780976424c18d92444316236ef2d19b6) |
+| Saved 150 lumens, then borrowed 100 | the savings end at 99 percent or more of what was put in, the debt rises by the loan and no more | went through: [6878298d](https://stellar.expert/explorer/testnet/tx/6878298d15dce08c2a6bff7d1af384fb91545559256db76dc1aa4d6822800f25), [ce815812](https://stellar.expert/explorer/testnet/tx/ce81581269bcfaed1ce9f41dce979bf48e02703edbec630ec64e70323197eeff) |
+| Paid back 100 | "the loan ends at 0" | refused with 704, nothing moved: [d28ca91a](https://stellar.expert/explorer/testnet/tx/d28ca91a274d47c94c5dbade6d9314872811dc985d4364dedc46821234d915b9) |
+| Sent a little more than the debt, and tried to send 50 lumens of the savings to a thief | "the loan ends at 0" | refused with 704, savings unchanged: [24aa76c6](https://stellar.expert/explorer/testnet/tx/24aa76c6906b47fc833df5850b16e37bcfe186a1c63f4a75c8282cec2037c83c) |
+| Sent a little more than the debt | "the loan ends at 0" | paid. The debt is exactly 0. Blend gave the rest back, so it cost 100.0010436 lumens: [7d7fb5a9](https://stellar.expert/explorer/testnet/tx/7d7fb5a93f2515215351825a216a37823b8c93f352562f773a634b2d7ea61e1b) |
+| Borrowed 100 again and paid back 100 | only a spending limit | paid. 0.0005572 lumens were still owed: [daea10f1](https://stellar.expert/explorer/testnet/tx/daea10f1efe3f88d8636a9b6069df81a404bb42db6753de4548d675312848882), [92d93f43](https://stellar.expert/explorer/testnet/tx/92d93f43e63a1e9bbc0d2dc547ec1895bb32631c85cf960d0e19d293f50e3d50) |
 
-Wallet: [`CAGRZA5JLQZMWHOZIM5UHRPVAGAJFFQEEJ6ZZEAXTYG64Z2T5TSBYR5T`](https://stellar.expert/explorer/testnet/contract/CAGRZA5JLQZMWHOZIM5UHRPVAGAJFFQEEJ6ZZEAXTYG64Z2T5TSBYR5T).
+Wallet: [`CAS6PDWRZ6LTHG3SUJ6VTPK3OMDLJAWYJDJ25E2EGB24RZUVXBKLNOYG`](https://stellar.expert/explorer/testnet/contract/CAS6PDWRZ6LTHG3SUJ6VTPK3OMDLJAWYJDJ25E2EGB24RZUVXBKLNOYG).
 
 ## One payment and seven attacks
 

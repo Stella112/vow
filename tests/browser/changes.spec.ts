@@ -63,7 +63,6 @@ test("a person gets a name after the wait, and is paid by name", async ({ page }
 });
 
 test("a lost phone: stopped by the old phone once, then recovered", async ({ page, browser }) => {
-  test.setTimeout(240_000); // three waits of 20 seconds, and a slow connection at the end
   await newWallet(page, QUICK);
   await press(page, "People and apps", "Lost phone");
   await expect(page.locator("main")).toContainText("Simulated: in this demo");
