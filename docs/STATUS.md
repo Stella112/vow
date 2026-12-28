@@ -15,7 +15,7 @@
 | People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC. The passkey is SIMULATED, and so is the recovery person if the owner chooses none |
 | Shop pages and fee payer | WORKS ON TESTNET, online and on this PC |
 | README, submission text, video script | WRITTEN |
-| Clean folder, following only the README | WORKS ON TESTNET, with a SIMULATED passkey, in 4 minutes |
+| Clean folder, following only the README | WORKS ON TESTNET, with a SIMULATED passkey, in 6 minutes |
 | Online address | WORKS ON TESTNET, with a SIMULATED passkey. On the owner's shared server, limited to 250 MB of memory |
 | Real passkey, real device, real screen reader, video | PLANNED |
 

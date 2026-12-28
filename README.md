@@ -23,9 +23,9 @@ npm ci
 npm run demo
 ```
 
-It took 4 minutes in our clean-folder test, and most of that is waiting for the test network. The next time, `npm start` is enough.
+It took 6 minutes in our clean-folder test, and most of that is waiting for the test network. The next time, `npm start` is enough.
 
-`npm run demo` makes its own throwaway test keys in a git-ignored `.env`, puts its own copy of everything on Stellar's test network, and repeats the honest payment and the five attacks. It replaces the addresses in `deployments/testnet.json` and `shared/config.json` with its own.
+`npm run demo` makes its own throwaway test keys in a git-ignored `.env`, puts its own copy of everything on Stellar's test network, and repeats the honest payment, the five attacks and the three swaps. It replaces the addresses in `deployments/testnet.json`, `deployments/swap.json` and `shared/config.json` with its own.
 
 Then open **http://localhost:5173**. Use exactly `localhost`, because passkeys belong to one site name.
 
