@@ -1,17 +1,17 @@
 # Status, 28 December 2026
 
-**Online** at [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), code at [github.com/Stella112/vow](https://github.com/Stella112/vow). Everything marked "not online yet" is finished on the branch `polish` and waits for the owner's yes.
+**Online** at [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), code at [github.com/Stella112/vow](https://github.com/Stella112/vow). All the pages below are online since 28 December 2026.
 
 | Part | Status |
 |---|---|
 | Wallet contract. Not changed since 28 December, SHA-256 `a9b4f7c2…` | WORKS ON TESTNET, with a SIMULATED passkey |
 | Demo savings, honest shop, scam shop with eight tricks, shared-code shop | WORKS ON TESTNET |
 | Real Blend: save, take back, theft refused, loan refused | WORKS ON TESTNET, from a script. Saving and taking out also in the page |
-| Real Blend: borrow, pay back some, close the loan at exactly 0 | WORKS ON TESTNET, from a script and in Chrome on this PC, with a SIMULATED passkey. Not online yet |
-| Home with four choices: Pay, Read my day, Savings and loans, People and apps | WORKS ON TESTNET in Chrome on this PC. Not online yet |
-| Receipt under every payment | WORKS ON TESTNET in Chrome on this PC. Not online yet |
-| "The payment worked. The loan is still there." | WORKS ON TESTNET in Chrome on this PC, with SIMULATED approvals. Not online yet |
-| `web/kit/ending.ts` for other developers | TESTED LOCALLY: the same bytes as four payments that are on Stellar. Our page uses it. Not online yet |
+| Real Blend: borrow, pay back some, close the loan at exactly 0 | WORKS ON TESTNET, from a script and in Chrome on this PC, with a SIMULATED passkey |
+| Home with four choices: Pay, Read my day, Savings and loans, People and apps | WORKS ON TESTNET in Chrome on this PC |
+| Receipt under every payment | WORKS ON TESTNET in Chrome on this PC |
+| "The payment worked. The loan is still there." | WORKS ON TESTNET in Chrome on this PC, with SIMULATED approvals |
+| `web/kit/ending.ts` for other developers | TESTED LOCALLY: the same bytes as four payments that are on Stellar. Our page uses it |
 | Request, Result, names, lost phone, earphones choice, similar-name warning, "read everything to me", a trusted helper | WORKS ON TESTNET in Chrome on this PC, with a SIMULATED passkey |
 | Two people share one wallet | WORKS ON TESTNET, from a script and in Chrome on this PC, with two SIMULATED phones |
 | "Same scam. Two wallets.", "See how it was stopped", "Be the thief" | WORKS ON TESTNET, with SIMULATED approvals |
@@ -24,7 +24,6 @@
 | Real passkey, real device, real screen reader, video | PLANNED |
 
 **Needed from the owner**
-- A yes before the new parts go online and into the public code
 - The test on a phone and an iPad: [DEVICE_TEST.md](DEVICE_TEST.md)
 - The video: [VIDEO.md](VIDEO.md), and sending in the submission: [SUBMISSION.md](SUBMISSION.md)
 

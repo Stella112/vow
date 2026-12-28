@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import config from "../../shared/config.json" with { type: "json" };
-import { accessible, balance, heading, newWallet, press, test } from "./helpers.ts";
+import { accessible, balance, heading, newWallet, press, settled, test } from "./helpers.ts";
 
 const SHOPS = process.env.VOW_SHOPS_URL ?? "http://localhost:5174";
-const clean = async (page: Page) => expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+async function clean(page: Page) {
+  await settled(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+}
 
 test("an assistant is tricked by hidden text, and the wallet says what the payment really does", async ({ page }) => {
   test.setTimeout(200_000);
