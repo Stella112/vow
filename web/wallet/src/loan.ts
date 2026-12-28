@@ -33,7 +33,7 @@ export function loanDemo(back: Back) {
 async function payTwice(back: Back) {
   const steps = el("ol", { className: "steps live" });
   const now = el("p", { className: "sentence" }, "Paying it back, twice.");
-  const here = show(TITLE, now, steps, el("p", { className: "note" }, `This takes about half a minute, because the payments are real. ${SIMULATED}`), button("Stop watching", () => loanDemo(back)));
+  const here = show(TITLE, now, steps, el("p", { className: "note" }, `This takes less than a minute, because the payments are real. ${SIMULATED}`), button("Stop watching", () => loanDemo(back)));
   talk("Paying it back, twice.");
   const tell = (text: string) => { if (here()) { steps.append(el("li", {}, el("span", {}, text))); announce(text); } };
   try {
