@@ -20,7 +20,7 @@ export function myDay(me: Saved, home: () => void) {
 
 /** With `ear`, no payment and no amount appears on the screen. */
 async function read(me: Saved, home: () => void, ear: boolean) {
-  const words = "Reading the last 7 days from Stellar. This takes 10 to 20 seconds.";
+  const words = "Reading the last 7 days from Stellar. This can take 20 seconds or more.";
   const note = el("p", {}, words);
   const here = show("Reading your days", note, button("Back to my wallet", home));
   announce(words);

@@ -1,7 +1,7 @@
 # Video script, under 2 minutes
 
 **Before you record**
-- Use your own phone or iPad for the part with the finger. Then nothing needs the words "simulated passkey", except the note that is already on the two-wallets page.
+- Use your own phone or iPad for the part with the finger. Then nothing needs the words "simulated passkey", except the note that is already on the two-wallets page and on "Be the thief".
 - Make a wallet first, put 200 dollars in savings, and swap 20 dollars for lumens. Save the lumens you get in Blend, except 20, and borrow 20 there. Then you have 280 dollars in hand and a small loan. Tidy the screen: no notifications.
 - Listen once: is the voice loud enough in the recording? Record the sound of the phone too.
 - The page keeps four pairs of demo wallets and two loans ready. Do not press "Rob them both" many times just before.

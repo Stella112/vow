@@ -40,6 +40,8 @@ export async function byKey(page: Page, name: string) {
 }
 
 export async function accessible(page: Page) {
+  // Lists of steps fade in, one line after the other. A line that is half faded has too little contrast for a third of a second.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished" || a.effect?.getTiming().iterations === Infinity));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
   const small = await page.locator("button, a.button, a.plain, label.check, input[type=text], input[type=number], select").evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().height < 48).map((x) => x.textContent));

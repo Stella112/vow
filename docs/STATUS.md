@@ -30,7 +30,7 @@
 
 **Known risks**
 - Test wallets made before two owners were added cannot be used any more. The page says so and offers a new one.
-- Wallets made on the live site before this version keep working, but show no swap button: they do not know the new swap and its price check. A new wallet does.
+- Wallets made on the live site before the version `835f84f` keep working, but show no swap button: they do not know the new swap and its price check. A new wallet does.
 - A loan in Blend grows every moment. If it gets too big for the savings behind it, Blend can sell those savings. The page lets you borrow at most half of what they are worth.
 - In a shared wallet, the recovery person could replace both keys, one after the other, if both owners ignore the warnings for 3 days each.
 - The half-approved request waits on our server for five minutes. The server can lose it, but cannot change it unnoticed: the second phone and the contract check it again.

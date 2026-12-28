@@ -60,8 +60,10 @@ const end = ending(
 |---|---|
 | `mostOut(coin, n)` and `keepAtLeast(coin, n)` | at most so much leaves, and at least so much stays. Each coin needs both |
 | `pays(who, coin, n)` | somebody gets at least this |
-| `savingsAtLeast(app, n)` | savings end at this or more |
-| `debtAtMost(app, n)`, `closeDebt(app)` | a debt ends at this or less, or at 0 |
+| `savingsAtLeast(app, n)` | savings end at this or more, and do not fall. To let them fall, add `{ fallBy }` |
+| `debtAtMost(app, n)`, `closeDebt(app)` | a debt ends at this or less, or at 0, and does not rise. To let it rise, add `{ riseBy }` |
+
+The app's reader gives every saving and debt a number, and `{ id }` says which one is meant. Without it, it is number 0. In Blend's test pool, 0 is a loan in lumens and 1000 are savings in lumens, so savings there need `{ id: 1000 }`. Amounts are what the reader counts, for Blend shares and not lumens.
 
 Give `end` to the wallet's `say(end)` to get the sentence, and to `run(steps, end)` to pay. The owner's passkey must sign it. `scripts/loan.mjs` shows all of it.
 

@@ -26,7 +26,7 @@ Open https://vow-wallet.duckdns.org in Safari on iPhone or iPad, or Chrome on An
 | Scam shop: swap at a terrible price | "Stopped", nothing sent | | |
 | **Savings and loans**, **Swap dollars for lumens**, 10 | say "Price checked against two sources", then "Paid" | | |
 | **Save lumens in Blend**, 60, then **Borrow lumens from Blend**, 20, then **Close my loan** | say "This closes your loan", then "Paid", and no loan is left | | |
-| At the bottom of the page: **A loan that is still there** | one payment paid and a little still owed, the other refused | | |
+| At the bottom of the page: **A loan that is still there**, then **Pay it back, twice** | one payment paid and a little still owed, the other refused | | |
 | **Read my day**, then **Hear this day** | tell what came in, went out and was stopped, with the right totals | | |
 
 ## 2. With your eyes closed

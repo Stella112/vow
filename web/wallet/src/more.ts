@@ -82,7 +82,7 @@ function inBlend(me: Saved, ready: Ready, m: Money, { worth, owed }: NonNullable
     (n) => void ready(me, blendStep(me.wallet, "take", n), (x) => blendEnding("take", n, x), (x) => ((x.blend?.worth ?? 0n) < n ? "savings in Blend" : null)), again);
   const grown = button("How much has it grown?", async () => {
     if (hidden()) return announce("Your balance is hidden. Show it first.");
-    announce("Reading the last 7 days from Stellar. This takes 10 to 20 seconds.");
+    announce("Reading the last 7 days from Stellar. This can take 20 seconds or more.");
     const more = await readBook(me.wallet).then((book) => readRecords(me.wallet, [...book.coins.keys()], () => {})).then((r) => growth(r, config.blendPool, config.lumens, worth)).catch(() => null);
     if (!here()) return;
     announce(more === null ? "I could not read everything, so I cannot say how much it has grown."
