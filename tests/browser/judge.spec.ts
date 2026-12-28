@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { accessible, balance, byKey, heading, horizon, newWallet, press, receipt, test } from "./helpers.ts";
+import { accessible, balance, byKey, clean, heading, horizon, newWallet, press, receipt, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
   await press(page, "Savings and loans", "Put 200 dollars in savings");
@@ -154,7 +154,7 @@ test("scams the wallet never allows, and saying no", async ({ page }) => {
   // By keyboard, like every other screen: a closed list opens with Enter.
   await page.getByText("More tricks").focus();
   await page.keyboard.press("Enter");
-  await accessible(page);
+  await clean(page);
   await page.getByLabel("Swap your dollars at a terrible price").check();
   await press(page, "Pay with VOW");
   await heading(page, "A shop wants to swap");

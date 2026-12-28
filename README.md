@@ -96,18 +96,19 @@ No fingerprint, face or PIN on this computer? In Chrome open DevTools, then the 
 2. **Create my wallet.** You get 500 test dollars, and four choices: **Pay**, **Read my day**, **Savings and loans**, **People and apps**.
 3. **Savings and loans**, **Put 200 dollars in savings**, then **Approve this ending**.
 4. **Pay**, **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid", your new balance, and the receipt.
-5. **Pay**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe." The receipt shows the line that was not kept, and **See how it was stopped** shows each step.
+5. **Pay**, **Go to the scam shop**. Open **More tricks**, pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe." The receipt shows the line that was not kept, and **See how it was stopped** shows each step.
 6. Try the other tricks. Some are refused in the practice run, before anything is sent. The page says which.
 7. **Savings and loans** again: **Swap dollars for lumens**, 10 dollars. **Save lumens in Blend**, 60. **Borrow lumens from Blend**, 20. Then **Pay back some**, or **Close my loan**.
 8. **Read my day**: the totals are added up again from Stellar's records, and it says so if something is missing.
 9. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it. **Lost phone** and the balance for earphones are there too.
-10. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
+10. **All demos**, at the bottom of the first page and of your wallet: be the thief, the loan that is still there, and the tricked assistant.
+11. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
 
 If you use a screen reader, tick the box at the top so that two voices never talk at once.
 
-**A real helper for a lost phone.** On the trusted person's phone, or your own second device, open VOW and press **Help somebody else who loses a phone**. Open the link it gives you on your phone before you make your wallet. After that, open **People and apps**, **Lost phone** and send them the link you find there. Once they have opened it, that device, and not our server, can ask your wallet for a new key.
+**A real helper for a lost phone.** On the trusted person's phone, or your own second device, open VOW and press **Share a wallet, or help somebody**, then **Help somebody else who loses a phone**. Open the link it gives you on your phone before you make your wallet. After that, open **People and apps**, **Lost phone** and send them the link you find there. Once they have opened it, that device, and not our server, can ask your wallet for a new key.
 
-**A wallet for two people.** The second person opens VOW on their own phone and presses **Share a wallet with somebody**. Open the link it gives you on your phone before you make your wallet, and compare the numbers. Then send them the **Link for my partner**. From then on both of you approve every payment and every new name or app. Either of you alone can cancel a waiting change or stop a new key.
+**A wallet for two people.** The second person opens VOW on their own phone and presses **Share a wallet, or help somebody**, then **Share a wallet with somebody**. Open the link it gives you on your phone before you make your wallet, and compare the numbers. Then send them the **Link for my partner**. From then on both of you approve every payment and every new name or app. Either of you alone can cancel a waiting change or stop a new key.
 
 **Ask for a payment from your own website, or protect savings in your app.** A small example that works is in [docs/USE_VOW.md](docs/USE_VOW.md). To say in your own code how a VOW payment must end, copy [web/kit/ending.ts](web/kit/ending.ts), one small file that our own wallet page uses.
 

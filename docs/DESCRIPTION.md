@@ -67,16 +67,16 @@ If the shop secretly tries to empty her savings, the ending is different. Everyt
 
 ## Screens
 
-1. **Welcome:** create the wallet with a finger or face. No secret words to write down.
+1. **Welcome:** see a thief try, or create the wallet with a finger or face. No secret words to write down.
 2. **Home:** your balance, any warning, and four choices.
-   - **Pay:** a person, or one of the demo shops.
+   - **Pay:** one of the demo shops, or a person.
    - **Read my day:** what came in, what went out and what was stopped. It says so if something could not be read.
    - **Savings and loans:** save, borrow, **pay back some** and **close my loan** in Blend's own test pool. Swap dollars for lumens at a price that two feeds check.
    - **People and apps:** add a name or an app, and hear it before it counts. You are warned if a name sounds like one you already know. A lost phone and a hidden balance are here too.
-3. **Request:** hear the ending. Buttons for approve, cancel and repeat.
+3. **Request:** hear the ending. Buttons to hear it as often as you like, to approve and to cancel. If something looks wrong, "Cancel" is the first and strongest button.
 4. **Result:** "Paid" or "Stopped", the receipt, and a link to the Stellar record.
 5. **Share a wallet:** two phones, one wallet. The second phone checks the whole request again before it speaks it.
-6. **Three pages for judges, no wallet needed:** "Same scam. Two wallets.", "Be the thief", and "The payment worked. The loan is still there."
+6. **Three pages for judges, no wallet needed, under "All demos":** "Same scam. Two wallets.", "Be the thief", and "The payment worked. The loan is still there."
 
 All screens have big touch areas, large text and strong contrast, and are built for VoiceOver and TalkBack. **Read everything to me** is for people who see the screen but do not read: it speaks every screen, and the first press on a button only says what the button does.
 

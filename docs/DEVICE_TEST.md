@@ -11,22 +11,22 @@ Open https://vow-wallet.duckdns.org in Safari on iPhone or iPad, or Chrome on An
 | Do this | It should | Phone | iPad |
 |---|---|---|---|
 | Press **Rob them both**, the first button | one wallet robbed, VOW safe, and you hear it | | |
-| Press **Be the thief: write your own attack**, pick steps, **Attack** | "Stopped", you stole nothing | | |
+| At the bottom: **All demos**, **Be the thief**, pick steps, **Attack** | "Stopped", you stole nothing | | |
 | Press **Create my wallet** | ask for your finger or face, then show 500 dollars | | |
 | Press **Hear my balance** | say it aloud | | |
 | **Savings and loans**, **Put 200 dollars in savings**, approve | say "Paid" | | |
 | **Pay**, **Go to the honest shop**, pay 50 | say "Paid" and what is left, and show the receipt | | |
 | **Pay**, **Go to the scam shop**: take 100 more | "Stopped", money safe, and the receipt says which line was not kept | | |
 | Scam shop: send the money to somebody else | "Stopped", money safe | | |
-| Scam shop: empty the savings | "Stopped", money safe | | |
+| Scam shop, **More tricks**: empty the savings | "Stopped", money safe | | |
 | Scam shop: borrow in your name | "Stopped", money safe | | |
-| Scam shop: changed code | "Stopped", nothing sent | | |
-| Scam shop: fake coin | "Stopped", nothing sent | | |
-| Scam shop: hidden permission | "Stopped", nothing sent | | |
-| Scam shop: swap at a terrible price | "Stopped", nothing sent | | |
+| Scam shop, **More tricks**: changed code | "Stopped", nothing sent | | |
+| Scam shop, **More tricks**: fake coin | "Stopped", nothing sent | | |
+| Scam shop, **More tricks**: hidden permission | "Stopped", nothing sent | | |
+| Scam shop, **More tricks**: swap at a terrible price | "Stopped", nothing sent | | |
 | **Savings and loans**, **Swap dollars for lumens**, 10 | say "Price checked against two sources", then "Paid" | | |
 | **Save lumens in Blend**, 60, then **Borrow lumens from Blend**, 20, then **Close my loan** | say "This closes your loan", then "Paid", and no loan is left | | |
-| At the bottom of the page: **A loan that is still there**, then **Pay it back, twice** | one payment paid and a little still owed, the other refused | | |
+| At the bottom: **All demos**, **A loan that is still there**, then **Pay it back, twice** | one payment paid and a little still owed, the other refused | | |
 | **Read my day**, then **Hear this day** | tell what came in, went out and was stopped, with the right totals | | |
 
 ## 2. With your eyes closed

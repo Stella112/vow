@@ -43,12 +43,17 @@ export async function byKey(page: Page, name: string, role: "button" | "link" = 
 export const settled = (page: Page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished" || a.effect?.getTiming().iterations === Infinity));
 
 export async function accessible(page: Page) {
+  await clean(page);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+}
+/** The same for a shop's page, which does not move the focus. */
+export async function clean(page: Page) {
   await settled(page);
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
-  const small = await page.locator("button, a.button, a.plain, label.check, input[type=text], input[type=number], select").evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().height < 48).map((x) => x.textContent));
+  // Only what is on the screen: a hidden link is 0 pixels tall, and nobody can press it.
+  const small = await page.locator("button, a.button, a.plain, label.check, input[type=text], input[type=number], select, summary").evaluateAll((all) => all.filter((x) => x.checkVisibility() && x.getBoundingClientRect().height < 48).map((x) => x.textContent));
   expect(small, "touch areas under 48 pixels").toEqual([]);
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 }
 
 export async function newWallet(page: Page, at = "/") {
