@@ -5,9 +5,17 @@ import {
   Address, BASE_FEE, Keypair, Networks, Operation, SorobanDataBuilder, TransactionBuilder,
   buildAuthorizationEntryPreimage, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
+import { again } from "../shared/again.ts";
 
 const NETWORK = Networks.TESTNET;
 const server = new rpc.Server("https://soroban-testnet.stellar.org");
+// One lost connection must not stop a script. All of these are safe to repeat: Stellar counts the same transaction once.
+for (const name of ["simulateTransaction", "sendTransaction", "getTransaction"]) {
+  const ask = server[name].bind(server);
+  server[name] = (...what) => again(() => ask(...what));
+}
+/** Makes sure that this account exists. New ones get free test lumens. */
+const open = (account) => again(() => server.getAccount(account.publicKey()).catch(() => server.fundAddress(account.publicKey())));
 const LINK = "https://stellar.expert/explorer/testnet/tx/";
 /** The built contracts are kept in the project, so that a judge does not need Rust to try VOW. */
 export const WASM = "deployments/wasm/";
@@ -55,7 +63,7 @@ function passkeyAnswer(key, challenge, partner = false) {
 // ----- transactions -----
 
 async function build(source, operation, data) {
-  const builder = new TransactionBuilder(await server.getAccount(source.publicKey()), { fee: String(BigInt(BASE_FEE) * 100n), networkPassphrase: NETWORK }).addOperation(operation).setTimeout(120);
+  const builder = new TransactionBuilder(await again(() => server.getAccount(source.publicKey())), { fee: String(BigInt(BASE_FEE) * 100n), networkPassphrase: NETWORK }).addOperation(operation).setTimeout(120);
   if (data) builder.setSorobanData(data);
   return builder.build();
 }
@@ -63,8 +71,12 @@ async function build(source, operation, data) {
 async function submit(source, tx) {
   tx.sign(source);
   const sent = await server.sendTransaction(tx);
-  if (sent.status !== "PENDING") throw new Error(`not accepted: ${JSON.stringify(sent)}`);
-  return { hash: sent.hash, ...(await server.pollTransaction(sent.hash, { attempts: 40, sleepStrategy: () => 1000 })) };
+  if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") throw new Error(`not accepted: ${JSON.stringify(sent)}`);
+  for (let tries = 1; ; tries++) {
+    const found = await server.getTransaction(sent.hash);
+    if (found.status !== "NOT_FOUND" || tries === 40) return { hash: sent.hash, ...found };
+    await new Promise((r) => setTimeout(r, 1000));
+  }
 }
 
 /** A dry run with a readable error. */
@@ -85,6 +97,8 @@ const call = (at, f, args, auth) => Operation.invokeContractFunction({ contract:
 const addr = (a) => new Address(a).toScVal();
 const bytes = (b) => nativeToScVal(b, { type: "bytes" });
 const i128 = (n) => nativeToScVal(n, { type: "i128" });
+/** The coins of an ending, in the order that Stellar wants: by address. */
+const inOrder = (coins) => coins.sort(([a], [b]) => Buffer.compare(addr(a).toXdr(), addr(b).toXdr()));
 
 async function read(source, at, f, args) {
   const sim = await server.simulateTransaction(await build(source, call(at, f, args)));
@@ -195,6 +209,6 @@ const refusedText = (why) => `STOPPED by the ${why > 800 ? "price check" : "wall
 const show = (r) => say(`   ${r.name}: ${r.result}\n     heard: "${r.sentence}"\n     before ${JSON.stringify(r.before)}\n     after  ${JSON.stringify(r.after)}\n     ${r.cost ? `cost ${JSON.stringify(r.cost)}\n     ` : ""}${r.link}`);
 
 export {
-  LINK, NETWORK, ORIGIN, SITE, U, addr, app, approve as approveArgs, approved, attack, build, bytes, call, cost, create, i128, loadKeys, may, mentions, mustBeRefused,
+  LINK, NETWORK, ORIGIN, SITE, U, addr, app, approve as approveArgs, approved, attack, build, bytes, call, cost, create, i128, inOrder, loadKeys, may, mentions, mustBeRefused, open,
   pay, publicKey, read, refusedText, say, send, server, sha256, show, spec, submit,
 };

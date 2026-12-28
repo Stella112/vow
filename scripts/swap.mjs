@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Asset, Keypair } from "@stellar/stellar-sdk";
 import {
-  LINK, NETWORK, ORIGIN, SITE, U, addr, app, attack, call, cost, create, i128, loadKeys, may, mustBeRefused, pay, publicKey, read,
+  LINK, NETWORK, ORIGIN, SITE, U, addr, app, attack, call, cost, create, i128, inOrder, loadKeys, may, mustBeRefused, open, pay, publicKey, read,
   refusedText, say, send, server, sha256, show, spec,
 } from "./lib.mjs";
 
@@ -17,7 +17,7 @@ say("1. The swap, with free test lumens to give out");
 const swap = await create(k.issuer, "demo_swap", [addr(k.issuer.publicKey()), addr(usd), addr(lumens), i128(PRICE)]);
 const givers = Array.from({ length: 4 }, () => Keypair.random());
 await Promise.all(givers.map(async (g) => {
-  await server.fundAddress(g.publicKey());
+  await open(g);
   await send(g, call(lumens, "transfer", [addr(g.publicKey()), addr(swap), i128(9_990n * U)]));
 }));
 
@@ -43,7 +43,7 @@ const ending = async (least = 99n * U) => {
   const now = await see();
   return {
     id: randomBytes(32), rules, gets: [], lines: [],
-    coins: [[usd, { least: BigInt(now.dollars) - 50n * U, most_out: 50n * U }], [lumens, { least: BigInt(now.lumens) + least, most_out: 0n }]],
+    coins: inOrder([[usd, { least: BigInt(now.dollars) - 50n * U, most_out: 50n * U }], [lumens, { least: BigInt(now.lumens) + least, most_out: 0n }]]),
     until: BigInt(Math.floor(Date.now() / 1000) + 240),
   };
 };

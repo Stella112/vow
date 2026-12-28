@@ -92,8 +92,10 @@ test("be the thief: the verdict comes from the money, and a broken ending is nev
   assert.equal(say({ ok: true, after: paid }, 0).text, "You hid nothing, so the payment went through. 50 dollars left the wallet, as approved.");
   assert.equal(say({ ok: true, after: paid }).text, "Your steps kept the promise, so the payment went through. 50 dollars left the wallet, as approved.");
   assert.equal(say({ story: { moments: [], stolen: 0n, bought: 0n } }).title, "Your attack failed by itself");
-  const broken = [{ ok: true, after: { ...paid, inHand: paid.inHand - 1n } }, { ok: true, after: { ...paid, saved: had.saved - 1n } }, { ok: true, after: { ...paid, owed: 1n } }, { after: { ...had, inHand: had.inHand - 1n } }];
+  const broken = [{ ok: true, after: { ...paid, inHand: paid.inHand - 1n } }, { ok: true, after: { ...paid, saved: had.saved - 1n } }, { ok: true, after: { ...paid, owed: 1n } }];
   for (const more of broken) assert.deepEqual([say(more).good, say(more).title], [false, "Your attack worked"]);
+  // Stellar undoes everything in a failed payment. If the money changed all the same, another payment did it, and the page blames nobody.
+  for (const after of [paid, { ...had, saved: had.saved - 1n }, { ...had, owed: 1n }]) assert.deepEqual([say({ after }).good, say({ after }).title], [false, "No clear result"]);
 });
 
 test("no kind word without proof", () => {
@@ -104,6 +106,8 @@ test("no kind word without proof", () => {
   for (const more of [{ ok: true, after: robbed }, { after: robbed }, { after: { ...had, owed: 1n } }]) assert.equal(say(more).good, false);
   assert.match(say({ ok: true, after: robbed }).text, /^Robbed/);
   assert.match(say({ ok: true, after: { ...had, inHand: 350n * D } }).text, /^Robbed. The shop took 100 dollars too much/);
+  // A gift of 300 dollars at the same moment does not hide what the thief got.
+  assert.equal(say({ ok: true, after: { ...robbed, inHand: 750n * D }, story: ordinary }).text, "Robbed. The thief has 200 dollars.");
   // The scam did nothing.
   assert.deepEqual(say({ ok: true, after: { ...had, inHand: 450n * D } }), { good: false, text: "The payment went through, and nothing more was taken." });
 });

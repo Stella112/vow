@@ -146,10 +146,27 @@ export function keepPairs(env: Env, origin: string) {
 /** For the page, while it waits: how far the next pair really is. */
 export const progress = () => ({ ready: ready.length, making: filling && !trouble(), done, of: STEPS });
 
-/** One pair for one visitor. The page reads both balances from Stellar before anything is sent. */
-export function takePair(now = Date.now()) {
+/** Anybody can send money to a demo wallet, and then the two do not start equal any more. */
+async function asNew({ ordinary, vow }: Pair): Promise<boolean> {
+  const look = async (at: string, f: string, args: xdr.ScVal[]) => scValToNative((await simulate(at, f, args)).result!.retval);
+  const both = await Promise.all([ordinary.publicKey(), vow].map(async (who) => {
+    const [inHand, { keep, debt }] = await Promise.all([look(config.coin, "balance", [address(who)]), look(config.savings, "look", [address(config.savings), address(who)])]);
+    return inHand === START - SAVE && keep[0] === SAVE && !debt[0];
+  }));
+  return both.every(Boolean);
+}
+
+/** Takes the first good one out of the line, and drops the bad ones before it. If Stellar does not answer, the page finds out by itself. */
+export async function firstGood<T>(line: T[], good: (one: T) => Promise<boolean>): Promise<T | undefined> {
+  let one = line.shift();
+  while (one && !(await good(one).catch(() => true))) one = line.shift();
+  return one;
+}
+
+/** One pair for one visitor. The page reads both balances from Stellar too, before anything is sent. */
+export async function takePair(now = Date.now()) {
   for (const [id, { pair, at, used }] of given) if (now - at > HOLD && given.delete(id) && !used) ready.push(pair);
-  const pair = ready.shift();
+  const pair = await firstGood(ready, asNew);
   if (!pair) {
     throw new Refused(trouble() ? "Stellar's test network does not answer well right now, so no wallets are ready. Nothing was sent. Try again later."
       : "All prepared wallets were just used, and new ones are being made. Nothing was sent. Try again in half a minute.", 503);
@@ -165,8 +182,9 @@ const values = ({ args }: Listed, me: string) => args.map((a) => (a.address ? ad
 const same = (a: xdr.ScVal[], b: xdr.ScVal[]) => a.length === b.length && a.every((x, i) => x.toXdr("base64") === b[i]!.toXdr("base64"));
 
 /** What the simulated finger signs. It must be the payment that this server builds itself from the
- * list, with an ending that lets no more leave than the price that the shop shows. */
-export async function listed(approval: unknown, vow: string, steps: Listed[]): Promise<Uint8Array> {
+ * list, with an ending that lets no more leave than the price that the shop shows.
+ * `lumens`: what the wallet has before a swap. */
+export async function listed(approval: unknown, vow: string, steps: Listed[], lumens = 0n): Promise<Uint8Array> {
   need(typeof approval === "string", "Nothing to approve");
   const entry = xdr.SorobanAuthorizationEntry.fromXdr(approval, "base64");
   need(entry.credentials.type === "sorobanCredentialsAddressV2", "Wrong kind of approval");
@@ -178,14 +196,18 @@ export async function listed(approval: unknown, vow: string, steps: Listed[]): P
   need(run && call.args.length === 2, "Not this wallet's payment");
   const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
   const asked = call.args[0]!.value as xdr.ScVal[];
-  // Beside a swap stands the price check, which can only refuse.
-  const isCheck = (s: xdr.ScVal | undefined) => s && scValToNative(field(s, "to")) === config.fairPrice && scValToNative(field(s, "f")) === "check";
-  const swap = steps[0]!.f === "swap";
-  need(asked.length === steps.length + (swap ? 1 : 0) && (!swap || isCheck(asked[1])) && steps.every((s, i) => scValToNative(field(asked[i]!, "to")) === s.to && scValToNative(field(asked[i]!, "f")) === s.f
-    && same(field(asked[i]!, "args").value as xdr.ScVal[], values(s, vow))), "Not a payment from our list");
   const end = call.args[1]!;
-  const honest = (field(end, "coins").value as xdr.ScMapEntry[]).every(({ key, val }) => scValToNative(val).most_out <= (scValToNative(key) === config.coin ? PRICE : 0n));
-  need(honest && (field(end, "lines").value as xdr.ScVal[]).length === 0, "Not an honest ending");
+  const coins = (field(end, "coins").value as xdr.ScMapEntry[]).map(({ key, val }) => ({ coin: scValToNative(key), ...scValToNative(val) as { least: bigint; most_out: bigint } }));
+  // Beside a swap stands the price check, about exactly the dollars and lumens of this ending.
+  const got = steps[0]!.f === "swap" ? (coins.find((c) => c.coin === config.lumens)?.least ?? 0n) - lumens : undefined;
+  const all = got === undefined ? steps : [...steps, { to: config.fairPrice, f: "check", args: [{ i128: String(PRICE) }, { i128: String(got) }] }];
+  need(asked.length === all.length && all.every((s, i) => scValToNative(field(asked[i]!, "to")) === s.to && scValToNative(field(asked[i]!, "f")) === s.f
+    && same(field(asked[i]!, "args").value as xdr.ScVal[], values(s, vow))), "Not a payment from our list");
+  const honest = coins.every(({ coin, most_out }) => most_out <= (coin === config.coin ? PRICE : 0n));
+  // The shop must get its price. In a swap nobody is paid: the lumens come back to the wallet.
+  const gets = scValToNative(field(end, "gets")) as { coin: string; who: string; amount: bigint }[];
+  const paid = got === undefined ? gets.length === 1 && gets[0]!.coin === config.coin && gets[0]!.who === steps[0]!.to && gets[0]!.amount === PRICE : gets.length === 0;
+  need(honest && paid && (field(end, "lines").value as xdr.ScVal[]).length === 0, "Not an honest ending");
   return payloadOf(entry, signatureExpirationLedger);
 }
 
@@ -199,7 +221,8 @@ export async function robPair(body: Record<string, unknown>) {
   const { pair } = held;
   const own = hidden === undefined ? undefined : hiddenSteps(hidden);
   need(hidden === undefined ? isScam(scam) : own && scam === undefined, "Not one of our scams");
-  const payload = await listed(approval, pair.vow, own ? [HONEST, ...own] : [SCAMS[scam as keyof typeof SCAMS]]);
+  const lumens = scam === "price" ? scValToNative((await simulate(config.lumens, "balance", [address(pair.vow)])).result!.retval) : 0n;
+  const payload = await listed(approval, pair.vow, own ? [HONEST, ...own] : [SCAMS[scam as keyof typeof SCAMS]], lumens);
   if (own) Object.assign(held, { used: true, at: Date.now() });
   else need(given.delete(id as string), "These two wallets were already used, or waited too long. Start again");
   const robbed = own ? undefined : SCAMS[scam as keyof typeof SCAMS];

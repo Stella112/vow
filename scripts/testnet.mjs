@@ -13,7 +13,7 @@ const specs = { wallet: spec("wallet"), scam_shop: spec("scam_shop") };
 const accounts = [k.deployer, k.issuer, k.thief, k.recovery];
 
 say("1. Free test money");
-await Promise.all(accounts.map(async (a) => server.getAccount(a.publicKey()).catch(() => server.fundAddress(a.publicKey()))));
+await Promise.all(accounts.map(open));
 
 say("2. Uploading code, making the test coin");
 const names = ["wallet", "demo_savings", "honest_shop", "scam_shop", "demo_switcher", "demo_greedy_shop"];

@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Asset, Keypair, SorobanDataBuilder, nativeToScVal, rpc } from "@stellar/stellar-sdk";
 import {
-  LINK, NETWORK, ORIGIN, SITE, U, addr, app, approveArgs, attack, build, call, cost, create, i128, loadKeys, may, mustBeRefused, pay, publicKey,
+  LINK, NETWORK, ORIGIN, SITE, U, addr, app, approveArgs, attack, build, call, cost, create, i128, inOrder, loadKeys, may, mustBeRefused, open, pay, publicKey,
   read, refusedText, say, send, server, sha256, show, spec, submit,
 } from "./lib.mjs";
 
@@ -35,7 +35,7 @@ const set = (feed, price, ago = 60n) => send(k.deployer, call(feed, "set", feedS
 say("3. Free test lumens for the two markets");
 const fund = async (to) => {
   const giver = Keypair.random();
-  await server.fundAddress(giver.publicKey());
+  await open(giver);
   await send(giver, call(lumens, "transfer", [addr(giver.publicKey()), addr(to), i128(9_990n * U)]));
 };
 for (const some of [[honest, honest, honest], [honest, honest, greedy], [honest, honest, honest]]) await Promise.all(some.map(fund));
@@ -64,7 +64,7 @@ const ending = async (least) => {
   const have = await see();
   return {
     id: randomBytes(32), rules, gets: [], lines: [], until: BigInt(Math.floor(Date.now() / 1000) + 240),
-    coins: [[usd, { least: BigInt(have.dollars) - PAID, most_out: PAID }], [lumens, { least: BigInt(have.lumens) + least, most_out: 0n }]],
+    coins: inOrder([[usd, { least: BigInt(have.dollars) - PAID, most_out: PAID }], [lumens, { least: BigInt(have.lumens) + least, most_out: 0n }]]),
   };
 };
 const sentence = (end) => read(k.deployer, wallet, "say", walletSpec.funcArgsToScVals("say", { end }));

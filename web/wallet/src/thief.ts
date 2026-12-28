@@ -68,22 +68,27 @@ async function attack(hidden: Hidden[], back: Back) {
       held = { pair: await takePair((done, of) => { if (here()) now.textContent = `Preparing a new wallet. ${done} of ${of} steps are done.`; }, here), at: performance.now() };
       now.textContent = "Attacking the wallet.";
     }
-    const { pair } = held;
+    let { pair, at } = held;
+    // Nobody else gets this wallet while a payment is on its way, also if the visitor stops watching.
+    held = null;
     const had = await money(pair.vow);
     const before: Dollars = { inHand: had.inHand, saved: had.saved, owed: had.owed };
     const p = await plan(pair.vow, HONEST, paymentEnding(HONEST, PRICE, had), { like: HONEST, hidden: hiddenSteps(hidden)! });
-    if (!p.finish || !p.unsigned) return void (here() && tooBig(back));
+    if (!p.finish || !p.unsigned) {
+      held = { pair, at };
+      return void (here() && tooBig(back));
+    }
     tell(`The wallet approves this ending: ${p.sentence}`);
+    at = performance.now();
     const { answer } = await robPair(pair.id, { hidden }, p.unsigned);
-    held.at = performance.now();
     const hash = await p.finish(answer, false, pair.pass);
     tell(`Sent, with ${hidden.length === 0 ? "no hidden step" : hidden.length === 1 ? "your hidden step" : `your ${hidden.length} hidden steps`}. Waiting for Stellar.`);
     const found = await record(hash);
     if (!found) throw new Error("Stellar did not say in time how the payment ended.");
     const after = await dollars(pair.vow, found.ledger);
+    held = { pair, at };
     if (here()) result({ hidden, sentence: p.sentence, before, after, ok: found.ok, hash, story: replay(found.events, pair.vow, found.ok) }, back);
   } catch (error) {
-    held = null;
     if (!here()) return;
     const text = `${why(error)} There is no result to show.`;
     show("That did not work", el("p", {}, text), button("Try again", () => beTheThief(back), true), leave(back));

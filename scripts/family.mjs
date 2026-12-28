@@ -4,14 +4,14 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Keypair, SorobanDataBuilder, authorizeEntry, buildWithDelegatesEntry, nativeToScVal, rpc, xdr } from "@stellar/stellar-sdk";
-import { LINK, NETWORK, ORIGIN, SITE, U, addr, app, approved, build, call, create, i128, loadKeys, mentions, publicKey, read, say, send, server, sha256, spec, submit } from "./lib.mjs";
+import { LINK, NETWORK, ORIGIN, SITE, U, addr, app, approved, build, call, create, i128, loadKeys, mentions, open, publicKey, read, say, send, server, sha256, spec, submit } from "./lib.mjs";
 
 const WAIT = 20n;
 const k = loadKeys();
 const usd = JSON.parse(readFileSync("deployments/testnet.json", "utf8")).contracts.coin;
 const walletSpec = spec("wallet");
 const [ada, bola, chidi, stranger] = Array.from({ length: 4 }, () => Keypair.random());
-await Promise.all([ada, bola, chidi, stranger].map((h) => server.fundAddress(h.publicKey())));
+await Promise.all([ada, bola, chidi, stranger].map(open));
 
 say("1. Three helpers, and a wallet that names them");
 const family = await create(k.deployer, "family", [nativeToScVal([ada, bola, chidi].map((h) => addr(h.publicKey())))]);

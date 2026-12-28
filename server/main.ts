@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { extname, join } from "node:path";
 import { keepPairs } from "./pairs.ts";
-import { handle, type Env } from "./payer.ts";
+import { handle, visitorOf, type Env } from "./payer.ts";
 
 const env = process.env as unknown as Env & Record<"VOW_WALLET_URL" | "VOW_SHOPS_URL" | "PORT", string>;
 for (const name of ["VOW_WALLET_URL", "VOW_SHOPS_URL", "PORT", "DEPLOYER_SECRET", "ISSUER_SECRET", "RECOVERY_SECRET"] as const) {
@@ -25,12 +25,8 @@ function site(folder: string) {
 const wallet = new URL(env.VOW_WALLET_URL);
 const sites = new Map([[wallet.host, site("wallet")], [new URL(env.VOW_SHOPS_URL).host, site("shops")]]);
 
-/** The last address is the one our own web server saw. Earlier ones can be made up by the visitor.
- * One home or office has a whole block of IPv6 addresses, so the block counts as one visitor. */
-function visitor(req: IncomingMessage): string {
-  const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",").at(-1)!.trim();
-  return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
-}
+/** The last address is the one our own web server saw. Earlier ones can be made up by the visitor. */
+const visitor = (req: IncomingMessage) => visitorOf(String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",").at(-1)!.trim());
 
 async function read(req: IncomingMessage): Promise<string | null> {
   const parts: Buffer[] = [];

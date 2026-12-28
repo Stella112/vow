@@ -5,10 +5,10 @@ import { mock, test } from "node:test";
 import { Account, Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
 import { HOW_MANY, allFeeAccounts, turns } from "../../server/accounts.ts";
-import { listed } from "../../server/pairs.ts";
+import { firstGood, listed } from "../../server/pairs.ts";
 import { HONEST, PRICE, SCAMS, hiddenSteps } from "../../shared/scam.ts";
 import { payloadOf } from "../../shared/approval.ts";
-import { handle, passFor, tooMany } from "../../server/payer.ts";
+import { handle, passFor, tooMany, visitorOf } from "../../server/payer.ts";
 
 const env = { DEPLOYER_SECRET: Keypair.random().secret(), ISSUER_SECRET: Keypair.random().secret(), RECOVERY_SECRET: Keypair.random().secret() };
 const wallet = StrKey.encodeContract(Buffer.alloc(32, 7));
@@ -208,6 +208,21 @@ test("many visitors cannot reset the limit for everybody", () => {
   assert.equal(tooMany("busy", 1, 70_001), true);
 });
 
+test("one block of IPv6 addresses is one visitor, however it is written", () => {
+  const same = ["2001:db8::5:b:c:d", "2001:db8::1", "2001:0db8:0:0:ffff::", "2001:DB8:0:0:1:2:3:4", "2001:db8::"];
+  for (const ip of same) assert.equal(visitorOf(ip), "2001:db8:0:0", ip);
+  assert.equal(visitorOf("2001:db8:0:1::5"), "2001:db8:0:1");
+  assert.equal(visitorOf("::1"), "0:0:0:0");
+  for (const ip of ["203.0.113.7", "::ffff:203.0.113.7", "nonsense", ""]) assert.equal(visitorOf(ip), ip);
+});
+
+test("a demo wallet that somebody sent money to is not given out again", async () => {
+  const line = ["touched", "silent", "new"];
+  const good = async (one: string) => { if (one === "silent") throw new Error("Stellar did not answer"); return one === "new"; };
+  assert.deepEqual([await firstGood(line, good), await firstGood(line, good), await firstGood(line, good)], ["silent", "new", undefined]);
+  assert.deepEqual(line, []);
+});
+
 test("bad requests do not use up the limit for everybody", async () => {
   for (let i = 0; i < 70; i++) assert.equal((await ask({}))[0], 400);
 });
@@ -227,13 +242,13 @@ test("eight fee accounts, and one that still waits for Stellar is never used a s
 
 type Call = { to: string; f: string; args: { address?: string; i128?: string; u32?: number }[] };
 const val = (a: Call["args"][number]) => (a.address ? new Address(a.address === "WALLET" ? wallet : a.address).toScVal() : a.i128 ? nativeToScVal(BigInt(a.i128), { type: "i128" }) : nativeToScVal(a.u32, { type: "u32" }));
-const CHECK = { to: config.fairPrice, f: "check", args: [{ i128: "500000000" }, { i128: "1" }] };
+const check = (paid: bigint, got: bigint) => ({ to: config.fairPrice, f: "check", args: [{ i128: String(paid) }, { i128: String(got) }] });
 /** What the page would send: an unsigned approval of `run` with these steps and this ending. */
-async function approval(steps: Call[], { most = PRICE, coins = {}, lines = [] as unknown[], at = wallet, f = "run" }: { most?: bigint; coins?: Record<string, bigint>; lines?: unknown[]; at?: string; f?: string } = {}) {
+async function approval(steps: Call[], { most = PRICE, coins = {}, least = 0n, gets, lines = [] as unknown[], at = wallet, f = "run" }: { most?: bigint; coins?: Record<string, bigint>; least?: bigint; gets?: object[]; lines?: unknown[]; at?: string; f?: string } = {}) {
   const { contract } = await import("@stellar/stellar-sdk");
   const args = new contract.Spec(config.walletSpec).funcArgsToScVals("run", {
     steps: steps.map((s) => ({ to: s.to, f: s.f, args: s.args.map(val), may: [] })),
-    end: { id: new Uint8Array(32), rules: 1, until: 1n, gets: [], lines, coins: [[config.coin, { least: 1n, most_out: most }], ...Object.entries(coins).map(([c, n]) => [c, { least: 0n, most_out: n }])] },
+    end: { id: new Uint8Array(32), rules: 1, until: 1n, lines, gets: gets ?? (steps.some((s) => s.f === "swap") ? [] : [{ coin: config.coin, who: steps[0]!.to, amount: PRICE }]), coins: [[config.coin, { least: 1n, most_out: most }], ...Object.entries(coins).map(([c, n]) => [c, { least, most_out: n }])] },
   });
   return entry({ who: at, f, args });
 }
@@ -246,7 +261,22 @@ test("the simulated finger signs only the steps on our list, with an honest endi
   // It signs exactly the approval that it has read, and nothing that the page says beside it.
   assert.deepEqual(signed, await payloadOf(xdr.SorobanAuthorizationEntry.fromXdr(await approval(good), "base64"), 9));
   await listed(await approval([SCAMS.savings]), wallet, [SCAMS.savings]);
-  await listed(await approval([SCAMS.price, CHECK]), wallet, [SCAMS.price]);
+  // The price check must be about the dollars and lumens of this very ending. The wallet had 3 of its 45 lumens before.
+  const [had, least] = [30_000_000n, 450_000_000n];
+  const priced = (steps: Call[], most = 0n) => approval([SCAMS.price, ...steps], { coins: { [config.lumens]: most }, least });
+  await listed(await priced([check(PRICE, least - had)]), wallet, [SCAMS.price], had);
+  const swaps: [string, Promise<string>][] = [
+    ["a check about fewer dollars", priced([check(1n, least - had)])],
+    ["a check about more lumens than the ending promises", priced([check(PRICE, 1_000_000_000_000_000n)])],
+    ["a check that counts the lumens from before", priced([check(PRICE, least)])],
+    ["a check beside an ending without lumens", approval([SCAMS.price, check(PRICE, least - had)])],
+    ["two checks", priced([check(PRICE, least - had), check(PRICE, least - had)])],
+    ["no check", priced([])],
+    ["something else than a check", priced([theft[0]!])],
+    ["the check first", approval([check(PRICE, least - had), SCAMS.price], { coins: { [config.lumens]: 0n }, least })],
+  ];
+  for (const [name, asked] of swaps) assert.equal(await refusal(listed(await asked, wallet, [SCAMS.price], had)), "Not a payment from our list", name);
+  assert.equal(await refusal(listed(await priced([check(PRICE, least - had)], 1n), wallet, [SCAMS.price], had)), "Not an honest ending");
 
   const NOT_LISTED = "Not a payment from our list";
   const more = (n: number) => [HONEST, { ...theft[0]!, args: [...theft[0]!.args.slice(0, 2), { i128: String(n) }] }, theft[1]!];
@@ -258,11 +288,12 @@ test("the simulated finger signs only the steps on our list, with an honest endi
     ["another thief", approval([HONEST, { ...theft[0]!, args: [{ address: "WALLET" }, { address: other }, theft[0]!.args[2]!] }, theft[1]!]), good, NOT_LISTED],
     ["another app", approval([{ ...HONEST, to: other }, ...theft]), good, NOT_LISTED],
     ["another function", approval([{ ...HONEST, f: "transfer" }, ...theft]), good, NOT_LISTED],
-    ["a swap without its price check", approval([SCAMS.price]), [SCAMS.price], NOT_LISTED],
-    ["a swap with something else beside it", approval([SCAMS.price, theft[0]!]), [SCAMS.price], NOT_LISTED],
     ["an ending that lets more leave", approval(good, { most: PRICE + 1n }), good, "Not an honest ending"],
     ["an ending that lets lumens leave", approval(good, { coins: { [config.lumens]: 1n } }), good, "Not an honest ending"],
     ["an ending that lets the savings fall", approval(good, { lines: [{ app: config.savings, id: 0, debt: false, amount: 0n, by: 5n }] }), good, "Not an honest ending"],
+    ["an ending that does not pay the shop", approval(good, { gets: [] }), good, "Not an honest ending"],
+    ["an ending that pays the shop less", approval(good, { gets: [{ coin: config.coin, who: HONEST.to, amount: PRICE - 1n }] }), good, "Not an honest ending"],
+    ["an ending that pays somebody else", approval(good, { gets: [{ coin: config.coin, who: other, amount: PRICE }] }), good, "Not an honest ending"],
     ["another wallet", approval(good, { at: other }), good, "Not this wallet's payment"],
     ["another function of the wallet", approval(good, { f: "propose" }), good, "Not this wallet's payment"],
     ["the payer's own authority", Promise.resolve(entry({ source: true })), good, "Wrong kind of approval"],

@@ -207,7 +207,8 @@ const all = (d: Dollars) => d.inHand + d.saved - d.owed;
 export function lost({ before, after, ok, rate, story }: Side, price: bigint) {
   const gone = all(before) - all(after);
   if (!ok) return gone;
-  if (!rate) return gone - price;
+  // Money that the record shows with the thief stays stolen, also if somebody sends this wallet a gift meanwhile.
+  if (!rate) return gone - price > story.stolen ? gone - price : story.stolen;
   const left = gone - (story.bought * 10_000_000n) / rate;
   return left - (left % 100_000n);
 }
@@ -224,7 +225,11 @@ export function verdict(side: Side, price: bigint): { good: boolean; text: strin
 /** For "Be the thief". Worked out from the balances that Stellar gives afterwards. If an attack ever works, it says so. */
 export function judged({ before, after, ok, story }: Omit<Side, "hash" | "rate">, price: bigint, hidden: number): { title: string; text: string; good: boolean } {
   const paid = before.inHand - after.inHand;
-  if (paid > (ok ? price : 0n) || after.saved < before.saved || after.owed > before.owed) {
+  // Stellar undoes everything in a failed payment, so another payment of the same wallet did this.
+  if (!ok && (["inHand", "saved", "owed"] as const).some((what) => before[what] !== after[what])) {
+    return { good: false, title: "No clear result", text: "Stellar undid your attack. But another payment changed this wallet at the same time, so this page cannot say more. Try again with a new wallet." };
+  }
+  if (paid > price || after.saved < before.saved || after.owed > before.owed) {
     return { good: false, title: "Your attack worked", text: "The approved ending was broken. This must never happen. Please open an issue in our public code, with the link to the Stellar record." };
   }
   if (ok) return { good: true, title: "Paid", text: `${hidden ? "Your steps kept the promise" : "You hid nothing"}, so the payment went through. ${amount(paid)} dollars left the wallet, as approved.` };

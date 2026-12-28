@@ -23,6 +23,14 @@ const START_MONEY = 5_000_000_000n; // 500 test dollars
 // Kept in memory, so each running copy counts for itself. Enough for a demo, not for real use.
 const visitors = new Map<string, number[]>();
 const everybody = new Map<string, number[]>();
+/** One home or office has a whole block of IPv6 addresses, the first four of eight groups, so the block counts as one
+ * visitor. "::" stands for groups of zeros. */
+export function visitorOf(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.split("::").map((half) => half.split(":").filter(Boolean)) as [string[], string[]?];
+  const groups = tail ? [...head, ...Array<string>(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail] : head;
+  return groups.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":");
+}
 export function tooMany(who: string, most: number, now = Date.now(), seen = visitors): boolean {
   if (seen.size > 5_000) {
     for (const [key, times] of seen) if (now - times.at(-1)! >= 60_000) seen.delete(key);
@@ -181,7 +189,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (url.pathname === "/api/redeem") return reply(await redeem(body, env));
     if (url.pathname === "/api/together") return reply(await together(body, env));
     if (url.pathname === "/api/pair") {
-      const pair = takePair();
+      const pair = await takePair();
       return reply({ ...pair, pass: await passFor(pair.vow, env) });
     }
     if (url.pathname === "/api/progress") return reply(progress());
