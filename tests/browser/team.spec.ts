@@ -124,6 +124,7 @@ test("two owners: a permission slipped into the request is refused by the partne
   await heading(bola, "That did not work");
   await expect(bola.locator("main")).toContainText("is not what this phone finds now. Do not approve.");
   await expect(bola.getByRole("button", { name: /Approve/ })).toHaveCount(0);
+  await bola.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("two owners: 20 dollars rewritten to 200 pays nothing, even if the partner approves it", async ({ page, browser }) => {
@@ -140,6 +141,7 @@ test("two owners: 20 dollars rewritten to 200 pays nothing, even if the partner 
   await heading(bola, "Stopped");
   await press(bola, "Back to my wallet");
   await balance(bola, "You have 500 dollars. You have 0 dollars in Demo Savings.");
+  await bola.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("two owners: the scam shop is stopped on the ledger after both approve", async ({ page, browser }) => {
