@@ -27,6 +27,7 @@
 
 **Known risks**
 - Test wallets made before two owners were added cannot be used any more. The page says so and offers a new one.
+- Wallets made on the live site before this version keep working, but show no swap button: they do not know the new swap and its price check. A new wallet does.
 - In a shared wallet, the recovery person could replace both keys, one after the other, if both owners ignore the warnings for 3 days each.
 - The half-approved request waits on our server for five minutes. The server can lose it, but cannot change it unnoticed: the second phone and the contract check it again.
 - A helper's key is kept in the helper's browser. Whoever can read that browser can ask for a new key, which the owner's phone can stop within 3 days.
