@@ -17,6 +17,9 @@ export function amount(n: bigint, decimals = 7): string {
   return digits.slice(0, -decimals) + (rest && `.${rest}`);
 }
 
+/** Rounded down to cents, for numbers that change with a price. */
+export const about = (n: bigint) => amount(n - (n % 100_000n));
+
 /** What a person types, as base units. Null if it is not a plain amount. */
 export function parseAmount(text: string, decimals = 7): bigint | null {
   const m = /^(\d{1,12})(?:\.(\d+))?$/.exec(text.trim());

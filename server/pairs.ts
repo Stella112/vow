@@ -3,10 +3,10 @@
 // Both keys are throwaway keys in this server's memory, so both approvals are SIMULATED. The
 // payments are real testnet transactions.
 import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { Refused, bytes, makeWallet, need, server, spec, submit, type Env } from "./ledger.ts";
+import { Refused, hex, makeWallet, need, server, spec, submit, type Env } from "./ledger.ts";
 import { again } from "../shared/again.ts";
-import { approvable, type Answer } from "../shared/approval.ts";
-import { SCAM } from "../shared/scam.ts";
+import { approvable, payloadOf, type Answer } from "../shared/approval.ts";
+import { HONEST, PRICE, SCAMS, hiddenSteps, isScam } from "../shared/scam.ts";
 import config from "../shared/config.json" with { type: "json" };
 
 interface Pair { ordinary: Keypair; vow: string; finger: CryptoKey; origin: string }
@@ -18,20 +18,25 @@ const HOLD = 120_000;
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
 const ready: Pair[] = [];
-const given = new Map<string, { pair: Pair; at: number }>();
+const given = new Map<string, { pair: Pair; at: number; /** A thief had it, so it is not as new any more. */ used?: boolean }>();
 let filling = false;
-let trouble = false;
+/** Transactions of the pair that is being made and that Stellar has already kept. */
+let done = 0;
+const STEPS = 6;
+/** How many tries in a row have failed. One lost connection is normal, and the next try follows at once. */
+let failed = 0;
+const trouble = () => failed >= 3;
 let more = () => {};
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const address = (a: string) => new Address(a).toScVal();
 const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
-const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const base64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 
 async function landed(hash: string) {
   const { status } = await server.pollTransaction(hash, { attempts: 40, sleepStrategy: () => 1000 });
   if (status !== "SUCCESS") throw new Error(`${status} ${hash}`);
+  done++;
 }
 
 // ----- the ordinary wallet: a normal Stellar account that signs what it is asked to sign -----
@@ -51,7 +56,9 @@ async function sendAs(account: Keypair, operations: xdr.Operation[], also: Keypa
 
 async function ordinaryWallet(env: Env): Promise<Keypair> {
   const [account, issuer] = [Keypair.random(), Keypair.fromSecret(env.ISSUER_SECRET)];
-  await again(() => server.fundAddress(account.publicKey()));
+  // If only the answer was lost, the account is there, and asking a second time is refused.
+  await again(() => server.fundAddress(account.publicKey()).catch(() => server.getAccount(account.publicKey())));
+  done++;
   const asset = new Asset("VUSD", issuer.publicKey());
   await landed(await sendAs(account, [
     Operation.changeTrust({ asset }),
@@ -118,17 +125,17 @@ export function keepPairs(env: Env, origin: string) {
   more = async () => {
     if (filling) return;
     filling = true;
-    for (let wait = 5_000; ready.length < want; ) {
+    while (ready.length < want) {
       try {
+        done = 0;
         const [ordinary, made] = await Promise.all([ordinaryWallet(env), vowWallet(env, origin)]);
         ready.push({ ordinary, ...made, origin });
-        [trouble, wait] = [false, 5_000];
+        failed = 0;
       } catch (error) {
         // For the server's own log. It holds public transaction data only.
         console.error("a demo pair failed:", error instanceof Error ? error.message : error);
-        trouble = true;
-        await pause(wait);
-        wait = Math.min(wait * 2, 300_000);
+        failed++;
+        await pause(Math.min(1_000 * 3 ** failed, 300_000));
       }
     }
     filling = false;
@@ -136,12 +143,15 @@ export function keepPairs(env: Env, origin: string) {
   more();
 }
 
+/** For the page, while it waits: how far the next pair really is. */
+export const progress = () => ({ ready: ready.length, making: filling && !trouble(), done, of: STEPS });
+
 /** One pair for one visitor. The page reads both balances from Stellar before anything is sent. */
 export function takePair(now = Date.now()) {
-  for (const [id, { pair, at }] of given) if (now - at > HOLD && given.delete(id)) ready.push(pair);
+  for (const [id, { pair, at, used }] of given) if (now - at > HOLD && given.delete(id) && !used) ready.push(pair);
   const pair = ready.shift();
   if (!pair) {
-    throw new Refused(trouble ? "Stellar's test network does not answer well right now, so no wallets are ready. Nothing was sent. Try again later."
+    throw new Refused(trouble() ? "Stellar's test network does not answer well right now, so no wallets are ready. Nothing was sent. Try again later."
       : "All prepared wallets were just used, and new ones are being made. Nothing was sent. Try again in half a minute.", 503);
   }
   more();
@@ -150,22 +160,55 @@ export function takePair(now = Date.now()) {
   return { id, ordinary: pair.ordinary.publicKey(), vow: pair.vow };
 }
 
-/** The ordinary wallet signs and sends the shop's request. The VOW wallet's simulated finger
- * approves the ending that the page has built, and the page sends that one like any other payment. */
+type Listed = { to: string; f: string; args: { address?: string; i128?: string; u32?: number }[] };
+const values = ({ args }: Listed, me: string) => args.map((a) => (a.address ? address(a.address === "WALLET" ? me : a.address) : a.i128 ? i128(BigInt(a.i128)) : nativeToScVal(a.u32, { type: "u32" })));
+const same = (a: xdr.ScVal[], b: xdr.ScVal[]) => a.length === b.length && a.every((x, i) => x.toXdr("base64") === b[i]!.toXdr("base64"));
+
+/** What the simulated finger signs. It must be the payment that this server builds itself from the
+ * list, with an ending that lets no more leave than the price that the shop shows. */
+export async function listed(approval: unknown, vow: string, steps: Listed[]): Promise<Uint8Array> {
+  need(typeof approval === "string", "Nothing to approve");
+  const entry = xdr.SorobanAuthorizationEntry.fromXdr(approval, "base64");
+  need(entry.credentials.type === "sorobanCredentialsAddressV2", "Wrong kind of approval");
+  const { address: who, signatureExpirationLedger } = entry.credentials.addressV2;
+  const { function: root, subInvocations } = entry.rootInvocation;
+  need(root.type === "sorobanAuthorizedFunctionTypeContractFn" && subInvocations.length === 0, "Approval for more than one call");
+  const call = root.value as xdr.InvokeContractArgs;
+  const run = Address.fromScAddress(who).toString() === vow && Address.fromScAddress(call.contractAddress).toString() === vow && call.functionName.toString() === "run";
+  need(run && call.args.length === 2, "Not this wallet's payment");
+  const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
+  const asked = call.args[0]!.value as xdr.ScVal[];
+  // Beside a swap stands the price check, which can only refuse.
+  const isCheck = (s: xdr.ScVal | undefined) => s && scValToNative(field(s, "to")) === config.fairPrice && scValToNative(field(s, "f")) === "check";
+  const swap = steps[0]!.f === "swap";
+  need(asked.length === steps.length + (swap ? 1 : 0) && (!swap || isCheck(asked[1])) && steps.every((s, i) => scValToNative(field(asked[i]!, "to")) === s.to && scValToNative(field(asked[i]!, "f")) === s.f
+    && same(field(asked[i]!, "args").value as xdr.ScVal[], values(s, vow))), "Not a payment from our list");
+  const end = call.args[1]!;
+  const honest = (field(end, "coins").value as xdr.ScMapEntry[]).every(({ key, val }) => scValToNative(val).most_out <= (scValToNative(key) === config.coin ? PRICE : 0n));
+  need(honest && (field(end, "lines").value as xdr.ScVal[]).length === 0, "Not an honest ending");
+  return payloadOf(entry, signatureExpirationLedger);
+}
+
+/** The simulated finger approves the honest ending that the page has built, and the page sends it
+ * like any other payment. `scam`: the ordinary wallet signs and sends the same request too.
+ * `hidden`: "Be the thief". A refused attack changes nothing, so the visitor may go on with that wallet. */
 export async function robPair(body: Record<string, unknown>) {
-  const { id, payload } = body;
-  const pair = typeof id === "string" ? given.get(id)?.pair : undefined;
-  need(pair, "These two wallets were already used, or waited too long. Start again");
-  need(typeof payload === "string" && payload.length === 44 && bytes(payload).length === 32, "Nothing to approve");
-  given.delete(id as string);
-  const me = pair.ordinary.publicKey();
-  const args = SCAM.args.map((a) => ("address" in a ? address(a.address === "WALLET" ? me : a.address!) : "i128" in a ? i128(BigInt(a.i128!)) : nativeToScVal(a.u32, { type: "u32" })));
+  const { id, scam, hidden, approval } = body;
+  const held = typeof id === "string" ? given.get(id) : undefined;
+  need(held, "These two wallets were already used, or waited too long. Start again");
+  const { pair } = held;
+  const own = hidden === undefined ? undefined : hiddenSteps(hidden);
+  need(hidden === undefined ? isScam(scam) : own && scam === undefined, "Not one of our scams");
+  const payload = await listed(approval, pair.vow, own ? [HONEST, ...own] : [SCAMS[scam as keyof typeof SCAMS]]);
+  if (own) Object.assign(held, { used: true, at: Date.now() });
+  else need(given.delete(id as string), "These two wallets were already used, or waited too long. Start again");
+  const robbed = own ? undefined : SCAMS[scam as keyof typeof SCAMS];
   const [hash, answer] = await Promise.all([
-    sendAs(pair.ordinary, [Operation.invokeContractFunction({ contract: SCAM.to, function: SCAM.f, args })]).catch((error) => {
+    robbed && sendAs(pair.ordinary, [Operation.invokeContractFunction({ contract: robbed.to, function: robbed.f, args: values(robbed, pair.ordinary.publicKey()) })]).catch((error) => {
       console.error("an ordinary payment failed:", error instanceof Error ? error.message : error);
       throw new Refused("Stellar did not answer", 502);
     }),
-    touch(pair.finger, bytes(payload), pair.origin),
+    touch(pair.finger, payload, pair.origin),
   ]);
   return { hash, authenticator_data: base64(answer.authenticator_data), client_data: base64(answer.client_data), signature: base64(answer.signature) };
 }

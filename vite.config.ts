@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { defineConfig, loadEnv, type Connect } from "vite";
+import { defineConfig, loadEnv, type Connect, type PreviewServer, type ViteDevServer } from "vite";
 import { keepPairs } from "./server/pairs.ts";
 import { handle, type Env } from "./server/payer.ts";
 
@@ -36,7 +36,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
   if (!urls.wallet || !urls.shops) throw new Error("Set VOW_WALLET_URL and VOW_SHOPS_URL, or VOW_LOCAL=1");
   // The same security headers as server/main.ts.
   const headers = Object.fromEntries(readFileSync(resolve(root, "public/_headers"), "utf8").split("\n").filter((l) => /^ {2}\S/.test(l)).map((l) => [l.slice(2, l.indexOf(":")), l.slice(l.indexOf(":") + 2).trim()]));
-  const pages = site === "shops" ? ["index", "honest", "scam"] : ["index"];
+  const pages = site === "shops" ? ["index", "honest", "scam", "assistant"] : ["index"];
   const port = site === "shops" ? 5174 : 5173;
   return {
     root,
@@ -47,13 +47,16 @@ export default defineConfig(({ mode, command, isPreview }) => {
     server: { port, strictPort: true, fs: { allow: [process.cwd()] } },
     preview: { port, strictPort: true, headers },
     build: { outDir: resolve("dist", site), emptyOutDir: true, assetsInlineLimit: 0, modulePreload: { polyfill: false }, rollupOptions: { input: pages.map((p) => resolve(root, `${p}.html`)) } },
-    plugins: site === "wallet" ? [{
+    plugins: [{
+      name: "addresses",
+      transformIndexHtml: (html: string) => html.replaceAll("__WALLET__", urls.wallet!).replaceAll("__SHOPS__", urls.shops!),
+    }, ...(site === "wallet" ? [{
       name: "fee-payer",
-      configureServer: (s) => void s.middlewares.use(feePayer(secrets)),
-      configurePreviewServer: (s) => {
+      configureServer: (s: ViteDevServer) => void s.middlewares.use(feePayer(secrets)),
+      configurePreviewServer: (s: PreviewServer) => {
         s.middlewares.use(feePayer(secrets));
         keepPairs(secrets, LOCAL.wallet);
       },
-    }] : [],
+    }] : [])],
   };
 });

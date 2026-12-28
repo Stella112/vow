@@ -4,7 +4,7 @@
 // the owner's phone can stop during the wait.
 import { Address, Keypair, Operation, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Refused, bytes, makeWallet, need, server, submit, type Env } from "./ledger.ts";
-import { robPair, takePair } from "./pairs.ts";
+import { progress, robPair, takePair } from "./pairs.ts";
 import { again } from "../shared/again.ts";
 import { instance, ownersIn } from "../shared/instance.ts";
 import config from "../shared/config.json" with { type: "json" };
@@ -164,7 +164,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (request.headers.get("origin") !== url.origin) throw new Refused("Only for the wallet page", 403);
     const text = await request.text();
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
-    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15, "/api/redeem": 6, "/api/together": 120, "/api/pair": 5, "/api/rob": 5 };
+    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15, "/api/redeem": 6, "/api/together": 120, "/api/pair": 5, "/api/rob": 10, "/api/progress": 60 };
     const limit = most[url.pathname];
     if (!limit) throw new Refused("Not found", 404);
     if (tooMany(`${url.pathname} ${who}`, limit)) {
@@ -184,6 +184,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
       const pair = takePair();
       return reply({ ...pair, pass: await passFor(pair.vow, env) });
     }
+    if (url.pathname === "/api/progress") return reply(progress());
     if (url.pathname === "/api/rob") return reply(await robPair(body));
     return reply(url.pathname === "/api/recover" ? await recover(body, env) : await send(body, env));
   } catch (error) {

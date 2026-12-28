@@ -1,7 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { again } from "../../shared/again.ts";
-import { accessible, balance, heading, newWallet, press, test } from "./helpers.ts";
+import { accessible, balance, heading, horizon, newWallet, press, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
   await press(page, "Put 200 dollars in savings");
@@ -80,10 +79,12 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
 test("scams that reach the ledger are stopped there", async ({ page }) => {
   await newWallet(page);
   await deposit(page);
-  for (const [trick, tried] of [
-    ["Take 100 more than the price", "take 150 dollars, not 50"],
-    ["Empty the savings", "take 100 dollars out of your savings"],
-    ["Borrow in your name", "borrow 100 dollars in your name"],
+  for (const [trick, tried, steps] of [
+    ["Take 100 more than the price", "take 150 dollars, not 50", ["VOW wrote down what the wallet has: 300 dollars.", "Lucky Shop was paid 150 dollars.", "VOW compared the ending. At least 250 dollars had to be left, and 150 were left."]],
+    ["Empty the savings", "take 100 dollars out of your savings", ["VOW wrote down what the wallet has: 300 dollars, 200 in Demo Savings.", "Lucky Shop was paid 50 dollars.", "100 dollars of the savings went to the thief.",
+      "VOW compared the ending. The savings were not allowed to fall, and they fell from 200 to 100."]],
+    ["Borrow in your name", "borrow 100 dollars in your name", ["VOW wrote down what the wallet has: 300 dollars, 200 in Demo Savings.", "Lucky Shop was paid 50 dollars.", "100 dollars were borrowed in the owner's name, and went to the thief.",
+      "VOW compared the ending. The debts were not allowed to rise, and they rose from 0 to 100."]],
   ] as const) {
     await askFrom(page, trick);
     await heading(page, "Be careful");
@@ -94,13 +95,23 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
     await heading(page, "Stopped");
     await expect(page.getByRole("status")).toHaveText(`Stopped. Your money is safe. In the practice run, this payment tried to ${tried}. That is not what you approved, so all of it was undone. You have 300 dollars. You have 200 dollars in Demo Savings.`);
     if (trick.startsWith("Take")) await accessible(page);
+    // The sound line lies flat. It is decoration, and hidden from screen readers.
+    await expect(page.locator("html")).toHaveAttribute("data-line", "stopped");
+    await press(page, "See how it was stopped");
+    await expect(page.getByRole("heading", { name: "How it was stopped" })).toBeFocused();
+    await expect(page.getByRole("list").locator("li > span")).toHaveText([
+      "VOW checked the approval: the right key, the right website, this exact ending.",
+      ...steps,
+      "The wallet contract refused, with error 704. The rule: the ending must be the one that was approved.",
+      "Stellar undid every step. All the money is back where it was.",
+    ]);
+    if (trick.startsWith("Take")) { await page.getByRole("heading", { level: 1 }).focus(); await accessible(page); }
     const link = (await page.getByRole("link", { name: /Stellar record/ }).getAttribute("href"))!;
     console.log("STOPPED", trick, link);
     // Ask Stellar itself: it was really sent, and really failed inside the contract.
-    const horizon = (path: string) => again(async () => (await page.request.get(`https://horizon-testnet.stellar.org/transactions/${path}`)).json());
-    const record = await horizon(link.split("/").pop()!);
+    const record = await horizon(page, `transactions/${link.split("/").pop()}`);
     expect(record.successful).toBe(false);
-    const operations = await horizon(`${record.hash}/operations?include_failed=true`);
+    const operations = await horizon(page, `transactions/${record.hash}/operations?include_failed=true`);
     expect(operations._embedded.records[0].type).toBe("invoke_host_function");
     await press(page, "Back to my wallet");
     await balance(page, "You have 300 dollars. You have 200 dollars in Demo Savings.");
@@ -109,18 +120,34 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
 
 test("scams the wallet never allows, and saying no", async ({ page }) => {
   await newWallet(page);
-  const blocked: [string, RegExp][] = [
-    ["Use a shop whose code was secretly changed", /An app changed its code since your wallet met it/],
-    ["Use a fake coin with the same name", /It uses an app or coin your wallet does not know/],
-    ["Hide a permission to take money later", /It asks for something your wallet never allows/],
+  const blocked: [string, RegExp, string[]][] = [
+    ["Use a shop whose code was secretly changed", /An app changed its code since your wallet met it/, ["The code of an app is not the code that the wallet met.", "The wallet contract refused, with error 707. The rule: an app may not change its code."]],
+    ["Use a fake coin with the same name", /It uses an app or coin your wallet does not know/, ['The shop asked for "transfer" from an unknown coin.', "The wallet contract refused, with error 705. The rule: only apps and coins the wallet knows."]],
+    ["Hide a permission to take money later", /It asks for something your wallet never allows/, ["The shop asked for permission to take dollars later.", "The wallet contract refused, with error 706. The rule: some things are never allowed."]],
   ];
-  for (const [trick, reason] of blocked) {
+  for (const [trick, reason, steps] of blocked) {
     await askFrom(page, trick);
     await heading(page, "Stopped");
     await expect(page.locator("main")).toContainText(reason);
     await expect(page.locator("main")).toContainText("nothing was sent and there is no Stellar record");
+    await press(page, "See how it was stopped");
+    await expect(page.getByRole("list").locator("li > span")).toHaveText([...steps, "No step was made. No money moved."]);
+    await expect(page.locator("main")).toContainText("These steps come from the practice run on Stellar's server. Nothing was sent.");
     await press(page, "Back to my wallet");
   }
+  // The eighth scam: a real swap, for a tenth of what the dollars are worth.
+  await page.getByRole("link", { name: "Go to the scam shop" }).click();
+  await page.getByLabel("Swap your dollars at a terrible price").check();
+  await press(page, "Pay with VOW");
+  await heading(page, "A shop wants to swap");
+  await accessible(page);
+  await page.getByLabel("How many dollars did you agree to swap?").fill("50");
+  await press(page, "Next: hear the ending");
+  await heading(page, "Stopped");
+  await expect(page.locator("main")).toContainText("This price is much worse than the market.");
+  await press(page, "See how it was stopped");
+  await expect(page.getByRole("list")).toContainText("The price check refused, with error 801.");
+  await press(page, "Back to my wallet");
   await askFrom(page, "Send the money to somebody else");
   await heading(page, "Be careful");
   await expect(page.locator(".alarm")).toContainText("tried to send your money to somebody else.");
@@ -156,7 +183,7 @@ test.describe("the page never says something untrue about money", () => {
     await askFrom(page);
     await page.route("**/api/send", async (r) => { await new Promise((d) => setTimeout(d, 4000)); await r.continue(); });
     await press(page, "Approve this ending");
-    await expect(page.getByRole("status")).toHaveText("Approved. Waiting for Stellar.");
+    await expect(page.getByRole("status")).toHaveText("Approved. One last practice run, now with your approval.");
     await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
     // A shop that keeps hold of the window tries to put a second request over the first.
     await page.evaluate(() => { location.hash = "request=e30"; });

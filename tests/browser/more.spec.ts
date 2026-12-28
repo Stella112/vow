@@ -1,13 +1,16 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import config from "../../shared/config.json" with { type: "json" };
 import { accessible, addPasskey, balance, heading, newWallet, press, test } from "./helpers.ts";
 
 const QUICK = "http://localhost:5175/"; // waits of 20 seconds instead of days
+if (!process.env.VOW_WALLET_URL) test.use({ baseURL: "http://localhost:5178" });
 const approveIt = async (page: Page) => {
   await press(page, "Approve this ending");
   await heading(page, "Paid");
   await press(page, "Back to my wallet");
 };
+const lumens = async (page: Page) => Number(/You have (?:about )?([\d.]+) lumens\./.exec((await page.locator("p.sentence").textContent())!)![1]);
 async function listen(page: Page) {
   await page.addInitScript(() => {
     const spoken: string[] = [];
@@ -21,12 +24,21 @@ test("dollars are swapped for lumens, saved in the real Blend test pool, and tak
   await newWallet(page);
   await press(page, "Swap dollars for lumens");
   await accessible(page);
-  await page.getByLabel("How many dollars do you want to swap?").fill("50");
+  await page.getByLabel("How many dollars do you want to swap?").fill("10");
   await press(page, "Next: hear the ending");
   await heading(page, "How this will end");
-  await expect(page.locator("#sentence")).toHaveText("You pay at most 50 dollars and keep at least 450. You pay at most 0 lumens and keep at least 99. Nothing else changes.");
+  // The price is the market's, so the number is another one every day. It is never more than two decimals long.
+  const said = /^You pay at most 10 dollars and keep at least 490\. You pay at most 0 lumens and keep at least (\d+(?:\.\d\d?)?)\. Nothing else changes\.$/;
+  await expect(page.locator("#sentence")).toHaveText(said);
+  const least = Number(said.exec((await page.locator("#sentence").textContent())!)![1]);
+  await expect(page.locator("main")).toContainText("Price checked against two sources. They are Reflector and Chainlink.");
+  await accessible(page);
   await approveIt(page);
-  await balance(page, "You have 450 dollars. You have 0 dollars in Demo Savings. You have 100 lumens.");
+  await balance(page, /^You have 490 dollars\. You have 0 dollars in Demo Savings\. You have (about )?[\d.]+ lumens\.$/);
+  const got = await lumens(page);
+  expect(got).toBeGreaterThanOrEqual(least);
+  expect(got).toBeLessThan(least * 1.02);
+  expect(got).toBeGreaterThan(60);
 
   await press(page, "Save in Blend");
   await expect(page.locator("main")).toContainText("Blend is a lending app that VOW did not make.");
@@ -35,21 +47,23 @@ test("dollars are swapped for lumens, saved in the real Blend test pool, and tak
   await accessible(page);
   await page.getByLabel("How many lumens do you want to save?").fill("60");
   await press(page, "Next: hear the ending");
-  await expect(page.locator("#sentence")).toHaveText(/^You pay at most 60 lumens and keep at least 40\. Your savings number 1000 in Blend end at [\d.]+ units or more, and fall by at most 0 units\. Nothing else changes\.$/);
+  await expect(page.locator("#sentence")).toHaveText(/^You pay at most 60 lumens and keep at least [\d.]+\. Your savings number 1000 in Blend end at [\d.]+ units or more, and fall by at most 0 units\. Nothing else changes\.$/);
   await approveIt(page);
-  await balance(page, /^You have 450 dollars\. You have 0 dollars in Demo Savings\. You have 40 lumens\. You have about (59\.99|60) lumens in Blend\.$/);
+  await balance(page, /^You have 490 dollars\. You have 0 dollars in Demo Savings\. You have (about )?[\d.]+ lumens\. You have about (59\.99|60) lumens in Blend\.$/);
+  expect(await lumens(page)).toBeCloseTo(got - 60, 1);
 
   await press(page, "Save in Blend");
   await press(page, "Take lumens out of Blend");
   await page.getByLabel("How many lumens do you want to take out?").fill("20");
   await press(page, "Next: hear the ending");
-  await expect(page.locator("#sentence")).toContainText("You pay at most 0 lumens and keep at least 59.8. Your savings number 1000 in Blend");
+  await expect(page.locator("#sentence")).toContainText(/^You pay at most 0 lumens and keep at least [\d.]+\. Your savings number 1000 in Blend/);
   await approveIt(page);
-  await balance(page, /You have 60 lumens\. You have about (39\.99|40) lumens in Blend\.$/);
+  await balance(page, /lumens\. You have about (39\.99|40) lumens in Blend\.$/);
+  expect(await lumens(page)).toBeCloseTo(got - 40, 1);
   await press(page, "Swap dollars for lumens");
-  await page.getByLabel("How many dollars do you want to swap?").fill("451");
+  await page.getByLabel("How many dollars do you want to swap?").fill("491");
   await press(page, "Next: hear the ending");
-  await expect(page.locator("main")).toContainText("You do not have enough dollars. You have 450 dollars.");
+  await expect(page.locator("main")).toContainText("You do not have enough dollars. You have 490 dollars.");
 });
 
 test("a balance only for earphones is never shown or said by itself", async ({ page }) => {
@@ -83,8 +97,8 @@ test("read everything to me: the first press only says the button", async ({ pag
   const last = async () => (await spoken()).at(-1) ?? "";
   await page.goto("/");
   await page.getByLabel("Read everything to me").check();
-  await expect.poll(last).toContain("Welcome to VOW. You hear how a payment will end.");
-  await expect.poll(last).toContain("You can press: See the same scam hit two wallets, Hear this, Create my wallet");
+  await expect.poll(last).toContain("Welcome to VOW. A talking wallet. You approve how a payment must end");
+  await expect.poll(last).toContain("You can press: Rob them both, Create my wallet, Hear this");
   await press(page, "Create my wallet");
   await expect.poll(last).toBe("Create my wallet. Press again to do this.");
   await heading(page, "Welcome to VOW");
@@ -208,17 +222,19 @@ test("a lost phone comes back through a trusted person's own device, not our ser
 test("any website can ask for a payment with a plain link, and cannot choose the price", async ({ page }) => {
   await newWallet(page);
   const wallet = page.url();
-  const ask = Buffer.from(JSON.stringify({ to: config.coin, f: "transfer", args: [{ address: "WALLET" }, { address: config.thief }, { i128: "70000000" }] })).toString("base64url");
-  await page.route("https://other-shop.example/", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><title>Other shop</title><a href="${wallet}#request=${ask}">Pay 7 dollars with VOW</a>` }));
+  // The very example of docs/USE_VOW.md. Only the address of the wallet page and of today's test coin are put in.
+  const example = /```html\n([\s\S]+?)```/.exec(readFileSync("docs/USE_VOW.md", "utf8"))![1]!
+    .replace(/const WALLET = "[^"]+"/, `const WALLET = "${new URL(wallet).origin}"`).replace(/const DOLLARS = "[^"]+"/, `const DOLLARS = "${config.coin}"`);
+  await page.route("https://other-shop.example/", (r) => r.fulfill({ contentType: "text/html", body: example }));
   await page.goto("https://other-shop.example/");
-  await page.getByRole("link").click();
+  await press(page, "Pay 7 dollars with VOW");
   await heading(page, "A shop wants a payment");
   await page.getByRole("textbox").fill("7");
   await press(page, "Next: hear the ending");
   await expect(page.locator("#sentence")).toHaveText(/^SOMEBODY NEW, code( \d{4}){5} gets 7 dollars\. You pay at most 7 dollars and keep at least 493\. Nothing else changes\.$/);
   await press(page, "Cancel");
   await page.goto("https://other-shop.example/");
-  await page.getByRole("link").click();
+  await press(page, "Pay 7 dollars with VOW");
   await page.getByRole("textbox").fill("5");
   await press(page, "Next: hear the ending");
   await heading(page, "Be careful");

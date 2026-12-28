@@ -15,9 +15,26 @@ export function bestVoice<V extends Voice>(voices: V[]): V | null {
 // Browsers load the list late, so ask for it at once.
 if ("window" in globalThis && "speechSynthesis" in window) speechSynthesis.getVoices();
 
+/** The sound line at the top. It is only decoration: the words say the same. */
+let quiet = true;
+let stopped = false;
+function draw() {
+  document.documentElement.dataset.line = stopped ? "stopped" : quiet ? "" : "speaking";
+}
+/** Flat when a payment was stopped, until the next screen. */
+export function flatLine(flat: boolean) {
+  stopped = flat;
+  draw();
+}
+
 export function hush(): void {
+  quiet = true;
+  draw();
   if ("speechSynthesis" in window) speechSynthesis.cancel();
 }
+
+/** 0.95 is our normal speed. */
+export const pace = { rate: 0.95 };
 
 export function speak(text: string, failed: () => void): void {
   if (!("speechSynthesis" in window)) return failed();
@@ -27,8 +44,12 @@ export function speak(text: string, failed: () => void): void {
     const words = new SpeechSynthesisUtterance(text);
     words.voice = voice;
     words.lang = voice?.lang ?? "en-GB";
-    words.rate = 0.95;
+    words.rate = pace.rate;
+    words.onstart = () => { quiet = false; draw(); };
+    words.onend = () => { quiet = true; draw(); };
     words.onerror = (e) => {
+      quiet = true;
+      draw();
       if (e.error !== "canceled" && e.error !== "interrupted") otherwise();
     };
     speechSynthesis.speak(words);

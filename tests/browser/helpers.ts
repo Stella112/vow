@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
+import { again } from "../../shared/again.ts";
 
 /** A SIMULATED passkey device. Each one has its own keys, like a separate phone. */
 export async function addPasskey(page: Page) {
@@ -29,7 +30,7 @@ export const press = (page: Page, name: string) => page.getByRole("button", { na
 export async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
-  const small = await page.locator("button, a.button, a.plain, label.check, input[type=text]").evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().height < 48).map((x) => x.textContent));
+  const small = await page.locator("button, a.button, a.plain, label.check, input[type=text], input[type=number], select").evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().height < 48).map((x) => x.textContent));
   expect(small, "touch areas under 48 pixels").toEqual([]);
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 }
@@ -42,3 +43,10 @@ export async function newWallet(page: Page, at = "/") {
   await balance(page, "You have 500 dollars. You have 0 dollars in Demo Savings.");
 }
 export const balance = (page: Page, text: string | RegExp) => expect(page.locator("p.sentence")).toHaveText(text);
+
+/** Another Stellar server, that VOW never talks to. When it is too busy it sends an error page, and that is not an answer. */
+export const horizon = (page: Page, path: string) => again(async () => {
+  const reply = await page.request.get(`https://horizon-testnet.stellar.org/${path}`);
+  if (!reply.ok()) throw new Error(`Horizon answered ${reply.status()} for ${path}`);
+  return reply.json();
+}, 2_000);

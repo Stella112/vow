@@ -1,5 +1,6 @@
 // Small helpers every screen uses.
-import { hush, speak } from "./speech.ts";
+import type { Stop } from "./day.ts";
+import { flatLine, hush, speak } from "./speech.ts";
 
 const main = document.querySelector<HTMLElement>("#main")!;
 const status = document.querySelector<HTMLElement>("#status")!;
@@ -24,6 +25,21 @@ export const saved = (): Saved | null => {
   return s?.key ? s : null;
 };
 export const passkeyId = (s: Saved) => Uint8Array.from(atob(s.passkey), (c) => c.charCodeAt(0));
+
+/** "yes": hidden. "ear": only spoken, after the owner says the earphones are in. */
+export const hidden = () => ["yes", "ear"].includes(load("hide") ?? "");
+export const earOnly = () => load("hide") === "ear";
+
+/** Payments that were stopped, remembered on this phone only: they move nothing, so Stellar has no record of a coin moving. */
+export const stops = (wallet: string): Stop[] => {
+  const all = JSON.parse(load("stopped") ?? "{}") as { wallet?: string; list?: Stop[] };
+  return all.wallet === wallet ? all.list ?? [] : [];
+};
+export const rememberStop = (wallet: string, why: string, hash?: string) => {
+  const before = stops(wallet);
+  if (hash && before.some((s) => s.hash === hash)) return;
+  keep("stopped", JSON.stringify({ wallet, list: [...before, { at: Date.now(), why, hash }].slice(-200) }));
+};
 
 // ----- small helpers -----
 
@@ -74,11 +90,15 @@ document.addEventListener("click", (e) => {
 }, true);
 document.addEventListener("focusin", (e) => {
   const it = e.target;
-  if (aloud.checked && it instanceof HTMLInputElement && main.contains(it) && it.labels?.[0]) speak(it.labels[0].textContent!, () => {});
+  if (!aloud.checked || !(it instanceof HTMLInputElement || it instanceof HTMLSelectElement) || !main.contains(it) || !it.labels?.[0]) return;
+  const has = it instanceof HTMLSelectElement ? `. ${it.selectedOptions[0]?.textContent}` : "";
+  speak(it.labels[0].textContent! + has, () => {});
 });
 document.addEventListener("input", (e) => {
-  const it = e.target as HTMLInputElement;
-  if (aloud.checked && it.inputMode === "decimal") speak(it.value || "empty", () => {});
+  const it = e.target;
+  if (!aloud.checked) return;
+  if (it instanceof HTMLSelectElement) speak(it.selectedOptions[0]?.textContent ?? "", () => {});
+  if (it instanceof HTMLInputElement && ["decimal", "numeric"].includes(it.inputMode)) speak(it.value || "empty", () => {});
 });
 
 /** `secret` words are for ears only and never appear on the screen. */
@@ -108,6 +128,7 @@ let screenNumber = 0;
 /** Shows a screen and moves focus to its heading. Returns a check for "still on this screen?". */
 export function show(title: string, ...children: Child[]) {
   hush();
+  flatLine(false);
   status.textContent = "";
   const mine = ++screenNumber;
   const heading = el("h1", { tabIndex: -1 }, title);

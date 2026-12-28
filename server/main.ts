@@ -10,7 +10,7 @@ const env = process.env as unknown as Env & Record<"VOW_WALLET_URL" | "VOW_SHOPS
 for (const name of ["VOW_WALLET_URL", "VOW_SHOPS_URL", "PORT", "DEPLOYER_SECRET", "ISSUER_SECRET", "RECOVERY_SECRET"] as const) {
   if (!env[name]) throw new Error(`${name} is not set`);
 }
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 const MOST = 100_000;
 
 /** Every file is read once at the start, so no request can reach any other file. */

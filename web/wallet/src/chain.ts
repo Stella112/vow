@@ -7,7 +7,10 @@ import { again, inTime } from "../../../shared/again.ts";
 import { base64, instance, ownersIn } from "../../../shared/instance.ts";
 import { approvable, type Answer, type Half } from "../../../shared/approval.ts";
 import config from "../../../shared/config.json";
-import { amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
+import type { Hidden } from "../../../shared/scam.ts";
+import { addsUp, collect, ledgerOf, movesOf, type Known, type Records } from "./day.ts";
+import { checkStep, isSwap, unfair } from "./fair.ts";
+import { about, amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
 
 export { config, type Half };
 const server = new rpc.Server(config.rpc);
@@ -124,13 +127,19 @@ function inOrder(coins: Ending["coins"]): Ending["coins"] {
 }
 
 export const swapStep = (n: bigint): Step => ({ to: config.swap, f: "swap", args: [{ address: "WALLET" }, { i128: String(n) }] });
+/** Lumens for one dollar, as this shop says it. */
+export const marketPrice = async (at: string = config.swap) => BigInt((await read(at, "price", [])).value);
 /** Prices move. The owner is promised 99 percent of what the price gives right now. */
-export async function swapEnding(n: bigint, now: Money): Promise<Ending> {
-  const price = BigInt((await read(config.swap, "price", [])).value);
+export async function swapEnding(n: bigint, now: Money, at: string = config.swap): Promise<Ending> {
+  const [price, left] = await Promise.all([marketPrice(at), read(config.lumens, "balance", [address(at)])]);
   const least = ((n * price) / 10_000_000n) * 99n / 100n;
+  if (BigInt(left.value) < least) throw new Error(`This demo swap has only ${about(BigInt(left.value))} lumens left. Try a smaller amount.`);
+  // Seven decimals are hard to listen to. In a bigger swap the owner hears two, rounded down.
+  const total = now.lumens + least;
+  const said = least < 100_000_000n ? total : total - (total % 100_000n);
   return {
     ...fresh(now), gets: [], lines: [],
-    coins: inOrder([[config.coin, { least: now.inHand - n, most_out: n }], [config.lumens, { least: now.lumens + least, most_out: 0n }]]),
+    coins: inOrder([[config.coin, { least: now.inHand - n, most_out: n }], [config.lumens, { least: said, most_out: 0n }]]),
   };
 }
 
@@ -175,32 +184,39 @@ export interface Plan extends Shareable {
   reason?: number;
   /** What it did in the practice run that the ending does not allow, in plain words. */
   tried?: string;
+  /** The price check beside a swap is part of what is approved. */
+  priced: boolean;
+  /** If the practice run was refused at once: Stellar's own list of what happened in it. */
+  events?: xdr.DiagnosticEvent[];
   /** The approved payment number and time limit. */
   id: Uint8Array;
   until: bigint;
   /** On this page's own clock. After this the wallet would say it is too late. */
   staleAt: number;
   payload?: Uint8Array<ArrayBuffer>;
+  /** The same approval, still without a signature. Our server reads it before a demo wallet signs. */
+  unsigned?: string;
   finish?: (answer: Answer, partner: boolean, pass: string) => Promise<string>;
 }
 
 /** Read from the call itself and the permissions that the practice run needed, never from the shop's own words. */
-function triedTo(step: Step, may: May[], end: Ending, wallet: string): string {
-  const first = { contract: step.to, fn_name: step.f, args: step.args.map((a) => toVal(a, wallet)) };
-  const calls = [first, ...may.map((m) => m.values[0]!.context)].map(({ contract, fn_name, args }) => ({ contract, fn_name, args: args.map((a) => scValToNative(a) as unknown) }));
+function triedTo(steps: Step[], may: May[], end: Ending, wallet: string): string {
+  const own = steps.map((step) => ({ contract: step.to, fn_name: step.f, args: step.args.map((a) => toVal(a, wallet)) }));
+  const calls = [...own, ...may.map((m) => m.values[0]!.context)].map(({ contract, fn_name, args }) => ({ contract, fn_name, args: args.map((a) => scValToNative(a) as unknown) }));
   const sum = (f: string, at: string) => calls.filter((c) => c.contract === at && c.fn_name === f && c.args[0] === wallet).reduce((n, c) => n + (c.args[2] as bigint), 0n);
   const [taken, most] = [sum("transfer", config.coin), end.coins.find(([c]) => c === config.coin)?.[1].most_out ?? 0n];
   const [saved, borrowed] = [sum("withdraw", config.savings), sum("borrow", config.savings)];
-  const stranger = calls.some((c) => c.contract === config.coin && c.fn_name === "transfer" && c.args[1] !== step.to && !end.gets.some((g) => g.who === c.args[1]));
+  const stranger = calls.some((c) => c.contract === config.coin && c.fn_name === "transfer" && !steps.some((s) => s.to === c.args[1]) && !end.gets.some((g) => g.who === c.args[1]));
   return [
     ...(taken > most ? [`take ${amount(taken)} dollars, not ${amount(most)}`] : []),
     ...(taken <= most && stranger ? ["send your money to somebody else"] : []),
     ...(saved ? [`take ${amount(saved)} dollars out of your savings`] : []),
     ...(borrowed ? [`borrow ${amount(borrowed)} dollars in your name`] : []),
-  ].join(" and ") || (step.to === config.swap ? "give you less than the ending promises" : "do something the ending does not allow");
+  ].join(" and ") || (steps.some(isSwap) ? "give you less than the ending promises" : "do something the ending does not allow");
 }
 
-const reasonIn = (error: string) => Number(/Error\(Contract, #(7\d\d)\)/.exec(error)?.[1]) || undefined;
+const reasonIn = ({ error, events }: rpc.Api.SimulateTransactionErrorResponse) => unfair(events) ?? codeIn(error);
+const codeIn = (error: string) => Number(/Error\(Contract, #(7\d\d)\)/.exec(error)?.[1]) || undefined;
 
 /** The nested permissions a call really needs, taken from the practice run and never from the shop. */
 function permissions(calls: xdr.SorobanAuthorizedInvocation[]): May[] {
@@ -241,24 +257,61 @@ const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find
 const CHANGED = "Your partner's request is not what this phone finds now. Do not approve. Ask them to start again.";
 const sameAs = (first: Half, args: xdr.ScVal[]) => first.args.length === args.length && args.every((a, i) => a.toXdr("base64") === first.args[i]);
 
+/** Sized from the practice run that worked, plus room for the passkey check and for reading the payees. */
+async function roomToRefuse(end: Ending, used: rpc.Api.SimulateTransactionSuccessResponse, own: SorobanDataBuilder[], owners: number, first?: Half) {
+  const reads = await Promise.all(end.gets.map((g) => read(g.coin, "balance", [address(g.who)])));
+  const builder = new SorobanDataBuilder(first ? xdr.SorobanTransactionData.fromXdr(first.data, "base64") : used.transactionData.build());
+  const seen = new Set<string>();
+  const once = (keys: xdr.LedgerKey[]) => keys.filter((k) => !seen.has(k.toXdr("base64")) && seen.add(k.toXdr("base64")));
+  // What one step writes must stay writable, or Stellar stops the payment before the wallet can refuse it.
+  const write = once([builder, ...own].flatMap((d) => d.getReadWrite()));
+  builder.setFootprint(once([builder, ...own, ...reads.map((r) => r.keys)].flatMap((d) => d.getReadOnly())), write);
+  const r = builder.build().resources;
+  builder.setResources(r.instructions + 15_000_000 * owners, r.diskReadBytes + 2_000, r.writeBytes + 1_000);
+  builder.setResourceFee(BigInt(used.minResourceFee) * 2n + 200_000n);
+  return builder.build();
+}
+
 /** The other owner's request, taken apart and checked from the start as if it were our own. */
 export async function planTogether(wallet: string, first: Half): Promise<Plan> {
   const [steps, end] = first.args.map((a) => xdr.ScVal.fromXdr(a, "base64"));
-  const [step, more] = steps!.value as xdr.ScVal[];
+  const [step, check, more] = steps!.value as xdr.ScVal[];
   if (!step || more || !end) throw new Error(CHANGED);
   const ending: Ending = {
     ...(scValToNative(end) as Ending),
     coins: (field(end, "coins").value as xdr.ScMapEntry[]).map(({ key, val }) => [scValToNative(key), scValToNative(val)]),
   };
-  return plan(wallet, { to: scValToNative(field(step, "to")), f: scValToNative(field(step, "f")), args: (field(step, "args").value as xdr.ScVal[]).map((raw) => ({ raw })) }, ending, first);
+  const asked: Step = { to: scValToNative(field(step, "to")), f: scValToNative(field(step, "f")), args: (field(step, "args").value as xdr.ScVal[]).map((raw) => ({ raw })) };
+  // This phone works out the price check by itself. If the first phone left it out or changed it, the two do not match.
+  if (Boolean(check) !== isSwap(asked)) throw new Error(CHANGED);
+  return plan(wallet, asked, ending, { first });
 }
 
-export async function plan(wallet: string, step: Step, end: Ending, first?: Half): Promise<Plan> {
-  const call = { to: step.to, f: step.f, args: step.args.map((a) => toVal(a, wallet)) };
-  const args = (e: Ending, may: May[]) => spec.funcArgsToScVals("run", { steps: [{ ...call, may }], end: e });
-  const owners = await ownersOf(wallet);
+interface More {
+  /** In a shared wallet: what the other owner approved. */
+  first?: Half;
+  /** Only for the demo wallets: an honest payment of the same kind. If the practice run is refused at
+   * once, Stellar does not say how big the transaction is. This payment says it, so that the refusal
+   * can happen on the ledger too. */
+  like?: Step;
+  /** Only for "Be the thief": what the visitor hides behind the honest step. */
+  hidden?: Step[];
+}
+
+export async function plan(wallet: string, step: Step, end: Ending, { first, like, hidden = [] }: More = {}): Promise<Plan> {
+  const priced = isSwap(step);
+  const [owners, had] = await Promise.all([ownersOf(wallet), priced ? read(config.lumens, "balance", [address(wallet)]) : null]);
+  const steps = had ? [step, checkStep(end, BigInt(had.value))] : [step, ...hidden];
+  const call = (s: Step, may: May[] = []) => ({ to: s.to, f: s.f, args: s.args.map((a) => toVal(a, wallet)), may });
+  // `may`: the permissions of each step. The price check needs none.
+  const args = (e: Ending, may: May[][]) => spec.funcArgsToScVals("run", { steps: steps.map((s, i) => call(s, may[i])), end: e });
+  /** Each step by itself, to learn what it needs. Nothing, if one of them does not even work alone. */
+  const alone = async (these: Step[]) => {
+    const sims = await Promise.all(these.map((s) => simulate(s.to, s.f, call(s).args)));
+    return sims.every((s) => rpc.Api.isSimulationSuccess(s)) ? sims.map((s) => ({ needs: permissions(s.result!.auth[0]!.rootInvocation.subInvocations), data: s.transactionData })) : undefined;
+  };
   // In a shared wallet the first owner decides sooner, so that time is left for the second.
-  const fixed = { owners, id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000) };
+  const fixed = { owners, priced, id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000) };
 
   // 1. The sentence, from the contract and from our own writer.
   const strict = args(end, []);
@@ -273,18 +326,30 @@ export async function plan(wallet: string, step: Step, end: Ending, first?: Half
     lines: [{ app: config.savings, id: 0, debt: false, amount: 0n, by: MOST }, { app: config.savings, id: 0, debt: true, amount: MOST, by: MOST },
       ...end.lines.filter((l) => l.app !== config.savings).map((l) => ({ ...l, amount: l.debt ? MOST : 0n, by: MOST }))],
   };
-  const look = await simulate(wallet, "run", args(open, []));
-  if (!rpc.Api.isSimulationSuccess(look)) return { sentence: ours, practice: "blocked", reason: reasonIn(look.error), ...fixed };
-  const may = permissions(look.result!.auth[0]!.rootInvocation.subInvocations);
+  const apart = hidden.length ? await alone(steps) : undefined;
+  const look = await simulate(wallet, "run", args(open, apart?.map((s) => s.needs) ?? []));
+  if (!rpc.Api.isSimulationSuccess(look)) {
+    const blocked: Plan = { sentence: ours, practice: "blocked", reason: reasonIn(look), events: look.events, ...fixed };
+    if (!like) return blocked;
+    // A hidden step that does not even work alone is not worth sending.
+    const [own, twin] = await Promise.all([hidden.length ? apart : alone([step]), alone([like])]);
+    if (!own || !twin) return blocked;
+    const honest = await simulate(wallet, "run", spec.funcArgsToScVals("run", { steps: [call(like, twin[0]!.needs), ...(priced ? [call({ to: config.fairPrice, f: "check", args: [{ i128: "1" }, { i128: "1000000000" }] })] : [])], end: open }));
+    if (!rpc.Api.isSimulationSuccess(honest)) return blocked;
+    const signedArgs = args(end, own.map((s) => s.needs));
+    const { payload, unsigned, sign } = await approvable(wallet, "run", signedArgs, honest);
+    return { ...blocked, payload, unsigned, finish: async (answer, partner, pass) => sendCall(wallet, pass, "run", signedArgs, await roomToRefuse(end, honest, own.map((s) => s.data), owners.length), sign(answer, partner)) };
+  }
+  const may = apart?.map((s) => s.needs) ?? [permissions(look.result!.auth[0]!.rootInvocation.subInvocations)];
   const signedArgs = args(end, may);
   if (first && !sameAs(first, signedArgs)) throw new Error(CHANGED);
 
   // 3. The practice run of the real thing.
   const [sized, real] = await Promise.all([simulate(wallet, "run", args(open, may)), simulate(wallet, "run", signedArgs)]);
-  if (!rpc.Api.isSimulationSuccess(sized)) return { sentence: ours, practice: "blocked", reason: reasonIn(sized.error), ...fixed };
+  if (!rpc.Api.isSimulationSuccess(sized)) return { sentence: ours, practice: "blocked", reason: reasonIn(sized), ...fixed };
   const same = rpc.Api.isSimulationSuccess(real);
   const used = same ? real : sized;
-  const { payload, sign, half, left } = await approvable(wallet, "run", signedArgs, used, first);
+  const { payload, unsigned, sign, half, left } = await approvable(wallet, "run", signedArgs, used, first);
   if (first) fixed.staleAt = performance.now() + left;
 
   const finish = async (answer: Answer, partner: boolean, pass: string) => {
@@ -295,21 +360,12 @@ export async function plan(wallet: string, step: Step, end: Ending, first?: Half
       data = checked.transactionData.build();
     } else {
       // Refused in practice. Sent all the same, so that the wallet contract refuses it on the ledger.
-      // Sized from the practice run that worked, plus room for the passkey check and for reading the payees.
-      const reads = await Promise.all(end.gets.map((g) => read(g.coin, "balance", [address(g.who)])));
       // The first owner's numbers belong to the payment number and mark that both approved.
-      const builder = new SorobanDataBuilder(first ? xdr.SorobanTransactionData.fromXdr(first.data, "base64") : used.transactionData.build());
-      const have = new Set([...builder.getReadOnly(), ...builder.getReadWrite()].map((k) => k.toXdr("base64")));
-      const more = reads.flatMap((r) => r.keys.getReadOnly()).filter((k) => !have.has(k.toXdr("base64")) && have.add(k.toXdr("base64")));
-      builder.appendFootprint(more, []);
-      const r = builder.build().resources;
-      builder.setResources(r.instructions + 15_000_000 * owners.length, r.diskReadBytes + 2_000, r.writeBytes + 1_000);
-      builder.setResourceFee(BigInt(used.minResourceFee) * 2n + 200_000n);
-      data = builder.build();
+      data = await roomToRefuse(end, used, [], owners.length, first);
     }
     return sendCall(wallet, pass, "run", signedArgs, data, entry);
   };
-  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn((real as rpc.Api.SimulateTransactionErrorResponse).error), tried: same ? undefined : triedTo(step, may, end, wallet), ...fixed, payload, finish, half: owners.length > 1 && !first ? half : undefined };
+  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn(real as rpc.Api.SimulateTransactionErrorResponse), tried: same ? undefined : triedTo(steps, may.flat(), end, wallet), ...fixed, payload, unsigned, finish, half: owners.length > 1 && !first ? half : undefined };
 }
 
 /** The request may or may not have reached Stellar. */
@@ -390,11 +446,20 @@ export const settled = (hash: string) => patiently(async () => {
 // ----- "Same scam. Two wallets." -----
 
 export interface Pair { id: string; ordinary: string; vow: string; pass: string }
-export const takePair = async () => (await payer("pair", {})) as unknown as Pair;
+/** Waits for a pair if none is ready. `tell` hears how far our server really is. */
+export async function takePair(tell: (done: number, of: number) => void, wanted: () => boolean): Promise<Pair> {
+  for (const end = performance.now() + 120_000; performance.now() < end && wanted(); await new Promise((r) => setTimeout(r, 3_000))) {
+    const { ready, making, done, of } = (await payer("progress", {})) as unknown as { ready: number; making: boolean; done: number; of: number };
+    if (ready || !making) break;
+    tell(done, of);
+  }
+  return (await payer("pair", {})) as unknown as Pair;
+}
 
-/** The ordinary wallet sends its payment, and the VOW wallet's SIMULATED finger answers for this payload. */
-export async function robPair(id: string, payload: Uint8Array): Promise<{ hash: string; answer: Answer }> {
-  const reply = await payer("rob", { id, payload: base64(payload) });
+/** The VOW wallet's SIMULATED finger answers for this approval, if our server finds it on its list.
+ * With a `scam`, the ordinary wallet sends its payment too. */
+export async function robPair(id: string, what: { scam: string } | { hidden: Hidden[] }, approval: string): Promise<{ hash: string; answer: Answer }> {
+  const reply = await payer("rob", { id, ...what, approval });
   const field = (name: keyof Answer) => Uint8Array.from(atob(reply[name]!), (c) => c.charCodeAt(0));
   return { hash: reply.hash!, answer: { authenticator_data: field("authenticator_data"), client_data: field("client_data"), signature: field("signature") } };
 }
@@ -406,19 +471,53 @@ export const record = (hash: string) => patiently(async () => {
   return { ok: found.status === "SUCCESS", ledger: found.ledger, events: found.diagnosticEventsXdr ?? [] };
 });
 
-/** Dollars in hand and in Demo Savings, from a Stellar server that has already seen this ledger.
+/** Dollars in hand, in Demo Savings and owed there, from a Stellar server that has already seen this ledger.
  * One that is behind would show the money from before, as if nothing had happened. */
-export async function dollars(who: string, ledger = 0): Promise<{ inHand: bigint; saved: bigint }> {
+export async function dollars(who: string, ledger = 0): Promise<{ inHand: bigint; saved: bigint; owed: bigint }> {
   const found = await patiently(async () => {
     const [coin, position] = await Promise.all([
       read(config.coin, "balance", [address(who)]),
       read(config.savings, "look", [address(config.savings), address(who)]),
     ]);
-    return Math.min(coin.ledger, position.ledger) < ledger ? null : { inHand: BigInt(coin.value), saved: at(position.value.keep, 0) };
+    return Math.min(coin.ledger, position.ledger) < ledger ? null : { inHand: BigInt(coin.value), saved: at(position.value.keep, 0), owed: at(position.value.debt, 0) };
   });
   if (!found) throw new Error("Stellar could not be reached to read the balances.");
   return found;
 }
+
+const PAGE = 1000;
+/** Every known coin that moved in or out of this wallet, as far back as Stellar's free server remembers: about 7 days. */
+export async function readRecords(wallet: string, coins: string[], tell: (done: number, of: number) => void): Promise<Records> {
+  const [health, ...balances] = await Promise.all([reach(() => server.getHealth()), ...coins.map((c) => read(c, "balance", [address(wallet)]))]);
+  // What the wallet has, and how far Stellar was when it said so. Newer records do not count.
+  const last = Math.max(...balances.map((b) => b.ledger));
+  const word = (w: string) => nativeToScVal(w, { type: "symbol" }).toXdr("base64");
+  const me = address(wallet).toXdr("base64");
+  const topics = [[word("transfer"), me, "**"], [word("transfer"), "*", me, "**"], ...["mint", "burn", "clawback"].map((w) => [word(w), me, "**"])];
+  const filters: rpc.Api.EventFilter[] = [];
+  for (let i = 0; i < coins.length; i += 5) filters.push({ type: "contract", contractIds: coins.slice(i, i + 5), topics });
+  let oldest = 0;
+  const { found, all } = await collect(async (from, end) => {
+    const page = await again(() => server.getEvents(typeof from === "string" ? { filters, cursor: from, limit: PAGE } : { filters, startLedger: from, endLedger: end, limit: PAGE }));
+    oldest = Math.max(oldest, Number(page.oldestLedgerCloseTime));
+    return {
+      cursor: page.cursor, full: page.events.length === PAGE,
+      events: page.events.map((e) => {
+        const value = scValToNative(e.value);
+        // A coin that knows about sub-accounts puts the amount in a small table.
+        return { id: e.id, tx: e.txHash, at: Date.parse(e.ledgerClosedAt), coin: e.contractId!.contractId(), topics: e.topic.map((t) => String(scValToNative(t))), amount: BigInt(typeof value === "bigint" ? value : value.amount) };
+      }),
+    };
+  // The oldest ledgers are being forgotten while this reads.
+  }, health.oldestLedger + 20, last, tell);
+  const moves = movesOf(found, wallet);
+  const have = new Map(coins.map((c, i) => [c, BigInt(balances[i]!.value)]));
+  // Each balance was read at its own moment, so it is compared with the records up to that moment.
+  const whole = all && coins.every((c, i) => addsUp(moves.filter((m) => ledgerOf(m.id) <= balances[i]!.ledger), new Map([[c, have.get(c)!]])));
+  // An hour is far more than those 20 ledgers take.
+  return { moves, have, whole, since: oldest * 1000 + 3_600_000 };
+}
+export const knownIn = (book: Book): Known => ({ names: new Map([...book.people, ...book.apps]), coins: book.coins, savings: book.savings });
 
 /** The wallet contract remembers every payment number it has paid. */
 async function wasPaid(wallet: string, id: Uint8Array): Promise<boolean> {
@@ -454,6 +553,9 @@ export interface Book {
   old: boolean;
   people: [address: string, name: string][];
   apps: [address: string, name: string][];
+  /** Coins the wallet knows, with their decimals, and the apps where it watches savings. */
+  coins: Map<string, number>;
+  savings: Set<string>;
   waiting: Waiting[];
   /** Who may ask for a new key: chosen when the wallet was made. */
   helper: string;
@@ -468,10 +570,16 @@ export async function readBook(wallet: string): Promise<Book> {
   const [{ code, storage }, ledger] = await Promise.all([reach(() => instance(server, wallet)), reach(() => server.getLatestLedger())]);
   const names: [string, string][] = [];
   const isApp = new Set<string>();
+  const [coins, savings] = [new Map<string, number>(), new Set<string>()];
   const one = new Map<string, xdr.ScVal>();
   for (const [[kind, who], val] of storage) {
     if (kind === "Name") names.push([who!, String(scValToNative(val))]);
-    else if (kind === "App") isApp.add(who!);
+    else if (kind === "App") {
+      isApp.add(who!);
+      const app = scValToNative(val);
+      if (app.coin) coins.set(who!, Number(app.decimals));
+      else if (app.reader.length) savings.add(who!);
+    }
     else one.set(kind!, val);
   }
   const setup = scValToNative(one.get("Setup")!);
@@ -491,7 +599,7 @@ export async function readBook(wallet: string): Promise<Book> {
     old: code !== config.walletCode,
     people: names.filter(([a]) => !isApp.has(a)),
     apps: names.filter(([a]) => isApp.has(a)),
-    waiting,
+    coins, savings, waiting,
     helper: String(setup.recovery),
     recovery: recovery && { lost: recovery.lost ? base64(recovery.lost) : "", key: base64(recovery.key), ready: Number(recovery.ready) },
     changeWait: Number(setup.change_wait), recoveryWait: Number(setup.recovery_wait), ledgerTime: Number(ledger.closeTime),
@@ -502,6 +610,7 @@ export async function readBook(wallet: string): Promise<Book> {
 export const KNOWN: NewApp[] = [
   { at: config.lumens, name: "lumens", can: ["transfer"], coin: true, decimals: 7 },
   { at: config.swap, name: "Demo Swap", can: ["swap"], coin: false, decimals: 7 },
+  { at: config.fairPrice, name: "Fair Price", can: ["check"], coin: false, decimals: 7 },
   { at: config.blendPool, name: "Blend", can: ["submit"], coin: false, decimals: 7, reader: config.blendReader },
 ];
 
@@ -520,7 +629,7 @@ const REFUSED: Record<number, string> = {
   722: "Both owners must approve this.",
   718: "This is not waiting any more.",
 };
-const refusal = (error: string) => new Error(REFUSED[reasonIn(error) ?? 0] ?? "The wallet did not accept this in the practice run. Nothing was sent.");
+const refusal = (error: string) => new Error(REFUSED[codeIn(error) ?? 0] ?? "The wallet did not accept this in the practice run. Nothing was sent.");
 
 /** The sentence for a change, from the contract, checked against our own writer. */
 export async function sayChange(wallet: string, change: Change): Promise<string> {

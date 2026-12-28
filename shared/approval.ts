@@ -22,6 +22,12 @@ export interface Half {
   partner: boolean;
 }
 
+/** The 32 bytes that a passkey signs for this approval. */
+export async function payloadOf(entry: xdr.SorobanAuthorizationEntry, until: number) {
+  const preimage = buildAuthorizationEntryPreimage(entry, until, config.passphrase);
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
+}
+
 /** An approval of exactly one call on the wallet, ready to be signed by the passkey. */
 export async function approvable(wallet: string, f: string, args: xdr.ScVal[], used: rpc.Api.SimulateTransactionSuccessResponse, first?: Half) {
   const draft = used.result!.auth[0]!;
@@ -38,14 +44,15 @@ export async function approvable(wallet: string, f: string, args: xdr.ScVal[], u
       subInvocations: [],
     }),
   });
-  const preimage = buildAuthorizationEntryPreimage(approval(xdr.ScVal.scvVoid()), until, config.passphrase);
-  const payload = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
+  const unsigned = approval(xdr.ScVal.scvVoid());
+  const payload = await payloadOf(unsigned, until);
   const field: ["symbol", "bytes"] = ["symbol", "bytes"];
   const type = { authenticator_data: field, client_data: field, partner: ["symbol", "bool"] as ["symbol", "bool"], signature: field };
   const one = (answer: Answer, partner: boolean) => nativeToScVal({ ...answer, partner }, { type });
   const theirs = first && xdr.ScVal.fromXdr(first.answer, "base64");
   return {
     payload,
+    unsigned: unsigned.toXdr("base64"),
     /** About five seconds a ledger, less some time to send it. */
     left: (until - used.latestLedger) * 5_000 - 20_000,
     sign: (answer: Answer, partner: boolean) => approval(xdr.ScVal.scvVec(theirs ? (partner ? [theirs, one(answer, partner)] : [one(answer, partner), theirs]) : [one(answer, partner)])),

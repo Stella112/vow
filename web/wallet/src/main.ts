@@ -1,17 +1,21 @@
 import {
-  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, planTogether, readBook, readRequest, savingEnding,
+  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, planTogether, readBook, readRequest, savingEnding, swapEnding,
   type Half, type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
 import { answerPartner, askPartner, askedOfMe, chosenPartner, joinSomebody, joinWallet, partnerLink, shareWith } from "./team.ts";
 import { changeTogether, lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
 import { askForThem, chosenHelper, helpSomebody, helping, newPhone, trustThem } from "./helper.ts";
-import { about, blendScreen, swapScreen } from "./more.ts";
+import { isSwap } from "./fair.ts";
+import { myDay } from "./dayscreen.ts";
+import { balanceText, blendScreen, swapScreen } from "./more.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import type { Answer } from "../../../shared/approval.ts";
-import { twoWallets } from "./robbery.ts";
+import { robThem, twoWallets, type Back } from "./robbery.ts";
+import { beTheThief } from "./thief.ts";
 import { inTime } from "../../../shared/again.ts";
-import { hush } from "./speech.ts";
-import { aloud, announce, button, el, keep, load, now, passkeyId, readScreen, reader, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { flatLine, hush } from "./speech.ts";
+import { seeHow } from "./steps.ts";
+import { aloud, announce, button, earOnly, el, hidden, keep, load, now, passkeyId, readScreen, reader, rememberStop, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import { amount, parseAmount, type Ending } from "./words.ts";
 
 const SHOPS = import.meta.env.VITE_SHOPS_URL as string;
@@ -26,6 +30,9 @@ const REASONS: Record<number, string> = {
   720: "Your wallet's rules changed after you approved.",
   721: "This payment was already made.",
   708: "It would hand control of an app to somebody else.",
+  801: "This price is much worse than the market.",
+  802: "The market price could not be read just now, so the price could not be checked. Try again in a few minutes.",
+  803: "Two sources of the market price do not agree right now, so the price could not be checked. Try again later.",
 };
 
 // ----- screens -----
@@ -48,28 +55,26 @@ function welcome() {
       announce(why(error));
     }
   }, true);
-  const intro = "You hear how a payment will end. You approve that ending with your finger or face. If that ending is broken, the payment is undone.";
-  show("Welcome to VOW", el("p", {}, intro), button("See the same scam hit two wallets", () => twoWallets(back), true), button("Hear this", () => talk(intro)), make,
-    el("p", { className: "note" }, helper ? "You chose who helps if you lose this phone." : "Want a trusted person or a second device to help if you lose this phone? Open their helper link here first. Without one, our test server plays that part."),
-    ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []),
+  const intro = "A talking wallet. You approve how a payment must end, and if that ending is broken, the payment is undone.";
+  const rob = "See one scam hit an ordinary wallet and a VOW wallet, for real, on the test network.";
+  show("Welcome to VOW", el("p", {}, intro), el("p", {}, rob), robButton(),
+    el("p", { className: "note" }, "It is read aloud. If you use a screen reader, tick the box at the top first."),
+    make,
+    el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."),
+    button("Hear this", () => talk(`${intro} ${rob}`)),
+    el("h2", {}, "With somebody else"),
     ...(partner ? [el("p", { className: "note" }, "This wallet will have two owners. Both must approve every payment."), button("Do not share it", () => { keep("partner", ""); welcome(); })]
       : [button("Share a wallet with somebody", () => void joinSomebody(back))]),
     button("Help somebody else who loses a phone", () => void helpSomebody(back)),
-    el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."));
+    el("p", { className: "note" }, helper ? "You chose who helps if you lose this phone." : "Want a trusted person or a second device to help if you lose this phone? Open their helper link here before you make your wallet. Without one, our test server plays that part."),
+    ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []));
 }
 
-/** "yes": hidden. "ear": hidden, and said only after the owner says that earphones are in. */
-const hidden = () => ["yes", "ear"].includes(load("hide") ?? "");
-const earOnly = () => load("hide") === "ear";
-
-function balanceText(m: Money) {
-  const parts = [`You have ${amount(m.inHand)} dollars.`, `You have ${amount(m.saved)} dollars in Demo Savings.`];
-  if (m.lumens > 0n) parts.push(`You have ${about(m.lumens)} lumens.`);
-  if (!m.blend) parts.push("Your Blend savings could not be read right now.");
-  else if (m.blend.shares > 0n) parts.push(`You have about ${about(m.blend.worth)} lumens in Blend.`);
-  if (m.owed > 0n) parts.push(`You owe ${amount(m.owed)} dollars.`);
-  return parts.join(" ");
-}
+const robButton = () => {
+  const it = button("Rob them both", () => void robThem(back), true);
+  it.classList.add("big");
+  return it;
+};
 
 async function home(me: Saved) {
   const words = el("p", { className: "sentence" }, "Reading your balance.");
@@ -96,6 +101,7 @@ async function home(me: Saved) {
   const [alarm, asked, team] = [el("div"), el("div"), el("div")];
   const here = show("Your wallet", alarm, asked, words,
     button("Hear my balance", hear, true),
+    button("Read my day", () => void myDay(me, () => void home(me)), true),
     hide, ears,
     button("Pay a person", () => payPerson(me)),
     button("People and apps", () => void peopleAndApps(me, back)),
@@ -121,7 +127,7 @@ async function home(me: Saved) {
     text = balanceText(m);
     paint();
     const knows = (at: string) => book.apps.some(([a]) => a === at);
-    more.append(...(knows(config.lumens) && knows(config.swap) ? [button("Swap dollars for lumens", () => swapScreen(me, ready, () => cancelled(me)))] : []),
+    more.append(...([config.lumens, config.swap, config.fairPrice].every(knows) ? [button("Swap dollars for lumens", () => swapScreen(me, ready, () => cancelled(me)))] : []),
       ...(knows(config.lumens) && knows(config.blendPool) ? [button("Save in Blend", () => void blendScreen(me, ready, () => void home(me)))] : []));
     const warning = warnOfRecovery(me, book, back);
     if (warning) alarm.append(warning.box);
@@ -196,6 +202,7 @@ async function saving(me: Saved) {
 
 /** The shop sent only a call. What it should cost comes from the owner, never from the shop. */
 function request(me: Saved, step: Step) {
+  const swap = isSwap(step);
   const input = el("input", { type: "text", id: "price", inputMode: "decimal", autocomplete: "off" });
   input.setAttribute("aria-describedby", "price-help");
   const next = () => {
@@ -205,14 +212,14 @@ function request(me: Saved, step: Step) {
       input.focus();
       return;
     }
-    void ready(me, step, (m) => paymentEnding(step, n, m), short(n));
+    void ready(me, step, (m) => (swap ? swapEnding(n, m, step.to) : paymentEnding(step, n, m)), short(n));
   };
   const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
-    el("label", { htmlFor: "price" }, "What price did you agree to, in dollars?"),
-    el("p", { id: "price-help", className: "note" }, "The shop does not tell the wallet the price. You do."),
+    el("label", { htmlFor: "price" }, swap ? "How many dollars did you agree to swap?" : "What price did you agree to, in dollars?"),
+    el("p", { id: "price-help", className: "note" }, swap ? "You will hear the least you get back for them." : "The shop does not tell the wallet the price. You do."),
     input,
     el("button", { type: "submit", className: "main" }, "Next: hear the ending"));
-  show("A shop wants a payment", form, button("Cancel", () => cancelled(me)));
+  show(swap ? "A shop wants to swap" : "A shop wants a payment", form, button("Cancel", () => cancelled(me)));
 }
 
 function cancelled(me: Saved) {
@@ -246,7 +253,9 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
   if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The other side failed in the practice run, so nothing was sent. A person must be able to hold this test coin.");
 
   const warning = `Warning. In a practice run, this payment tried to ${p.tried}. If you approve, your wallet checks the real ending. If it is not the ending below, all of it is undone.`;
-  const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : p.sentence;
+  // These are the page's words, so they stay apart from the wallet contract's sentence.
+  const checked = p.priced && p.practice === "same" ? "Price checked against two sources." : "";
+  const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : `${p.sentence} ${checked}`.trim();
   const yes = button(p.practice === "different" ? "Approve this ending anyway" : "Approve this ending", async () => {
     hush();
     if (performance.now() > p.staleAt) {
@@ -263,7 +272,7 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
       if (p.half) {
         const half = p.half(answer, second);
         return void askPartner(me, half, async (hash) => {
-          waiting();
+          waiting()("Your partner approved, and it is sent. Stellar runs the payment, and your wallet compares the ending.");
           await result(me, p, await outcome(me.wallet, p, hash), hash);
         }, back);
       }
@@ -277,6 +286,7 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
   const stay = show(p.practice === "different" ? "Be careful" : "How this will end",
     ...(p.practice === "different" ? [el("p", { className: "alarm" }, warning), el("h2", {}, "The ending you would approve")] : []),
     el("p", { className: "sentence", id: "sentence" }, p.sentence),
+    ...(checked ? [el("p", {}, `${checked} They are Reflector and Chainlink.`)] : []),
     button("Hear the ending", () => talk(all)),
     yes,
     button("Cancel", no),
@@ -285,18 +295,22 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
   announce(all);
 }
 
+/** What is really happening, one line at a time. */
 function waiting() {
   now.busy = true;
-  show("Waiting for Stellar", el("p", {}, "You approved. It cannot be cancelled now. Keep this page open."));
+  const steps = el("ol", { className: "steps live" });
+  show("Waiting for Stellar", el("p", {}, "You approved. It cannot be cancelled now. Keep this page open."), steps);
+  return (text: string) => { steps.append(el("li", {}, el("span", {}, text))); announce(text); };
 }
 
 async function follow(me: Saved, p: Plan, answer: Answer, second: boolean, asked: string) {
-  waiting();
-  announce("Approved. Waiting for Stellar.");
+  const tell = waiting();
+  tell("Approved. One last practice run, now with your approval.");
   let hash: string | undefined;
   try {
     hash = await p.finish!(answer, second, me.pass);
     if (asked) void answerPartner(me, asked, { hash });
+    tell("Sent. Stellar runs the payment, and your wallet compares the ending.");
   } catch (error) {
     if (!(error instanceof Unsure)) {
       now.busy = false;
@@ -307,8 +321,7 @@ async function follow(me: Saved, p: Plan, answer: Answer, second: boolean, asked
 }
 
 async function lookAgain(me: Saved, p: Plan, hash?: string) {
-  waiting();
-  announce("Asking Stellar again.");
+  waiting()("Asking Stellar again.");
   await result(me, p, await outcome(me.wallet, p, hash), hash);
 }
 
@@ -320,12 +333,15 @@ function ending(me: Saved, end: Outcome, title: string, short: string, rest: str
     button("Hear this", () => talk(text)),
     ...links.filter((l) => !(l instanceof HTMLButtonElement)),
     button("Back to my wallet", () => void home(me), end !== "unknown"));
+  flatLine(end === "stopped");
   announce(text);
   talkUnasked(text);
 }
 
 function refusedEarly(me: Saved, p: Plan) {
-  ending(me, "stopped", "Stopped", "Your money is safe.", `${REASONS[p.reason ?? 0] ?? "The practice run did not work."} Your wallet refused it in a practice run, so nothing was sent and there is no Stellar record.`);
+  rememberStop(me.wallet, REASONS[p.reason ?? 0] ?? "The practice run did not work.");
+  ending(me, "stopped", "Stopped", "Your money is safe.", `${REASONS[p.reason ?? 0] ?? "The practice run did not work."} Your wallet refused it in a practice run, so nothing was sent and there is no Stellar record.`,
+    seeHow(me.wallet, { events: p.events, reason: p.reason }));
 }
 
 const ENDS: Record<Outcome, [title: string, short: string]> = {
@@ -337,12 +353,15 @@ const ENDS: Record<Outcome, [title: string, short: string]> = {
 
 async function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
   const [title, short] = ENDS[end];
+  const tried = p.tried ? `In the practice run, this payment tried to ${p.tried}.` : "";
+  if (end === "stopped") rememberStop(me.wallet, tried || "It would not have ended the way you approved.", hash);
   // Fresh from Stellar, so that the owner hears that the money is really still there.
   const m = end === "unknown" || hidden() ? null : await inTime(money(me.wallet), 5_000).catch(() => null);
   now.busy = false;
-  const why = end !== "stopped" ? [] : [p.tried ? `In the practice run, this payment tried to ${p.tried}. That is not what you approved, so all of it was undone.` : "All of it was undone."];
+  const why = end !== "stopped" ? [] : [tried ? `${tried} That is not what you approved, so all of it was undone.` : "All of it was undone."];
   ending(me, end, title, short, [...why, ...(m ? [balanceText(m)] : [])].join(" "),
     ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
+    ...(end === "stopped" && hash ? [seeHow(me.wallet, { hash, reason: p.reason })] : []),
     ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []));
 }
 
@@ -355,8 +374,8 @@ function problem(me: Saved | null, text: string) {
 // ----- start -----
 
 /** A request arrives after the #, which browsers do not send to any server. */
-/** Opened from a link to "Same scam. Two wallets." */
-let demo = false;
+/** Opened from a link to one of the two demo pages. */
+let demo: ((back: Back) => void) | null = null;
 let waitingRequest = "";
 let recoveryLink: [wallet: string, code: string] | null = null;
 /** Links between an owner and the person or device that helps after a lost phone. */
@@ -374,7 +393,8 @@ function readHelpLink(link: RegExpExecArray): (() => void) | null {
 }
 function takeRequest() {
   const found = /^#request=([\w-]{1,4000})$/.exec(location.hash);
-  if (location.hash === "#two-wallets") demo = true;
+  if (location.hash === "#two-wallets") demo = twoWallets;
+  if (location.hash === "#thief") demo = beTheThief;
   const lost = /^#recover=(C[A-Z2-7]{55})\.([0-9a-f]{64})$/.exec(location.hash);
   const help = HELP.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);
@@ -385,11 +405,12 @@ function takeRequest() {
 
 function start() {
   if (demo) {
-    demo = false;
-    return twoWallets(back);
+    const open = demo;
+    demo = null;
+    return open(back);
   }
   if (!("PublicKeyCredential" in window)) {
-    return void show("This browser cannot be used", el("p", {}, "VOW needs passkeys. Try Safari or Chrome on a phone with a screen lock."), button("See the same scam hit two wallets", () => twoWallets(start), true));
+    return void show("This browser cannot be used", el("p", {}, "VOW needs passkeys. Try Safari or Chrome on a phone with a screen lock."), robButton());
   }
   const me = saved();
   if (helpLink) {
@@ -435,7 +456,7 @@ aloud.addEventListener("change", () => {
 });
 addEventListener("hashchange", () => {
   takeRequest();
-  if (now.busy) [waitingRequest, recoveryLink, helpLink, demo] = ["", null, null, false];
+  if (now.busy) [waitingRequest, recoveryLink, helpLink, demo] = ["", null, null, null];
   else if (waitingRequest || recoveryLink || helpLink || demo) start();
 });
 addEventListener("beforeunload", (e) => { if (now.busy) e.preventDefault(); });

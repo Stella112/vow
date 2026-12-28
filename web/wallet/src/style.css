@@ -26,6 +26,16 @@ html { font: 125%/1.5 system-ui, sans-serif; background: var(--back); color: var
 body { max-width: 34rem; margin: 0 auto; padding: 1rem; min-height: 100vh; }
 header { border-bottom: 2px solid var(--line); margin-bottom: 1.5rem; }
 .brand { font-weight: 800; font-size: 1.4rem; margin: 0; letter-spacing: 0.08em; }
+/* The sound line: it moves while VOW speaks, and lies flat when a payment is stopped. Words always say the same. */
+.line { display: block; width: 100%; max-width: 15rem; height: 1.75rem; margin: 0.1rem 0 0.4rem; fill: var(--main); }
+.line rect { transform-box: fill-box; transform-origin: center; transition: transform 0.5s; }
+[data-line="speaking"] .line rect { animation: speak 0.5s ease-in-out infinite alternate; }
+[data-line="speaking"] .line rect:nth-child(3n) { animation-duration: 0.38s; }
+[data-line="speaking"] .line rect:nth-child(4n + 1) { animation-duration: 0.62s; }
+[data-line="stopped"] .line { fill: var(--good); }
+[data-line="stopped"] .line rect { transform: scaleY(0.12); }
+@keyframes speak { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .line rect { animation: none !important; transition: none; } }
 .note { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--quiet); }
 h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 1rem; }
 h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
@@ -44,15 +54,19 @@ button[disabled] { opacity: 1; border-style: dashed; color: var(--quiet); backgr
 :focus-visible { outline: 5px solid var(--main); outline-offset: 4px; }
 button.main:focus-visible, .button.main:focus-visible { outline-color: var(--ink); }
 label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
-input[type="text"] {
+input[type="text"], input[type="number"], select {
   width: 100%; min-height: 3.4rem; font: inherit; font-size: 1.5rem; padding: 0.4rem 0.8rem; margin-bottom: 1rem;
   color: var(--ink); background: var(--back); border: 3px solid var(--line); border-radius: 0.6rem;
 }
+select { font-size: 1rem; }
+input:disabled { border-style: dashed; color: var(--quiet); opacity: 1; }
+.hidden-step { border-top: 2px solid var(--line); padding-top: 0.75rem; }
 .check { display: flex; align-items: center; gap: 0.8rem; min-height: 3rem; }
 .check > span { min-width: 0; overflow-wrap: anywhere; }
 .check input { width: 1.8rem; height: 1.8rem; flex: none; accent-color: var(--main); }
 #status { min-height: 1.5em; font-weight: 600; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+footer nav { display: flex; flex-wrap: wrap; column-gap: 1.4rem; font-size: 0.9rem; }
 footer { border-top: 2px solid var(--line); margin-top: 1.5rem; padding-top: 0.75rem; }
 a { color: var(--main); }
 a.plain { display: inline-block; padding: 0.7rem 0; }
@@ -68,6 +82,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 .card.safe { border-color: var(--good); }
 .card h2 { margin-top: 0; }
 .card p { margin: 0 0 0.6rem; }
+.card + button { margin-top: 1.2rem; }
 .change { font-weight: 600; position: relative; }
 .change b + .unseen + b::before { content: "\00a0\2192\00a0"; content: "\00a0\2192\00a0" / ""; }
 .change.big { font-size: 1.2rem; }
@@ -78,9 +93,11 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 #how:focus { outline: none; }
 .steps { list-style: none; padding: 0; margin: 0 0 1rem; }
-.steps li { display: flex; gap: 0.7rem; padding: 0.5rem 0; border-top: 2px solid var(--line); animation: appear 0.35s both; }
-.steps li::before { content: "\2713"; content: "\2713" / ""; font-weight: 800; flex: none; width: 1.3rem; }
-.steps .failed { color: var(--alarm); font-weight: 700; }
+.steps li { display: grid; grid-template-columns: 1.3rem 1fr; column-gap: 0.7rem; padding: 0.5rem 0; border-top: 2px solid var(--line); animation: appear 0.35s both; }
+.steps li::before { content: "\2713"; content: "\2713" / ""; font-weight: 800; }
+.steps small { grid-column: 2; font-weight: 400; font-size: 0.85rem; color: var(--ink); opacity: 0.85; overflow-wrap: anywhere; }
+.steps .harm, .steps .failed { color: var(--alarm); font-weight: 700; }
+.steps .harm::before { content: "!"; content: "!" / ""; }
 .steps .failed::before { content: "\2717"; content: "\2717" / ""; }
 .steps .undone { color: var(--good); font-weight: 700; }
 .steps .undone::before { content: "\21a9"; content: "\21a9" / ""; }
@@ -91,5 +108,8 @@ h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 .steps li:nth-child(6) { animation-delay: 2.5s; }
 .steps li:nth-child(n + 7) { animation-delay: 3s; }
 @keyframes appear { from { opacity: 0; transform: translateY(0.4rem); } }
+button.big { min-height: 5rem; font-size: 1.5rem; }
+.steps.day a { grid-column: 2; font-size: 0.9rem; }
+.steps.day li { animation: none; }
 .steps.live li { animation-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .steps li { animation: none; } }
