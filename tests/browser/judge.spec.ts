@@ -104,7 +104,14 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
     await press(page, "Approve this ending anyway");
     await heading(page, "Stopped");
     await expect(page.getByRole("status")).toHaveText(`Stopped. Your money is safe. In the practice run, this payment tried to ${tried}. That is not what you approved, so all of it was undone. You have 300 dollars. You have 200 dollars in Demo Savings.`);
-    if (trick.startsWith("Take")) await accessible(page);
+    if (trick.startsWith("Take")) {
+      await accessible(page);
+      // Text at 200 percent, on a small phone: nothing may stick out.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "250%"; });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+    }
     const lost = page.locator(".receipt .broken td");
     await expect(lost).toHaveText(trick.startsWith("Take") ? "Not kept. 150 dollars are there" : trick.startsWith("Empty") ? "Not kept. 0. Before: 200" : "Not kept. 100. Before: 0");
     await expect(page.locator("main")).toContainText("A refused payment leaves no record inside your wallet contract. This receipt is built from the failed transaction on Stellar. All of it was undone.");

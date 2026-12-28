@@ -54,7 +54,8 @@ h1:focus { outline: none; }
 .simulated { font-weight: 600; margin: 1rem 0; }
 .alarm { border-left: 0.4rem solid var(--alarm); padding-left: 0.9rem; color: var(--alarm); font-weight: 600; }
 .paid, .stopped { color: var(--good); }
-h1.paid, h1.stopped { display: flex; align-items: center; gap: 0.6rem; font-size: 2rem; }
+/* With very large text, the word goes under the sign. */
+h1.paid, h1.stopped { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.6rem; }
 h1.paid::before, h1.stopped::before { content: ""; flex: none; width: 2.2rem; height: 2.2rem; background: currentColor; -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
 h1.paid { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M7.5 12.5l3 3 6-6.5'/%3E%3C/svg%3E"); }
 h1.stopped { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5l8 3v6c0 4.8-3.2 8.3-8 10-4.8-1.7-8-5.2-8-10v-6z'/%3E%3Cpath d='M8.5 12l2.5 2.5 4.5-5'/%3E%3C/svg%3E"); }

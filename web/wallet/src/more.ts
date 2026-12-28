@@ -115,7 +115,7 @@ function inBlend(me: Saved, ready: Ready, m: Money, { worth, owed }: NonNullable
       ...(room > 0n ? [button("Borrow lumens from Blend", borrow)] : []),
     ] : []),
     el("h2", {}, "Savings that earn interest (Blend)"),
-    el("p", { className: "note" }, "Blend is a real lending app that VOW did not make. This is its test version. It works with lumens, Stellar's own coin, and not with dollars."),
+    el("p", { className: "note" }, "Blend is a lending app that VOW did not make. This is its test pool. It works with lumens, Stellar's own coin, and not with dollars."),
     ...(m.lumens > 0n ? [button("Save lumens in Blend", save)] : [el("p", {}, "You have no lumens to save. Swap some dollars for lumens first.")]),
     ...(worth > 0n ? [button("Take lumens out of Blend", take), grown] : []),
     ...swap,
