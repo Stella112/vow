@@ -51,7 +51,7 @@ export async function blendScreen(me: Saved, ready: Ready, cancel: () => void) {
   const take = () => askAmount("Take lumens out of Blend", "Blend counts shares, so the ending you hear speaks of units.", "How many lumens do you want to take out?",
     (n) => void ready(me, blendStep(me.wallet, "take", n), (x) => blendEnding("take", n, x), (x) => ((x.blend?.worth ?? 0n) < n ? "savings in Blend" : null)), cancel);
   const grown = button("How much has it grown?", async () => {
-    announce("Reading the last 7 days from Stellar. This takes about 10 seconds.");
+    announce("Reading the last 7 days from Stellar. This takes 10 to 20 seconds.");
     const more = await readBook(me.wallet).then((book) => readRecords(me.wallet, [...book.coins.keys()], () => {})).then((r) => growth(r, config.blendPool, config.lumens, worth)).catch(() => null);
     if (!now()) return;
     announce(more === null ? "I could not read everything, so I cannot say how much it has grown."

@@ -131,6 +131,13 @@ The price check (`npm run fair`), the recovery by two of three helpers (`npm run
 | On a slow connection, the shop's button could be pressed before it worked, and nothing happened. Found by testing online | browser: `a slow connection: the shop's button waits until it works` |
 | A demo wallet signed 32 bytes that our server did not understand. A visitor with a changed page could have used it for something off the list | unit: `payer.test.ts`, the tests of `listed()` |
 | Two servers that shared fee accounts made Stellar accept a transaction and then drop it, and the page said "Not known yet" | a fee account is now held until its transaction is in, and a lost one is sent again. unit: `payer.test.ts` |
+| Attack review, 28 December, tried on testnet: with a changed page, our demo wallet approved a price check about other numbers than its swap, and [paid 50 dollars for a tenth of their worth](https://stellar.expert/explorer/testnet/tx/a5c502220ddb0b95ec6cc27abdc29ec7d247a4eaa545ccd519cc4dff9ade2a63). A real wallet's page works the check out from the ending itself | unit: `the simulated finger signs only the steps on our list, with an honest ending` |
+| Attack review: two attacks at once on one demo wallet made "Be the thief" say "Your attack worked", although Stellar had undone it | unit: `be the thief: the verdict comes from the money, and a broken ending is never hidden`. The page also no longer starts a second attack on a wallet with a payment on its way |
+| Attack review: IPv6 addresses written short counted as many visitors | unit: `one block of IPv6 addresses is one visitor, however it is written` |
+| Attack review: a stranger could send a demo wallet a cent, and the pair came back broken again and again | unit: `a demo wallet that somebody sent money to is not given out again` |
+| `npm run demo` stopped when the test dollar's random address came after the address of lumens, about one time in six. Found in a clean folder | the scripts now sort the coins, as the page always did. Run again in that same folder |
+| `npm run demo` stopped at one lost connection | the scripts now ask again |
+| A swap at a terrible price in "Same scam. Two wallets." failed before the price check could refuse it, because the shop's balance was marked "only read" | browser: `a swap at a terrible price robs the ordinary wallet, and the price check stops it in VOW` |
 | The first owner of a shared wallet would have received the recovery link for both keys. Noticed while designing it | unit: `a partner's ticket only works with the secret that never left their phone` |
 
 ## Sources checked

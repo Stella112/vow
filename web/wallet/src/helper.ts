@@ -17,7 +17,7 @@ export const chosenHelper = () => load("trust") || undefined;
 
 export async function trustThem(address: string, back: Back) {
   const code = await codeOf(address);
-  const text = `The person or device with the numbers ${code} wants to help you if you lose this phone. They could ask your wallet for a new key. Your wallet would wait 3 days, and this phone could stop it. They cannot see or move your money. Only say yes if you know them and they read you the same numbers.`;
+  const text = `The person or device with the numbers ${code} wants to help you if you lose this phone. They could ask your wallet for a new key. Your wallet would wait 3 days, and this phone could stop it. If nobody stops it, the new key gets the wallet and the money in it. They can see your balance, as anybody can on Stellar. Only say yes if you know them and they read you the same numbers.`;
   say("Who helps if you lose this phone?", text,
     button("Yes, they help me", () => {
       if (!keep("trust", address)) return announce("This browser cannot remember that. Leave private browsing or allow site data.");
@@ -40,7 +40,7 @@ export async function helpSomebody(back: Back) {
   }
   const code = await codeOf(helperAddress(mine.secret));
   const known = await Promise.all(mine.wallets.map(async (w) => [w, `${await codeOf(w.wallet)}${mine.wallets.some((x) => x !== w && x.wallet === w.wallet) ? `, key ${await digits(bytes(w.key))}` : ""}`] as const));
-  const text = `This device can help somebody who loses their phone. It cannot see or move their money. It can only ask their wallet for a new key, and their old phone can stop that. Send them your link before they make their wallet, and read them your numbers: ${code}.`;
+  const text = `This device can help somebody who loses their phone. It cannot make payments for them. It can ask their wallet for a new key, and their old phone has 3 days to stop that. It can see their balance, as anybody can on Stellar. Send them your link before they make their wallet, and read them your numbers: ${code}.`;
   say("Help somebody", text,
     ...linkToSend("my helper link", page(`trust=${helperAddress(mine.secret)}`), "trust"),
     el("h2", {}, "Wallets you help"),

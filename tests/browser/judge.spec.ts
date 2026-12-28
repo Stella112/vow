@@ -81,8 +81,8 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
   await deposit(page);
   for (const [trick, tried, steps] of [
     ["Take 100 more than the price", "take 150 dollars, not 50", ["VOW wrote down what the wallet has: 300 dollars.", "Lucky Shop was paid 150 dollars.", "VOW compared the ending. At least 250 dollars had to be left, and 150 were left."]],
-    ["Empty the savings", "take 100 dollars out of your savings", ["VOW wrote down what the wallet has: 300 dollars, 200 in Demo Savings.", "Lucky Shop was paid 50 dollars.", "100 dollars of the savings went to the thief.",
-      "VOW compared the ending. The savings were not allowed to fall, and they fell from 200 to 100."]],
+    ["Empty the savings", "take 200 dollars out of your savings", ["VOW wrote down what the wallet has: 300 dollars, 200 in Demo Savings.", "Lucky Shop was paid 50 dollars.", "200 dollars of the savings went to the thief.",
+      "VOW compared the ending. The savings were not allowed to fall, and they fell from 200 to 0."]],
     ["Borrow in your name", "borrow 100 dollars in your name", ["VOW wrote down what the wallet has: 300 dollars, 200 in Demo Savings.", "Lucky Shop was paid 50 dollars.", "100 dollars were borrowed in the owner's name, and went to the thief.",
       "VOW compared the ending. The debts were not allowed to rise, and they rose from 0 to 100."]],
   ] as const) {

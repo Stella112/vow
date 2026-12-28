@@ -1,5 +1,5 @@
 // The fee payer. With throwaway testnet keys it pays network fees, makes wallets, hands out test
-// dollars and plays the recovery person (SIMULATED). It cannot approve or change a payment: the
+// dollars and plays the recovery person (SIMULATED). It cannot approve or change a payment of a wallet that a person made: the
 // owner's signature covers every argument. Its recovery key can ask for a new owner key, which
 // the owner's phone can stop during the wait.
 import { Address, Keypair, Operation, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";

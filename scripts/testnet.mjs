@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Asset, Operation, nativeToScVal } from "@stellar/stellar-sdk";
 import {
-  LINK, NETWORK, ORIGIN, SITE, U, WASM, addr, app, attack, bytes, call, cost, create, i128, loadKeys, may, mustBeRefused,
+  LINK, NETWORK, ORIGIN, SITE, U, WASM, addr, app, attack, bytes, call, cost, create, i128, loadKeys, may, mustBeRefused, open,
   pay, publicKey, read, refusedText, say, send, server, sha256, show, spec,
 } from "./lib.mjs";
 
@@ -111,7 +111,7 @@ const lucky = (trick, ...may) => ({
 const all = 100_000n;
 const tricks = [
   { name: "Scam: takes 100 more than the price", why: 704, ...lucky(1, may(usd, "transfer", move(scam, 150n * U))), lines: [] },
-  { name: "Scam: empties the savings", why: 704, ...lucky(3, may(usd, "transfer", move(scam, 50n * U)), may(savings, "withdraw", move(thief, 100n * U))), lines: [[false, 0n, all]] },
+  { name: "Scam: takes 100 of the 200 dollars in savings", why: 704, ...lucky(3, may(usd, "transfer", move(scam, 50n * U)), may(savings, "withdraw", move(thief, 100n * U))), lines: [[false, 0n, all]] },
   { name: "Scam: borrows in the owner's name", why: 704, ...lucky(4, may(usd, "transfer", move(scam, 50n * U)), may(savings, "borrow", move(thief, 100n * U))), lines: [[true, all, all]] },
   {
     name: "Scam: 100 salary lands after the yes and a hidden step takes it", why: 719,

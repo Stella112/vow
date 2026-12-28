@@ -45,7 +45,7 @@ export async function robThem(back: Back) {
   const scam = picked;
   const steps = el("ol", { className: "steps live" });
   const now = el("p", { className: "sentence" }, "Robbing both wallets.");
-  const here = show(TITLE, now, el("p", {}, LIES[scam].what), steps, el("p", { className: "note" }, "This takes about 20 seconds, because the payments are real."), button("Stop watching", () => twoWallets(back)));
+  const here = show(TITLE, now, el("p", {}, LIES[scam].what), steps, el("p", { className: "note" }, `This takes about 20 seconds, because the payments are real. ${SIMULATED}`), button("Stop watching", () => twoWallets(back)));
   // Said from the press itself: phones only let a page speak later if it has spoken from a press.
   talk("Robbing both wallets.");
   try {
@@ -143,7 +143,7 @@ function results(r: Robbery, back: Back) {
     leave(back),
     el("p", { className: "note" }, "Our server holds the throwaway keys of both wallets. Some ordinary wallets show a warning first. This one approves."),
     el("p", { className: "note" }, r.tried ? `VOW would have warned you too. Its practice run saw that the shop tried to ${r.tried}. We sent it anyway, to show that Stellar undoes it.`
-      : "Normally VOW refuses this in its practice run already, and sends nothing. We sent it anyway, to show that the wallet contract refuses it too."));
+      : "Normally VOW refuses this in its practice run already, and sends nothing. We sent it anyway, to show that Stellar undoes it too."));
   flatLine(two.good);
   // For screen readers. Everybody else sees it in the two cards, and "Read everything" reads those.
   announce(text, true);

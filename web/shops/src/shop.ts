@@ -3,19 +3,19 @@ import config from "../../../shared/config.json";
 import { linkFor } from "./link.ts";
 
 const PRICE = "500000000"; // 50 test dollars
-const EXTRA = "1000000000"; // 100 test dollars
 const me = { address: "WALLET" };
 const coin = { address: config.coin };
 
-const trick = (n: number) => ({
+/** The numbers of the tricks are in contracts/scam_shop. */
+const trick = (n: number, extra = "1000000000") => ({
   to: config.scamShop, f: "checkout",
-  args: [me, coin, { i128: PRICE }, { address: config.savings }, { i128: EXTRA }, { u32: n }],
+  args: [me, coin, { i128: PRICE }, { address: config.savings }, { i128: extra }, { u32: n }],
 });
 const calls: Record<string, object> = {
   honest: { to: config.honestShop, f: "checkout", args: [me, coin, { i128: PRICE }] },
   more: trick(1),
   other: trick(2),
-  savings: trick(3),
+  savings: trick(3, "2000000000"), // all that the wallet page saves
   borrow: trick(4),
   code: { to: config.switchShop, f: "checkout", args: [me, coin, { i128: PRICE }] },
   price: { to: config.badSwap, f: "swap", args: [me, { i128: PRICE }] },
