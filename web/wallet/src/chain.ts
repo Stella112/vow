@@ -11,7 +11,7 @@ import config from "../../../shared/config.json";
 import type { Hidden } from "../../../shared/scam.ts";
 import { addsUp, collect, ledgerOf, loansOf, movesOf, type Known, type Records } from "./day.ts";
 import { replay } from "./replay.ts";
-import { checkStep, isSwap, unfair } from "./fair.ts";
+import { checkStep, isSwap } from "./fair.ts";
 import { about, amount, changeSentence, sentence, type Change, type NewApp } from "./words.ts";
 import { closeDebt, debtAtMost, ending, keepAtLeast, mostOut, pays, savingsAtLeast, type Ending } from "../../kit/ending.ts";
 
@@ -229,7 +229,8 @@ function triedTo(steps: Step[], may: May[], end: Ending, wallet: string, owes: b
   ].join(" and ") || (steps.some(isSwap) ? "give you less than the ending promises" : "do something the ending does not allow");
 }
 
-const reasonIn = ({ error, events }: rpc.Api.SimulateTransactionErrorResponse) => unfair(events) ?? codeIn(error);
+/** The rule that stopped a practice run. An app can fail with the same number, and that is not a rule of the wallet. */
+const reasonIn = ({ events }: rpc.Api.SimulateTransactionErrorResponse, wallet: string) => replay(events, wallet, false).refused;
 const codeIn = (error: string) => Number(/Error\(Contract, #(7\d\d)\)/.exec(error)?.[1]) || undefined;
 
 /** The nested permissions a call really needs, taken from the practice run and never from the shop. */
@@ -343,7 +344,7 @@ export async function plan(wallet: string, step: Step, end: Ending, { first, lik
   const apart = hidden.length ? await alone(steps) : undefined;
   const look = await simulate(wallet, "run", args(open, apart?.map((s) => s.needs) ?? []));
   if (!rpc.Api.isSimulationSuccess(look)) {
-    const blocked: Plan = { sentence: ours, practice: "blocked", reason: reasonIn(look), events: look.events, ...fixed };
+    const blocked: Plan = { sentence: ours, practice: "blocked", reason: reasonIn(look, wallet), events: look.events, ...fixed };
     if (!like) return blocked;
     // A hidden step that does not even work alone is not worth sending.
     const [own, twin] = await Promise.all([hidden.length ? apart : alone([step]), alone([like])]);
@@ -360,7 +361,7 @@ export async function plan(wallet: string, step: Step, end: Ending, { first, lik
 
   // 3. The practice run of the real thing.
   const [sized, real] = await Promise.all([simulate(wallet, "run", args(open, may)), simulate(wallet, "run", signedArgs)]);
-  if (!rpc.Api.isSimulationSuccess(sized)) return { sentence: ours, practice: "blocked", reason: reasonIn(sized), ...fixed };
+  if (!rpc.Api.isSimulationSuccess(sized)) return { sentence: ours, practice: "blocked", reason: reasonIn(sized, wallet), ...fixed };
   const same = rpc.Api.isSimulationSuccess(real);
   const used = same ? real : sized;
   const { payload, unsigned, sign, half, left } = await approvable(wallet, "run", signedArgs, used, first);
@@ -380,7 +381,7 @@ export async function plan(wallet: string, step: Step, end: Ending, { first, lik
     return sendCall(wallet, pass, "run", signedArgs, data, entry);
   };
   const no = same ? undefined : (real as rpc.Api.SimulateTransactionErrorResponse);
-  return { sentence: ours, practice: same ? "same" : "different", reason: no && reasonIn(no), tried: no && triedTo(steps, may.flat(), end, wallet, replay(no.events, wallet, false).owes), ...fixed, payload, unsigned, finish, half: owners.length > 1 && !first ? half : undefined };
+  return { sentence: ours, practice: same ? "same" : "different", reason: no && reasonIn(no, wallet), tried: no && triedTo(steps, may.flat(), end, wallet, replay(no.events, wallet, false).owes), ...fixed, payload, unsigned, finish, half: owners.length > 1 && !first ? half : undefined };
 }
 
 /** The request may or may not have reached Stellar. */

@@ -195,7 +195,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
       return reply({ ...pair, pass: await passFor(pair.vow, env) });
     }
     if (url.pathname === "/api/loan") {
-      const loan = takeLoan();
+      const loan = await takeLoan();
       return reply({ ...loan, pass: await passFor(loan.vow, env) });
     }
     if (url.pathname === "/api/repay") return reply(await payBack(body));

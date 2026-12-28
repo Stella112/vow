@@ -5,8 +5,8 @@ import { mock, test } from "node:test";
 import { Account, Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
 import { HOW_MANY, allFeeAccounts, turns } from "../../server/accounts.ts";
-import { payingBack } from "../../server/loans.ts";
-import { firstGood, listed } from "../../server/pairs.ts";
+import { given as loans, payBack, payingBack } from "../../server/loans.ts";
+import { firstGood, given as pairs, listed, newFinger, robPair } from "../../server/pairs.ts";
 import { ASK, BORROWED, blendArgs } from "../../shared/blend.ts";
 import { closeDebt, debtAtMost, ending, keepAtLeast, mostOut, pays, savingsAtLeast, type Condition } from "../../web/kit/ending.ts";
 import { HONEST, PRICE, SCAMS, hiddenSteps } from "../../shared/scam.ts";
@@ -344,6 +344,33 @@ test("the finger of a wallet with a loan only pays back what was borrowed", asyn
   assert.deepEqual(ASK, { save: 2, take: 3, borrow: 4, repay: 5 }, "Blend's own numbers, from pool/src/pool/actions.rs");
   assert.deepEqual(await ask({}, { path: "/api/loan" }), [503, "All prepared loans were just used, and new ones are being made. Nothing was sent. Try again in half a minute."]);
   for (const id of [undefined, 5, "0".repeat(64)]) assert.deepEqual(await ask({ id, approval: entry() }, { path: "/api/repay" }), [400, "This loan was already used, or waited too long. Start again"]);
+});
+
+test("a demo wallet approves no more than it may, also when many ask at once or it goes back into the line meanwhile", async () => {
+  const { contract } = await import("@stellar/stellar-sdk");
+  const demo = { vow: wallet, finger: (await newFinger()).finger, origin: "http://localhost:5173" };
+  const end = ending({ id: new Uint8Array(32), rules: 1, until: 1n }, mostOut(config.lumens, BORROWED), keepAtLeast(config.lumens, 5n));
+  const paysBack = entry({ who: wallet, f: "run", args: new contract.Spec(config.walletSpec).funcArgsToScVals("run", { steps: [{ to: config.blendPool, f: "submit", args: blendArgs(wallet, ["repay", BORROWED]), may: [] }], end }) });
+  const count = async (all: Promise<unknown>[]) => (await Promise.all(all.map(refusal))).filter((x) => x === "signed").length;
+  loans.set("many", { demo, at: Date.now(), used: 0 });
+  assert.equal(await count(Array.from({ length: 6 }, () => payBack({ id: "many", approval: paysBack }))), 2);
+  // The time was over while the server was still reading the request. Somebody else may have that wallet now.
+  loans.set("late", { demo, at: Date.now(), used: 0 });
+  const late = payBack({ id: "late", approval: paysBack });
+  loans.delete("late");
+  assert.equal(await refusal(late), "This loan was already used, or waited too long. Start again");
+
+  const pair = { ...demo, ordinary: Keypair.random() };
+  const theft = [{ what: "savings", dollars: 200 }];
+  const attack = await approval([HONEST, ...hiddenSteps(theft)!]);
+  pairs.set("late", { pair, at: Date.now() });
+  const thief = robPair({ id: "late", hidden: theft, approval: attack });
+  pairs.delete("late");
+  assert.equal(await refusal(thief), "These two wallets were already used, or waited too long. Start again");
+  pairs.set("good", { pair, at: Date.now() });
+  assert.equal(await refusal(robPair({ id: "good", hidden: theft, approval: attack })), "signed");
+  pairs.delete("good");
+  loans.delete("many");
 });
 
 test("a thief chooses at most three steps, from the list, up to 500 whole dollars", () => {

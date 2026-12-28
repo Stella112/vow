@@ -1,12 +1,12 @@
 // "See how it was stopped" and the verdicts, from Stellar's own records of real testnet payments. No network is needed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { xdr } from "@stellar/stellar-sdk";
+import { StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { judged, lost, replay, verdict } from "../../web/wallet/src/replay.ts";
 import pair from "../../web/wallet/src/recorded.json" with { type: "json" };
 import records from "./refused.json" with { type: "json" };
 
-const { places, refused, paid } = records;
+const { places, refused, paid, early } = records;
 const read = (events: string[]) => events.map((e) => xdr.DiagnosticEvent.fromXdr(e, "base64"));
 const D = 10_000_000n;
 const PRICE = 50n * D;
@@ -146,4 +146,76 @@ test("the receipt of a refused payment names the line that failed, and does not 
   assert.equal(rows("704 checkout1", new Map([[places.scamShop, "Aunty's shop"]]))[0]!.approved, "Aunty's shop gets 50 dollars");
   // Without Stellar's record there is no receipt.
   assert.deepEqual(replay([], "", true, places).receipt, []);
+});
+
+// ----- records that somebody has tampered with, made from real ones -----
+
+const sym = (s: string) => nativeToScVal(s, { type: "symbol" });
+const id = (a: string) => nativeToScVal(StrKey.decodeContract(a), { type: "bytes" });
+const dollars = (n: number) => nativeToScVal(BigInt(n) * D, { type: "i128" });
+/** An event as Stellar writes it. `type`: Stellar's own notes are "diagnostic", and what an app says is "contract". */
+function note(from: string, topics: xdr.ScVal[], data: xdr.ScVal, type: "diagnostic" | "contract" = "diagnostic") {
+  const contractId = new xdr.ContractId(StrKey.decodeContract(from));
+  return new xdr.DiagnosticEvent({ inSuccessfulContractCall: false, event: new xdr.ContractEvent({ ext: xdr.ExtensionPoint.v0(), contractId, type: xdr.ContractEventType[type], body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({ topics, data })) }) });
+}
+const failure = (from: string, code: number, words = "escalating Ok(ScErrorType::Contract) frame-exit to Err") => note(from, [sym("error"), xdr.ScVal.scvError(xdr.ScError.sceContract(code))], nativeToScVal(words));
+const topic = (e: xdr.DiagnosticEvent, n: number) => { const t = e.event.body.value.topics[n]; return t?.type === "scvSymbol" ? String(t.value) : ""; };
+const scam = refused["704 checkout1"];
+const real = read(scam.events);
+/** Where the shop starts to work. */
+const inShop = 1 + real.findIndex((e) => topic(e, 0) === "fn_call" && topic(e, 2) === "checkout");
+const told = (events: xdr.DiagnosticEvent[]) => replay(events, scam.who, false, places);
+
+test("an app cannot write its own receipt with events that look like Stellar's", () => {
+  const app = places.scamShop;
+  const lies = [
+    note(app, [sym("fn_return"), sym("nothing")], xdr.ScVal.scvVoid(), "contract"),
+    note(app, [sym("fn_call"), id(app), sym("run")], xdr.ScVal.scvVec([]), "contract"),
+    note(app, [sym("fn_call"), id(places.coin), sym("balance")], nativeToScVal(scam.who, { type: "address" }), "contract"),
+    note(app, [sym("fn_return"), sym("balance")], dollars(499), "contract"),
+    note(app, [sym("error"), xdr.ScVal.scvError(xdr.ScError.sceContract(719))], xdr.ScVal.scvVoid(), "contract"),
+  ];
+  assert.ok(inShop > 0);
+  assert.deepEqual(told([...real.slice(0, inShop), ...lies, ...real.slice(inShop)]), told(real));
+});
+
+test("an app's own error is not the wallet's rule, even with the same number", () => {
+  // Stellar passes the number on: the shop fails with 704, and then the wallet's call to the shop fails with it.
+  const passed = [failure(places.scamShop, 704), failure(scam.who, 704, "contract call failed"), failure(scam.who, 704, "escalating error to panic")];
+  const { refused: code, receipt, moments } = told([...real.slice(0, inShop), ...passed]);
+  assert.equal(code, undefined);
+  assert.deepEqual(receipt.at(-1), { approved: "The payment runs to its end", happened: "It failed on the way. No rule of your wallet stopped it", broken: "The payment failed on the way. No rule of your wallet stopped it." });
+  assert.ok(!moments.some((m) => m.text.includes("refused, with error")));
+  // The same number from the price check counts only if the wallet itself asked for the price check.
+  assert.equal(told([...real.slice(0, inShop), failure(places.fairPrice, 801)]).refused, undefined);
+  // An app that fails quietly on the way does not hide the wallet's own refusal at the end.
+  assert.equal(told([...real.slice(0, inShop), failure(places.scamShop, 719), failure(places.scamShop, 719, "contract try_call failed"), ...real.slice(inShop)]).refused, 704);
+  assert.equal(told([...real.slice(0, -1), failure(places.scamShop, 704), failure(scam.who, 704, "contract try_call failed"), ...real.slice(-1)]).refused, 704);
+});
+
+test("refused before the first step: no app is blamed, and the rule is named if the wallet gave one", () => {
+  for (const [name, { events, who }] of Object.entries(early)) {
+    const { receipt, moments } = replay(read(events), who, false, places);
+    assert.deepEqual(receipt.at(-1), { approved: "The payment runs to its end", happened: "It failed before the first step", broken: "The payment failed before the first step." }, name);
+    assert.equal(receipt.filter((r) => r.broken).length, 1, name);
+    assert.ok(!moments.some((m) => m.what === "harm"), name);
+  }
+  const { events, who } = refused["707 checkout"];
+  const before = read(events).filter((e) => topic(e, 0) !== "error");
+  for (const [code, rule] of [[709, "an ending must be clear and complete"], [710, "the wallet must be able to read what it protects"], [712, "only the owner's own unlocked phone can approve"], [713, "an approval counts only on the wallet's own website"], [722, "both owners must approve"]] as const) {
+    const story = replay([...before, failure(who, code)], who, false, places);
+    assert.equal(story.refused, code);
+    assert.deepEqual(story.receipt.at(-1), { approved: `The rule: ${rule}`, happened: "This rule was broken", broken: `The rule: ${rule}.` });
+  }
+});
+
+test("somebody who ends with less than before: the number is readable", () => {
+  // The same record, but at the end the wallet also looks at the shop, and nothing is left there.
+  const shop = nativeToScVal(places.scamShop, { type: "address" });
+  const after = [note(scam.who, [sym("fn_call"), id(places.coin), sym("balance")], shop), note(places.coin, [sym("fn_return"), sym("balance")], dollars(0))];
+  // It had 7 dollars when the wallet looked for the first time.
+  const start = real.map((e, n) => (n && topic(real[n - 1]!, 2) === "balance" && real[n - 1]!.event.body.value.data.toXdr("base64") === shop.toXdr("base64") ? note(places.coin, [sym("fn_return"), sym("balance")], dollars(7)) : e));
+  const row = told([...start.slice(0, -1), ...after, ...start.slice(-1)]).receipt[0]!;
+  assert.match(row.happened, /^Ended with 7 dollars less$/);
+  assert.match(row.broken!, /^Lucky Shop had to get 50 dollars, and ended with 7 dollars less\.$/);
 });

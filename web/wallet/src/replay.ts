@@ -1,7 +1,7 @@
 // "See how it was stopped": turns Stellar's own record of a transaction, or of a practice run, into
 // plain steps in the order they happened. Nothing here knows how the story should end. A step that
 // is not in the record is not told.
-import { StrKey, scValToNative, type xdr } from "@stellar/stellar-sdk";
+import { StrKey, scValToNative, xdr } from "@stellar/stellar-sdk";
 import config from "../../../shared/config.json" with { type: "json" };
 import { about, amount } from "./words.ts";
 
@@ -35,9 +35,14 @@ export const RULES: Record<number, string> = {
   706: "some things are never allowed",
   707: "an app may not change its code",
   708: "nobody else may get control of an app",
+  709: "an ending must be clear and complete",
+  710: "the wallet must be able to read what it protects",
+  712: "only the owner's own unlocked phone can approve",
+  713: "an approval counts only on the wallet's own website",
   719: "no more may leave than was approved",
   720: "the wallet's rules may not change after the approval",
   721: "a payment is made only once",
+  722: "both owners must approve",
   801: "a swap may not be more than 2 percent worse than the market",
   802: "both prices of the market must be new",
   803: "both prices of the market must agree",
@@ -68,12 +73,17 @@ export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, 
   let end: End | undefined;
   let request: Call | undefined;
   let refused: number | undefined;
+  /** The last entry of the record, if it was an error with a number, and whose error it was. */
+  let failing: { code: number; by: string } | undefined;
   let [stolen, bought, acted] = [0n, 0n, false];
 
   for (const { event } of events) {
     const { topics, data } = event.body.value;
     const [kind, a, b] = topics.map((t) => scValToNative(t) as unknown);
+    // Calls, returns and errors are Stellar's own notes. An app can write events with the same names, and they do not count.
+    if (event.type !== (kind === "transfer" ? xdr.ContractEventType.contract : xdr.ContractEventType.diagnostic)) continue;
     const value = scValToNative(data) as unknown;
+    if (kind !== "error") failing = undefined;
     if (kind === "fn_call") {
       const call = { at: idOf(a), f: String(b), args: Array.isArray(value) ? value : [value] };
       // The record names the caller. Calls that failed before it have no return, so they are still on the pile.
@@ -113,14 +123,23 @@ export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, 
       else if (from === who) say([places.thief, places.fakeCoin].includes(to) || name(to) === "somebody else" ? "harm" : "done", `${capital(name(to))} was paid ${money}.`, at(here));
       else if (to === who) say("done", `${capital(name(from))} gave the wallet ${money}.`, at(here));
       else say("done", `${money} moved from ${name(from)} to ${name(to)}.`, at(here));
-    } else if (kind === "error") refused ??= refusal(topics[1], idOf(event.contractId?.toBytes()) === places.fairPrice);
+    } else if (kind === "error") {
+      const [code, from] = [numberOf(topics[1]), idOf(event.contractId?.toBytes())];
+      if (code === undefined) continue;
+      // Stellar passes the error of an app on to the wallet that called it. Then it is still the app's error.
+      const by = failing?.code === code && value !== GAVE_UP ? failing.by : from;
+      failing = { code, by };
+      const priced = by === places.fairPrice && open[0]?.at === who && open[1]?.at === by && open[1].f === "check";
+      if ((by === who && code >= 700 && code < 800) || (priced && code > 800 && code < 804)) refused ??= code;
+    }
   }
 
   const rows = end ? compare(end, was, is, (a) => own.get(a) ?? name(a)) : [];
   if (!ok && rows.length && !rows.some((r) => r.broken)) {
-    // Stopped by a rule before the ending was compared, or by another app.
+    // Stopped by a rule before the ending was compared, or by something that is no rule of the wallet.
     const rule = refused && RULES[refused];
-    rows.push(rule ? { approved: `The rule: ${rule}`, happened: "This rule was broken", broken: `The rule: ${rule}.` } : { approved: "Every app does its part", happened: "Another app failed", broken: "Another app failed." });
+    const how = acted ? "failed on the way. No rule of your wallet stopped it" : "failed before the first step";
+    rows.push(rule ? { approved: `The rule: ${rule}`, happened: "This rule was broken", broken: `The rule: ${rule}.` } : { approved: "The payment runs to its end", happened: `It ${how}`, broken: `The payment ${how}.` });
   }
   const owes = [...is].reduce((n, [key, now]) => (key.startsWith("debt ") ? n + now : n), 0n);
   if (ok) {
@@ -184,8 +203,8 @@ function compare(end: End, was: Seen, is: Seen, name: (a: string) => string): Ro
   for (const [key, n] of due) {
     const [, coin, who] = key.split(" ") as [string, string, string];
     const got = is.has(key) ? is.get(key)! - had(key) : undefined;
-    row(`${capital(name(who))} gets ${amount(n)} ${name(coin)}`, got === undefined ? late : `Got ${amount(got)} ${name(coin)}`,
-      got !== undefined && got < n && `${capital(name(who))} had to get ${amount(n)} ${name(coin)}, and got ${amount(got)}.`);
+    row(`${capital(name(who))} gets ${amount(n)} ${name(coin)}`, got === undefined ? late : got < 0n ? `Ended with ${amount(-got)} ${name(coin)} less` : `Got ${amount(got)} ${name(coin)}`,
+      got !== undefined && got < n && `${capital(name(who))} had to get ${amount(n)} ${name(coin)}, and ${got < 0n ? `ended with ${amount(-got)} ${name(coin)} less` : `got ${amount(got)}`}.`);
   }
   const coins = new Map(pairs(end.coins) as [string, Keep][]);
   for (const [coin, { least, most_out }] of coins) {
@@ -235,12 +254,9 @@ function compare(end: End, was: Seen, is: Seen, name: (a: string) => string): Ro
 /** With more than two decimals it is hard to listen to. */
 const say2 = (n: bigint) => (n % 100_000n && n > 100_000n ? `about ${about(n)}` : amount(n));
 
-/** The number of an error that the wallet contract itself gave, or the price check. */
-function refusal(error: xdr.ScVal | undefined, priced: boolean): number | undefined {
-  if (error?.type !== "scvError" || error.value.type !== "sceContract") return undefined;
-  const code = Number(error.value.value);
-  return (code >= 700 && code < 800) || (priced && code > 800 && code < 804) ? code : undefined;
-}
+/** What Stellar writes beside an error that a contract gave itself, and not one that was passed on to it. */
+const GAVE_UP = "escalating Ok(ScErrorType::Contract) frame-exit to Err";
+const numberOf = (error: xdr.ScVal | undefined) => (error?.type === "scvError" && error.value.type === "sceContract" ? Number(error.value.value) : undefined);
 
 // ----- what it means for the owner -----
 

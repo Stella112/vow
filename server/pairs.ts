@@ -21,7 +21,7 @@ export const HOLD = 120_000;
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
 const ready: Pair[] = [];
-const given = new Map<string, { pair: Pair; at: number; /** A thief had it, so it is not as new any more. */ used?: boolean }>();
+export const given = new Map<string, { pair: Pair; at: number; /** A thief had it, so it is not as new any more. */ used?: boolean }>();
 let filling = false;
 /** Transactions of the pair that is being made and that Stellar has already kept. */
 let done = 0;
@@ -156,11 +156,13 @@ export function keepPairs(env: Env, origin: string) {
 /** For the page, while it waits: how far the next pair really is. */
 export const progress = () => ({ ready: ready.length, making: filling && !trouble(), done, of: STEPS });
 
+/** Asks a contract something. */
+export const look = async (at: string, f: string, ...args: xdr.ScVal[]) => scValToNative((await simulate(at, f, args)).result!.retval);
+
 /** Anybody can send money to a demo wallet, and then the two do not start equal any more. */
 async function asNew({ ordinary, vow }: Pair): Promise<boolean> {
-  const look = async (at: string, f: string, args: xdr.ScVal[]) => scValToNative((await simulate(at, f, args)).result!.retval);
   const both = await Promise.all([ordinary.publicKey(), vow].map(async (who) => {
-    const [inHand, { keep, debt }] = await Promise.all([look(config.coin, "balance", [address(who)]), look(config.savings, "look", [address(config.savings), address(who)])]);
+    const [inHand, { keep, debt }] = await Promise.all([look(config.coin, "balance", address(who)), look(config.savings, "look", address(config.savings), address(who))]);
     return inHand === START - SAVE && keep[0] === SAVE && !debt[0];
   }));
   return both.every(Boolean);
@@ -244,8 +246,10 @@ export async function robPair(body: Record<string, unknown>) {
   need(hidden === undefined ? isScam(scam) : own && scam === undefined, "Not one of our scams");
   const lumens = scam === "price" ? scValToNative((await simulate(config.lumens, "balance", [address(pair.vow)])).result!.retval) : 0n;
   const payload = await listed(approval, pair.vow, own ? [HONEST, ...own] : [SCAMS[scam as keyof typeof SCAMS]], lumens);
+  // While this was being read, the time may have been over, and somebody else may have these wallets now.
+  need(given.get(id as string) === held, "These two wallets were already used, or waited too long. Start again");
   if (own) Object.assign(held, { used: true, at: Date.now() });
-  else need(given.delete(id as string), "These two wallets were already used, or waited too long. Start again");
+  else given.delete(id as string);
   const robbed = own ? undefined : SCAMS[scam as keyof typeof SCAMS];
   const [hash, answer] = await Promise.all([
     robbed && sendAs(pair.ordinary, [Operation.invokeContractFunction({ contract: robbed.to, function: robbed.f, args: values(robbed, pair.ordinary.publicKey()) })]).catch((error) => {

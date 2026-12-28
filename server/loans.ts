@@ -1,9 +1,9 @@
 // "The payment worked. The loan is still there." Keeps demo wallets ready that owe 100 lumens to Blend's
 // real test pool, so that their loans grow like any other. The key of each is a throwaway key in this
 // server's memory, so the approvals are SIMULATED. The loans and the payments are real testnet ones.
-import { Keypair, Operation, scValToNative } from "@stellar/stellar-sdk";
+import { Keypair, Operation } from "@stellar/stellar-sdk";
 import { Refused, hex, makeWallet, need, server, type Env } from "./ledger.ts";
-import { HOLD, address, i128, isCall, landed, newFinger, pause, readRun, runAs, sendAs, sent, simulate, touch, type Demo } from "./pairs.ts";
+import { HOLD, address, firstGood, i128, isCall, landed, look, newFinger, pause, readRun, runAs, sendAs, sent, touch, type Demo } from "./pairs.ts";
 import { again } from "../shared/again.ts";
 import { BORROWED, COLLATERAL, LOAN, RATE, blendArgs, up } from "../shared/blend.ts";
 import config from "../shared/config.json" with { type: "json" };
@@ -14,7 +14,7 @@ const READY = 2;
 const STEPS = 3;
 
 const ready: Demo[] = [];
-const given = new Map<string, { demo: Demo; at: number; /** How often its finger has approved. */ used: number }>();
+export const given = new Map<string, { demo: Demo; at: number; /** How often its finger has approved. */ used: number }>();
 let [filling, done, failed] = [false, 0, 0];
 let more = () => {};
 
@@ -29,7 +29,7 @@ async function withLoan(env: Env, origin: string): Promise<Demo> {
   done++;
   await landed(await sendAs(giver, [Operation.invokeContractFunction({ contract: config.lumens, function: "transfer", args: [address(giver.publicKey()), address(vow), i128(GIFT)] })]));
   done++;
-  const { b_rate, d_rate } = scValToNative((await simulate(config.blendPool, "get_reserve", [address(config.lumens)])).result!.retval).data;
+  const { b_rate, d_rate } = (await look(config.blendPool, "get_reserve", address(config.lumens))).data;
   const [debt, demo] = [up(BORROWED * RATE, BigInt(d_rate)), { vow, finger, origin }];
   await landed(await runAs(env, demo, { to: config.blendPool, f: "submit", args: blendArgs(vow, ["save", SAVED], ["borrow", BORROWED]) }, { coin: config.lumens, amount: SAVED },
     mostOut(config.lumens, SAVED - BORROWED), keepAtLeast(config.lumens, GIFT - SAVED + BORROWED),
@@ -64,10 +64,16 @@ export function keepLoans(env: Env, origin: string) {
 /** For the page, while it waits: how far the next one really is. */
 export const loanProgress = () => ({ ready: ready.length, making: filling && failed < 3, done, of: STEPS });
 
+/** Anybody can send lumens to a demo wallet, and a wallet without its loan shows nothing. */
+async function asNew({ vow }: Demo): Promise<boolean> {
+  const [inHand, { debt }] = await Promise.all([look(config.lumens, "balance", address(vow)), look(config.blendReader, "look", address(config.blendPool), address(vow))]);
+  return inHand === GIFT - SAVED + BORROWED && debt[LOAN] > 0n;
+}
+
 /** One wallet with a loan for one visitor. */
-export function takeLoan(now = Date.now()) {
+export async function takeLoan(now = Date.now()) {
   for (const [id, { demo, at, used }] of given) if (now - at > HOLD && given.delete(id) && !used) ready.push(demo);
-  const demo = ready.shift();
+  const demo = await firstGood(ready, asNew);
   if (!demo) {
     throw new Refused(failed >= 3 ? "Stellar's test network does not answer well right now, so no loan is ready. Nothing was sent. Try again later."
       : "All prepared loans were just used, and new ones are being made. Nothing was sent. Try again in half a minute.", 503);
@@ -92,6 +98,8 @@ export async function payBack({ id, approval }: Record<string, unknown>) {
   const held = typeof id === "string" ? given.get(id) : undefined;
   need(held && held.used < 2, "This loan was already used, or waited too long. Start again");
   const payload = await payingBack(approval, held.demo.vow);
+  // While this was being read, others may have asked too, or the time may have been over.
+  need(given.get(id as string) === held && held.used < 2, "This loan was already used, or waited too long. Start again");
   held.used++;
   return sent(await touch(held.demo, payload));
 }

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
-import { checkStep, isSwap, unfair } from "../../web/wallet/src/fair.ts";
+import { checkStep, isSwap } from "../../web/wallet/src/fair.ts";
+import { replay } from "../../web/wallet/src/replay.ts";
 import type { Ending } from "../../web/kit/ending.ts";
 import records from "./refused.json" with { type: "json" };
 
@@ -35,8 +36,10 @@ test("only a swap has a price check, and an ending without both coins is refused
 });
 
 test("the refusal counts only if it comes from our price check", () => {
-  const read = (events: string[]) => events.map((e) => xdr.DiagnosticEvent.fromXdr(e, "base64"));
-  assert.equal(unfair(read(records.refused["801 price"].events)), records.places.fairPrice === config.fairPrice ? 801 : undefined);
-  assert.equal(unfair(read(records.refused["704 swap"].events)), undefined);
-  assert.equal(unfair([]), undefined);
+  const why = ({ who, events }: { who: string; events: string[] }, fairPrice = records.places.fairPrice) =>
+    replay(events.map((e) => xdr.DiagnosticEvent.fromXdr(e, "base64")), who, false, { ...records.places, fairPrice }).refused;
+  assert.equal(why(records.refused["801 price"]), 801);
+  assert.equal(why(records.refused["801 price"], config.savings), undefined);
+  assert.equal(why(records.refused["704 swap"]), 704);
+  assert.equal(why({ ...records.refused["801 price"], events: [] }), undefined);
 });
