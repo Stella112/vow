@@ -5,7 +5,10 @@ import { mock, test } from "node:test";
 import { Account, Address, Keypair, SorobanDataBuilder, StrKey, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
 import { HOW_MANY, allFeeAccounts, turns } from "../../server/accounts.ts";
+import { payingBack } from "../../server/loans.ts";
 import { firstGood, listed } from "../../server/pairs.ts";
+import { ASK, BORROWED, blendArgs } from "../../shared/blend.ts";
+import { closeDebt, debtAtMost, ending, keepAtLeast, mostOut, pays, savingsAtLeast, type Condition } from "../../web/kit/ending.ts";
 import { HONEST, PRICE, SCAMS, hiddenSteps } from "../../shared/scam.ts";
 import { payloadOf } from "../../shared/approval.ts";
 import { handle, passFor, tooMany, visitorOf } from "../../server/payer.ts";
@@ -305,6 +308,42 @@ test("the simulated finger signs only the steps on our list, with an honest endi
   ];
   for (const [name, asked, steps, wanted] of cases) assert.equal(await refusal(listed(await asked, wallet, steps)), wanted, name);
   assert.equal(await refusal(listed(undefined, wallet, good)), "Nothing to approve");
+});
+
+test("the finger of a wallet with a loan only pays back what was borrowed", async () => {
+  const { contract } = await import("@stellar/stellar-sdk");
+  const [L, POOL] = [config.lumens, config.blendPool];
+  const limit = [mostOut(L, BORROWED), keepAtLeast(L, 5n)];
+  const submit = (args: xdr.ScVal[], to = POOL, f = "submit") => ({ to, f, args, may: [] });
+  const honest = submit(blendArgs(wallet, ["repay", BORROWED]));
+  const asked = (steps: object[], conditions: Condition[], at = wallet) => entry({
+    who: at, f: "run", args: new contract.Spec(config.walletSpec).funcArgsToScVals("run", { steps, end: ending({ id: new Uint8Array(32), rules: 1, until: 1n }, ...conditions) }),
+  });
+  for (const good of [asked([honest], limit), asked([honest], [...limit, closeDebt(POOL)])]) {
+    assert.deepEqual(await payingBack(good, wallet), await payloadOf(xdr.SorobanAuthorizationEntry.fromXdr(good, "base64"), 9));
+  }
+  const [PAYMENT, ENDING] = ["Not the payment of this page", "Not an ending of this page"];
+  const elsewhere = blendArgs(wallet, ["repay", BORROWED]);
+  elsewhere[2] = new Address(other).toScVal();
+  const cases: [string, string, string][] = [
+    ["another amount", asked([submit(blendArgs(wallet, ["repay", BORROWED + 1n]))], limit), PAYMENT],
+    ["taking the savings too", asked([submit(blendArgs(wallet, ["repay", BORROWED], ["take", 1n]))], limit), PAYMENT],
+    ["borrowing", asked([submit(blendArgs(wallet, ["borrow", BORROWED]))], limit), PAYMENT],
+    ["the rest goes to somebody else", asked([submit(elsewhere)], limit), PAYMENT],
+    ["another pool", asked([submit(honest.args, other)], limit), PAYMENT],
+    ["another function", asked([submit(honest.args, POOL, "claim")], limit), PAYMENT],
+    ["a step more", asked([honest, honest], limit), PAYMENT],
+    ["more may leave", asked([honest], [mostOut(L, BORROWED + 1n), keepAtLeast(L, 5n)]), ENDING],
+    ["another coin may leave", asked([honest], [...limit, mostOut(config.coin, 1n), keepAtLeast(config.coin, 0n)]), ENDING],
+    ["the savings may fall", asked([honest], [...limit, savingsAtLeast(POOL, 0n, { id: 1000, fallBy: 5n })]), ENDING],
+    ["the debt may rise", asked([honest], [...limit, debtAtMost(POOL, 5n, { riseBy: 5n })]), ENDING],
+    ["somebody gets paid", asked([honest], [...limit, pays(other, L, 1n)]), ENDING],
+    ["another wallet", asked([honest], limit, other), "Not this wallet's payment"],
+  ];
+  for (const [name, approval, wanted] of cases) assert.equal(await refusal(payingBack(approval, wallet)), wanted, name);
+  assert.deepEqual(ASK, { save: 2, take: 3, borrow: 4, repay: 5 }, "Blend's own numbers, from pool/src/pool/actions.rs");
+  assert.deepEqual(await ask({}, { path: "/api/loan" }), [503, "All prepared loans were just used, and new ones are being made. Nothing was sent. Try again in half a minute."]);
+  for (const id of [undefined, 5, "0".repeat(64)]) assert.deepEqual(await ask({ id, approval: entry() }, { path: "/api/repay" }), [400, "This loan was already used, or waited too long. Start again"]);
 });
 
 test("a thief chooses at most three steps, from the list, up to 500 whole dollars", () => {

@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { extname, join } from "node:path";
+import { keepLoans } from "./loans.ts";
 import { keepPairs } from "./pairs.ts";
 import { handle, visitorOf, type Env } from "./payer.ts";
 
@@ -62,3 +63,4 @@ createServer(async (req, res) => {
   }
 }).listen(Number(env.PORT), "127.0.0.1", () => console.log(`VOW is ready on port ${env.PORT}`));
 keepPairs(env, wallet.origin);
+keepLoans(env, wallet.origin);

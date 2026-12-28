@@ -17,6 +17,8 @@ export interface Env {
   VOW_FEE_SET?: string;
   /** How many pairs of demo wallets are kept ready. The tests that do not need them use 0. */
   VOW_PAIRS?: string;
+  /** The same for demo wallets with a loan. */
+  VOW_LOANS?: string;
 }
 
 const DAY = 86_400n;

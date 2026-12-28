@@ -14,6 +14,7 @@
 - Pages for recovery by two of three helpers. The contract and a proof exist
 - Money from other blockchains, with Circle's CCTP
 - Telling a shop's website that its payment has arrived
+- Closing a loan and taking the savings out in one approval. The sentence became hard to follow, so these are two
 
 Looked at on 28 December 2026 and left out:
 
@@ -22,4 +23,4 @@ Looked at on 28 December 2026 and left out:
 - Many deposit addresses: they help shops, not the owner
 - An automatic yield router, or tokenized funds: a different product. The owner chooses when to save
 - Contracts that open trustlines (protocol 26): worth it later, for paying a new person
-- A badge "Built from this public code": only after a rebuild on GitHub has given the same file
+- A badge "Built from this public code": the rebuild on GitHub on 28 December gave another wallet file (`cbcb978e…`) than the deployed one (`a9b4f7c2…`), and we do not know why yet

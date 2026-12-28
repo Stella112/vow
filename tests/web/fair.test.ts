@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { xdr } from "@stellar/stellar-sdk";
 import config from "../../shared/config.json" with { type: "json" };
 import { checkStep, isSwap, unfair } from "../../web/wallet/src/fair.ts";
-import type { Ending } from "../../web/wallet/src/words.ts";
+import type { Ending } from "../../web/kit/ending.ts";
 import records from "./refused.json" with { type: "json" };
 
 const swap = (out: bigint, least: bigint): Ending => ({

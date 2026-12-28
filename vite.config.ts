@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Connect, type PreviewServer, type ViteDevServer } from "vite";
+import { keepLoans } from "./server/loans.ts";
 import { keepPairs } from "./server/pairs.ts";
 import { handle, type Env } from "./server/payer.ts";
 
@@ -56,6 +57,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
       configurePreviewServer: (s: PreviewServer) => {
         s.middlewares.use(feePayer(secrets));
         keepPairs(secrets, LOCAL.wallet);
+        keepLoans(secrets, LOCAL.wallet);
       },
     }] : [])],
   };

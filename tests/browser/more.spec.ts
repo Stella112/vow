@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import config from "../../shared/config.json" with { type: "json" };
-import { accessible, addPasskey, balance, heading, newWallet, press, test } from "./helpers.ts";
+import { accessible, addPasskey, balance, heading, newWallet, press, receipt, test } from "./helpers.ts";
 
 const QUICK = "http://localhost:5175/"; // waits of 20 seconds instead of days
 if (!process.env.VOW_WALLET_URL) test.use({ baseURL: "http://localhost:5178" });
@@ -83,6 +83,20 @@ test("a balance only for earphones is never shown or said by itself", async ({ p
   await page.reload();
   await balance(page, "Your balance is only for your earphones.");
 
+  // The result of a payment does not give it away either, and the receipt waits for a press.
+  await press(page, "Pay");
+  await page.getByLabel("Their Stellar address").fill(config.thief);
+  await page.getByLabel("How much, in dollars?").fill("5");
+  await press(page, "Next: hear the ending", "Approve this ending");
+  await heading(page, "Paid");
+  await expect(page.locator("body")).not.toContainText("495");
+  expect((await spoken()).filter((t) => t.startsWith("Paid")).join()).not.toContain("495");
+  await accessible(page);
+  await press(page, "Show the receipt this once");
+  await expect(page.getByRole("heading", { name: "Receipt" })).toBeFocused();
+  await receipt(page, [[/^SOMEBODY NEW, code( \d{4}){5} gets 5 dollars$/, "Got 5 dollars"], ["At most 5 dollars may leave", "5 dollars left"], ["At least 495 dollars stay", "495 dollars are there"]]);
+  await press(page, "Back to my wallet");
+
   // With a screen reader the words go to that voice, and still not onto the visible screen.
   await page.getByLabel("I use a screen reader").check();
   await press(page, "Hear my balance");
@@ -107,8 +121,7 @@ test("read everything to me: the first press only says the button", async ({ pag
   await expect.poll(last).toContain("You have 500 dollars.");
   await accessible(page);
 
-  await press(page, "Savings and loans", "Put 200 dollars in savings");
-  await press(page, "Savings and loans", "Put 200 dollars in savings");
+  await press(page, "Savings and loans", "Savings and loans", "Put 200 dollars in savings", "Put 200 dollars in savings");
   await heading(page, "How this will end");
   await expect.poll(last).toContain("You pay at most 200 dollars and keep at least 300.");
   // Hearing two different buttons approves nothing.

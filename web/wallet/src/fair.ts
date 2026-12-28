@@ -2,7 +2,7 @@
 // than Reflector and Chainlink say it is worth, the check fails, and Stellar undoes the swap too.
 import { StrKey, scValToNative, type xdr } from "@stellar/stellar-sdk";
 import config from "../../../shared/config.json" with { type: "json" };
-import type { Ending } from "./words.ts";
+import type { Ending } from "../../kit/ending.ts";
 
 export const isSwap = (step: { to: string; f: string }) => step.f === "swap" && [config.swap, config.badSwap].includes(step.to);
 

@@ -8,13 +8,16 @@ import { again } from "../shared/again.ts";
 import { approvable, payloadOf, type Answer } from "../shared/approval.ts";
 import { HONEST, PRICE, SCAMS, hiddenSteps, isScam } from "../shared/scam.ts";
 import config from "../shared/config.json" with { type: "json" };
+import { ending, keepAtLeast, mostOut, savingsAtLeast, type Condition } from "../web/kit/ending.ts";
 
-interface Pair { ordinary: Keypair; vow: string; finger: CryptoKey; origin: string }
+/** A VOW wallet with a software key instead of a finger. */
+export interface Demo { vow: string; finger: CryptoKey; origin: string }
+interface Pair extends Demo { ordinary: Keypair }
 
 const [START, SAVE] = [7_000_000_000n, 2_000_000_000n]; // 700 test dollars, 200 of them into savings
 const READY = 4;
 /** A pair that was given out and not used goes back after this long. */
-const HOLD = 120_000;
+export const HOLD = 120_000;
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
 const ready: Pair[] = [];
@@ -28,21 +31,21 @@ let failed = 0;
 const trouble = () => failed >= 3;
 let more = () => {};
 
-const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const address = (a: string) => new Address(a).toScVal();
-const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
+export const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const address = (a: string) => new Address(a).toScVal();
+export const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
 const base64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 
-async function landed(hash: string) {
+export async function landed(hash: string) {
   const { status } = await server.pollTransaction(hash, { attempts: 40, sleepStrategy: () => 1000 });
   if (status !== "SUCCESS") throw new Error(`${status} ${hash}`);
-  done++;
 }
+const step = async (hash: Promise<string> | string) => { await landed(await hash); done++; };
 
 // ----- the ordinary wallet: a normal Stellar account that signs what it is asked to sign -----
 
 /** Sends a transaction of this account. The account pays the fee itself, as ordinary wallets do. */
-async function sendAs(account: Keypair, operations: xdr.Operation[], also: Keypair[] = []): Promise<string> {
+export async function sendAs(account: Keypair, operations: xdr.Operation[], also: Keypair[] = []): Promise<string> {
   const builder = new TransactionBuilder(await again(() => server.getAccount(account.publicKey())), { fee: String(Number(BASE_FEE) * 100), networkPassphrase: config.passphrase }).setTimeout(90);
   operations.forEach((o) => builder.addOperation(o));
   const draft = builder.build();
@@ -60,20 +63,24 @@ async function ordinaryWallet(env: Env): Promise<Keypair> {
   await again(() => server.fundAddress(account.publicKey()).catch(() => server.getAccount(account.publicKey())));
   done++;
   const asset = new Asset("VUSD", issuer.publicKey());
-  await landed(await sendAs(account, [
+  await step(sendAs(account, [
     Operation.changeTrust({ asset }),
     Operation.payment({ source: issuer.publicKey(), destination: account.publicKey(), asset, amount: String(START / 10_000_000n) }),
   ], [issuer]));
-  await landed(await sendAs(account, [Operation.invokeContractFunction({ contract: config.savings, function: "deposit", args: [address(account.publicKey()), i128(SAVE)] })]));
+  await step(sendAs(account, [Operation.invokeContractFunction({ contract: config.savings, function: "deposit", args: [address(account.publicKey()), i128(SAVE)] })]));
   return account;
 }
 
 // ----- the VOW wallet, with a software key instead of a finger -----
 
-const newFinger = () => crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+/** A new software key, and its public part for the wallet. */
+export async function newFinger() {
+  const { publicKey, privateKey: finger } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+  return { finger, owner: new Uint8Array(await crypto.subtle.exportKey("raw", publicKey)) };
+}
 
 /** What a passkey would answer on this site. SIMULATED: nobody touched anything. */
-async function touch(finger: CryptoKey, payload: Uint8Array, origin: string): Promise<Answer> {
+export async function touch({ finger, origin }: Demo, payload: Uint8Array): Promise<Answer> {
   const text = new TextEncoder();
   const sha256 = async (b: Uint8Array) => new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(b)));
   const challenge = base64(payload).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -86,7 +93,7 @@ async function touch(finger: CryptoKey, payload: Uint8Array, origin: string): Pr
   return { authenticator_data, client_data, signature };
 }
 
-async function simulate(wallet: string, f: string, args: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) {
+export async function simulate(wallet: string, f: string, args: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) {
   // A practice run does not look at the account's number, so nobody has to ask Stellar for it.
   const draft = new TransactionBuilder(new Account(config.payer, "0"), { fee: BASE_FEE, networkPassphrase: config.passphrase })
     .addOperation(Operation.invokeContractFunction({ contract: wallet, function: f, args, auth })).setTimeout(90).build();
@@ -95,27 +102,29 @@ async function simulate(wallet: string, f: string, args: xdr.ScVal[], auth?: xdr
   return practice;
 }
 
-async function vowWallet(env: Env, origin: string): Promise<{ vow: string; finger: CryptoKey }> {
-  const { publicKey, privateKey: finger } = await newFinger();
-  const owner = new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
-  const { wallet, made, money } = await makeWallet(env, origin, { owner, dollars: START });
-  await Promise.all([landed(made), landed(money)]);
-  // The wallet's own way to put 200 in savings: an ending, approved and checked.
-  const [rules, { closeTime }] = await Promise.all([simulate(wallet, "rules", []), again(() => server.getLatestLedger())]);
-  const transfer = { context: { contract: config.coin, fn_name: "transfer", args: [address(wallet), address(config.savings), i128(SAVE)] }, sub_invocations: [] };
+/** The wallet's own way to do something: an ending, approved and checked. `takes`: the coin that the app takes from the wallet. */
+export async function runAs(env: Env, demo: Demo, call: { to: string; f: string; args: xdr.ScVal[] }, takes: { coin: string; amount: bigint }, ...conditions: Condition[]): Promise<string> {
+  const { vow } = demo;
+  const [rules, { closeTime }] = await Promise.all([simulate(vow, "rules", []), again(() => server.getLatestLedger())]);
+  const transfer = { context: { contract: takes.coin, fn_name: "transfer", args: [address(vow), address(call.to), i128(takes.amount)] }, sub_invocations: [] };
   const args = spec.funcArgsToScVals("run", {
-    steps: [{ to: config.savings, f: "deposit", args: [address(wallet), i128(SAVE)], may: [{ tag: "Contract", values: [transfer] }] }],
-    end: {
-      id: crypto.getRandomValues(new Uint8Array(32)), rules: scValToNative(rules.result!.retval), gets: [], until: BigInt(closeTime) + 240n,
-      coins: [[config.coin, { least: START - SAVE, most_out: SAVE }]],
-      lines: [{ app: config.savings, id: 0, debt: false, amount: SAVE, by: 0n }],
-    },
+    steps: [{ ...call, may: [{ tag: "Contract", values: [transfer] }] }],
+    end: ending({ id: crypto.getRandomValues(new Uint8Array(32)), rules: Number(scValToNative(rules.result!.retval)), until: BigInt(closeTime) + 240n }, ...conditions),
   });
-  const { payload, sign } = await approvable(wallet, "run", args, await simulate(wallet, "run", args));
-  const auth = [sign(await touch(finger, payload, origin), false)];
-  const checked = await simulate(wallet, "run", args, auth);
-  await landed(await submit(env, Operation.invokeContractFunction({ contract: wallet, function: "run", args, auth }), { data: checked.transactionData.build() }));
-  return { vow: wallet, finger };
+  const { payload, sign } = await approvable(vow, "run", args, await simulate(vow, "run", args));
+  const auth = [sign(await touch(demo, payload), false)];
+  const checked = await simulate(vow, "run", args, auth);
+  return submit(env, Operation.invokeContractFunction({ contract: vow, function: "run", args, auth }), { data: checked.transactionData.build() });
+}
+
+async function vowWallet(env: Env, origin: string): Promise<Demo> {
+  const { owner, finger } = await newFinger();
+  const { wallet: vow, made, money } = await makeWallet(env, origin, { owner, dollars: START });
+  await Promise.all([step(made), step(money)]);
+  const demo = { vow, finger, origin };
+  await step(runAs(env, demo, { to: config.savings, f: "deposit", args: [address(vow), i128(SAVE)] }, { coin: config.coin, amount: SAVE },
+    mostOut(config.coin, SAVE), keepAtLeast(config.coin, START - SAVE), savingsAtLeast(config.savings, SAVE)));
+  return demo;
 }
 
 // ----- the pairs -----
@@ -130,7 +139,7 @@ export function keepPairs(env: Env, origin: string) {
       try {
         done = 0;
         const [ordinary, made] = await Promise.all([ordinaryWallet(env), vowWallet(env, origin)]);
-        ready.push({ ordinary, ...made, origin });
+        ready.push({ ordinary, ...made });
         failed = 0;
       } catch (error) {
         // For the server's own log. It holds public transaction data only.
@@ -186,6 +195,24 @@ const same = (a: xdr.ScVal[], b: xdr.ScVal[]) => a.length === b.length && a.ever
  * list, with an ending that lets no more leave than the price that the shop shows.
  * `lumens`: what the wallet has before a swap. */
 export async function listed(approval: unknown, vow: string, steps: Listed[], lumens = 0n): Promise<Uint8Array> {
+  const { asked, coins, gets, lines, payload } = await readRun(approval, vow);
+  // Beside a swap stands the price check, about exactly the dollars and lumens of this ending.
+  const got = steps[0]!.f === "swap" ? (coins.find((c) => c.coin === config.lumens)?.least ?? 0n) - lumens : undefined;
+  const all = got === undefined ? steps : [...steps, { to: config.fairPrice, f: "check", args: [{ i128: String(PRICE) }, { i128: String(got) }] }];
+  need(isCall(asked, all.map((s) => ({ ...s, args: values(s, vow) }))), "Not a payment from our list");
+  const honest = coins.every(({ coin, most_out }) => most_out <= (coin === config.coin ? PRICE : 0n));
+  // The shop must get its price. In a swap nobody is paid: the lumens come back to the wallet.
+  const paid = got === undefined ? gets.length === 1 && gets[0]!.coin === config.coin && gets[0]!.who === steps[0]!.to && gets[0]!.amount === PRICE : gets.length === 0;
+  need(honest && paid && lines.length === 0, "Not an honest ending");
+  return payload;
+}
+
+const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
+export const isCall = (asked: xdr.ScVal[], steps: { to: string; f: string; args: xdr.ScVal[] }[]) => asked.length === steps.length
+  && steps.every((s, i) => scValToNative(field(asked[i]!, "to")) === s.to && scValToNative(field(asked[i]!, "f")) === s.f && same(field(asked[i]!, "args").value as xdr.ScVal[], s.args));
+
+/** Takes an approval apart. It must be for one `run` of this wallet, and nothing else. */
+export async function readRun(approval: unknown, vow: string) {
   need(typeof approval === "string", "Nothing to approve");
   const entry = xdr.SorobanAuthorizationEntry.fromXdr(approval, "base64");
   need(entry.credentials.type === "sorobanCredentialsAddressV2", "Wrong kind of approval");
@@ -195,21 +222,14 @@ export async function listed(approval: unknown, vow: string, steps: Listed[], lu
   const call = root.value as xdr.InvokeContractArgs;
   const run = Address.fromScAddress(who).toString() === vow && Address.fromScAddress(call.contractAddress).toString() === vow && call.functionName.toString() === "run";
   need(run && call.args.length === 2, "Not this wallet's payment");
-  const field = (v: xdr.ScVal, name: string) => (v.value as xdr.ScMapEntry[]).find((m) => scValToNative(m.key) === name)!.val;
-  const asked = call.args[0]!.value as xdr.ScVal[];
   const end = call.args[1]!;
-  const coins = (field(end, "coins").value as xdr.ScMapEntry[]).map(({ key, val }) => ({ coin: scValToNative(key), ...scValToNative(val) as { least: bigint; most_out: bigint } }));
-  // Beside a swap stands the price check, about exactly the dollars and lumens of this ending.
-  const got = steps[0]!.f === "swap" ? (coins.find((c) => c.coin === config.lumens)?.least ?? 0n) - lumens : undefined;
-  const all = got === undefined ? steps : [...steps, { to: config.fairPrice, f: "check", args: [{ i128: String(PRICE) }, { i128: String(got) }] }];
-  need(asked.length === all.length && all.every((s, i) => scValToNative(field(asked[i]!, "to")) === s.to && scValToNative(field(asked[i]!, "f")) === s.f
-    && same(field(asked[i]!, "args").value as xdr.ScVal[], values(s, vow))), "Not a payment from our list");
-  const honest = coins.every(({ coin, most_out }) => most_out <= (coin === config.coin ? PRICE : 0n));
-  // The shop must get its price. In a swap nobody is paid: the lumens come back to the wallet.
-  const gets = scValToNative(field(end, "gets")) as { coin: string; who: string; amount: bigint }[];
-  const paid = got === undefined ? gets.length === 1 && gets[0]!.coin === config.coin && gets[0]!.who === steps[0]!.to && gets[0]!.amount === PRICE : gets.length === 0;
-  need(honest && paid && (field(end, "lines").value as xdr.ScVal[]).length === 0, "Not an honest ending");
-  return payloadOf(entry, signatureExpirationLedger);
+  return {
+    asked: call.args[0]!.value as xdr.ScVal[],
+    coins: (field(end, "coins").value as xdr.ScMapEntry[]).map(({ key, val }) => ({ coin: scValToNative(key) as string, ...scValToNative(val) as { least: bigint; most_out: bigint } })),
+    gets: scValToNative(field(end, "gets")) as { coin: string; who: string; amount: bigint }[],
+    lines: scValToNative(field(end, "lines")) as { app: string; id: number; debt: boolean; amount: bigint; by: bigint }[],
+    payload: await payloadOf(entry, signatureExpirationLedger),
+  };
 }
 
 /** The simulated finger approves the honest ending that the page has built, and the page sends it
@@ -232,7 +252,8 @@ export async function robPair(body: Record<string, unknown>) {
       console.error("an ordinary payment failed:", error instanceof Error ? error.message : error);
       throw new Refused("Stellar did not answer", 502);
     }),
-    touch(pair.finger, payload, pair.origin),
+    touch(pair, payload),
   ]);
-  return { hash, authenticator_data: base64(answer.authenticator_data), client_data: base64(answer.client_data), signature: base64(answer.signature) };
+  return { hash, ...sent(answer) };
 }
+export const sent = ({ authenticator_data, client_data, signature }: Answer) => ({ authenticator_data: base64(authenticator_data), client_data: base64(client_data), signature: base64(signature) });

@@ -4,6 +4,7 @@ import {
   authorizeEntry, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { again, inTime } from "../../../shared/again.ts";
+import { COLLATERAL, LOAN, RATE, blendArgs, up, type Ask } from "../../../shared/blend.ts";
 import { base64, instance, ownersIn } from "../../../shared/instance.ts";
 import { approvable, type Answer, type Half } from "../../../shared/approval.ts";
 import config from "../../../shared/config.json";
@@ -11,7 +12,8 @@ import type { Hidden } from "../../../shared/scam.ts";
 import { addsUp, collect, ledgerOf, loansOf, movesOf, type Known, type Records } from "./day.ts";
 import { replay } from "./replay.ts";
 import { checkStep, isSwap, unfair } from "./fair.ts";
-import { about, amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
+import { about, amount, changeSentence, sentence, type Change, type NewApp } from "./words.ts";
+import { closeDebt, debtAtMost, ending, keepAtLeast, mostOut, pays, savingsAtLeast, type Ending } from "../../kit/ending.ts";
 
 export { config, type Half };
 const server = new rpc.Server(config.rpc);
@@ -68,22 +70,24 @@ const address = (a: string) => new Address(a).toScVal();
 
 const at = (m: Map<number, bigint> | Record<number, bigint>, id: number) => BigInt((m instanceof Map ? m.get(id) : m[id]) ?? 0);
 
-/** How our reader numbers lumens in Blend: the loan, and the savings behind it. Blend's rates have 12 decimals. */
-const [LOAN, COLLATERAL] = [0, 1000];
-const RATE = 10n ** 12n;
-const up = (a: bigint, b: bigint) => (a + b - 1n) / b;
 /** What one share of savings and one share of a loan are worth in lumens right now. */
 async function blendRates() {
   const { b_rate, d_rate } = (await read(config.blendPool, "get_reserve", [address(config.lumens)])).value.data;
   return { save: BigInt(b_rate), owe: BigInt(d_rate) };
 }
-async function inBlend(wallet: string): Promise<Money["blend"]> {
-  const { keep, debt } = (await read(config.blendReader, "look", [address(config.blendPool), address(wallet)])).value;
+async function inBlend(wallet: string) {
+  const { value: { keep, debt }, ledger } = await read(config.blendReader, "look", [address(config.blendPool), address(wallet)]);
   const [shares, loan] = [at(keep, COLLATERAL), at(debt, LOAN)];
-  if (!shares && !loan) return { shares, worth: 0n, loan, owed: 0n };
+  if (!shares && !loan) return { shares, worth: 0n, loan, owed: 0n, ledger };
   const rates = await blendRates();
   // Blend rounds a debt up, so we do too.
-  return { shares, worth: (shares * rates.save) / RATE, loan, owed: up(loan * rates.owe, RATE) };
+  return { shares, worth: (shares * rates.save) / RATE, loan, owed: up(loan * rates.owe, RATE), ledger };
+}
+/** What a wallet has and owes in Blend, from a Stellar server that has already seen this ledger. */
+export async function blendSince(wallet: string, ledger: number) {
+  const found = await patiently(async () => { const b = await inBlend(wallet); return b.ledger < ledger ? null : b; });
+  if (!found) throw new Error("Stellar did not say what is owed now.");
+  return found;
 }
 
 export async function money(wallet: string): Promise<Money> {
@@ -111,30 +115,15 @@ const fresh = (now: Money) => ({
   rules: now.rules,
   until: BigInt(now.ledgerTime + 280),
 });
+/** `n` of a coin may leave, or at least `n` must come in. */
+const out = (coin: string, had: bigint, n: bigint) => [mostOut(coin, n), keepAtLeast(coin, had - n)];
+const into = (coin: string, had: bigint, n: bigint) => [mostOut(coin, 0n), keepAtLeast(coin, had + n)];
 
-export function paymentEnding(step: Step, expected: bigint, now: Money): Ending {
-  return {
-    ...fresh(now),
-    coins: [[config.coin, { least: now.inHand - expected, most_out: expected }]],
-    gets: [{ coin: config.coin, who: payee(step), amount: expected }],
-    lines: [],
-  };
-}
+export const paymentEnding = (step: Step, expected: bigint, now: Money) =>
+  ending(fresh(now), ...out(config.coin, now.inHand, expected), pays(payee(step), config.coin, expected));
 
-export function savingEnding(amount: bigint, now: Money): Ending {
-  return {
-    ...fresh(now),
-    coins: [[config.coin, { least: now.inHand - amount, most_out: amount }]],
-    gets: [],
-    lines: [{ app: config.savings, id: 0, debt: false, amount: now.saved + amount, by: 0n }],
-  };
-}
-
-/** The contract lists coins in the order of their addresses, so the second writer must too. */
-function inOrder(coins: Ending["coins"]): Ending["coins"] {
-  const key = (a: string) => Array.from(StrKey.decodeContract(a), (b) => b.toString(16).padStart(2, "0")).join("");
-  return coins.sort(([a], [b]) => (key(a) < key(b) ? -1 : 1));
-}
+export const savingEnding = (n: bigint, now: Money) =>
+  ending(fresh(now), ...out(config.coin, now.inHand, n), savingsAtLeast(config.savings, now.saved + n));
 
 export const swapStep = (n: bigint): Step => ({ to: config.swap, f: "swap", args: [{ address: "WALLET" }, { i128: String(n) }] });
 /** Lumens for one dollar, as this shop says it. */
@@ -147,46 +136,37 @@ export async function swapEnding(n: bigint, now: Money, at: string = config.swap
   // Seven decimals are hard to listen to. In a bigger swap the owner hears two, rounded down.
   const total = now.lumens + least;
   const said = least < 100_000_000n ? total : total - (total % 100_000n);
-  return {
-    ...fresh(now), gets: [], lines: [],
-    coins: inOrder([[config.coin, { least: now.inHand - n, most_out: n }], [config.lumens, { least: said, most_out: 0n }]]),
-  };
+  return ending(fresh(now), ...out(config.coin, now.inHand, n), mostOut(config.lumens, 0n), keepAtLeast(config.lumens, said));
 }
 
-/** Blend's own numbers for these: supply and withdraw collateral, borrow, repay. */
-const ASK = { save: 2, take: 3, borrow: 4, repay: 5 };
-export function blendStep(wallet: string, what: keyof typeof ASK, n: bigint): Step {
-  const requests = nativeToScVal([{ request_type: ASK[what], address: address(config.lumens), amount: nativeToScVal(n, { type: "i128" }) }], {
-    type: { request_type: ["symbol", "u32"], address: ["symbol", null], amount: ["symbol", null] },
-  });
-  return { to: config.blendPool, f: "submit", args: [{ address: wallet }, { address: wallet }, { address: wallet }, { raw: requests }] };
-}
+export const blendStep = (wallet: string, what: Ask, n: bigint): Step => ({ to: config.blendPool, f: "submit", args: blendArgs(wallet, [what, n]).map((raw) => ({ raw })) });
+const NO_BLEND = "Blend could not be read. Nothing was sent. Try again in a moment.";
 /** Blend counts shares. Both ways the owner is promised at least 99 percent of today's rate. */
 export async function blendEnding(what: "save" | "take", n: bigint, now: Money): Promise<Ending> {
-  if (!now.blend) throw new Error("Blend could not be read. Nothing was sent. Try again in a moment.");
+  if (!now.blend) throw new Error(NO_BLEND);
   const [shares, had] = [(n * RATE) / (await blendRates()).save, now.blend.shares];
-  const save = what === "save";
+  if (what === "save") return ending(fresh(now), ...out(config.lumens, now.lumens, n), savingsAtLeast(config.blendPool, had + shares * 99n / 100n, { id: COLLATERAL }));
   const gone = shares * 101n / 100n + 1n < had ? shares * 101n / 100n + 1n : had;
-  return {
-    ...fresh(now), gets: [],
-    coins: [[config.lumens, save ? { least: now.lumens - n, most_out: n } : { least: now.lumens + n * 99n / 100n, most_out: 0n }]],
-    lines: [{ app: config.blendPool, id: COLLATERAL, debt: false, amount: save ? had + shares * 99n / 100n : had - gone, by: save ? 0n : gone }],
-  };
+  return ending(fresh(now), ...into(config.lumens, now.lumens, n * 99n / 100n), savingsAtLeast(config.blendPool, had - gone, { id: COLLATERAL, fallBy: gone }));
 }
 
-/** What is owed grows every moment. To close the loan, VOW sends a thousandth and up to a cent more, and Blend gives the rest back. */
-export const toClose = (owed: bigint) => ((owed * 1001n / 1000n) / 100_000n + 1n) * 100_000n;
-/** Borrowing, paying back a part, or closing: then nothing at all may be left of the loan. */
-export async function loanEnding(what: "borrow" | "repay" | "close", n: bigint, now: Money): Promise<Ending> {
-  if (!now.blend) throw new Error("Blend could not be read. Nothing was sent. Try again in a moment.");
+/** What closes the whole loan. It grows every moment, so VOW sends a thousandth and up to a cent more, and Blend gives the rest back. */
+export function toClose({ blend }: Money): bigint {
+  if (!blend) throw new Error(NO_BLEND);
+  if (!blend.owed) throw new Error("You owe nothing to Blend.");
+  return ((blend.owed * 1001n / 1000n) / 100_000n + 1n) * 100_000n;
+}
+/** `closes`: nothing at all may be left of the loan. Without it, this is only a spending limit. */
+export const repayEnding = (n: bigint, now: Money, closes: boolean) =>
+  ending(fresh(now), ...out(config.lumens, now.lumens, n), ...(closes ? [closeDebt(config.blendPool, LOAN)] : []));
+export const closeEnding = (now: Money) => repayEnding(toClose(now), now, true);
+/** Borrowing, or paying back a part. */
+export async function loanEnding(what: "borrow" | "repay", n: bigint, now: Money): Promise<Ending> {
+  if (!now.blend) throw new Error(NO_BLEND);
   const [{ owe }, had] = [await blendRates(), now.blend.loan];
-  const [more, less] = [up(n * RATE, owe), ((n * RATE) / owe) * 999n / 1000n];
-  const debt = what === "borrow" ? { amount: had + more, by: more } : { amount: what === "close" ? 0n : had - less, by: 0n };
-  return {
-    ...fresh(now), gets: [],
-    coins: [[config.lumens, what === "borrow" ? { least: now.lumens + n, most_out: 0n } : { least: now.lumens - n, most_out: n }]],
-    lines: [{ app: config.blendPool, id: LOAN, debt: true, ...debt }],
-  };
+  const more = up(n * RATE, owe);
+  if (what === "borrow") return ending(fresh(now), ...into(config.lumens, now.lumens, n), debtAtMost(config.blendPool, had + more, { id: LOAN, riseBy: more }));
+  return ending(fresh(now), ...out(config.lumens, now.lumens, n), debtAtMost(config.blendPool, had - ((n * RATE) / owe) * 999n / 1000n, { id: LOAN }));
 }
 
 /** What `run` and `propose` have in common for one owner or two. */
@@ -205,6 +185,8 @@ export const OLD = "This test wallet is from before an update of VOW. Go to your
 
 export interface Plan extends Shareable {
   sentence: string;
+  /** The names in it, from the wallet contract. */
+  names: Map<string, string>;
   /** What the practice run showed. "blocked": it fails whatever the ending says. Without a `reason`, the other app failed and not the wallet. */
   practice: "same" | "different" | "blocked";
   reason?: number;
@@ -274,8 +256,7 @@ async function namesOf(addresses: string[], wallet: string) {
     const known = (await read(wallet, "name", [address(a)])).value as string | null | undefined;
     return [a, known || `SOMEBODY NEW, code ${await codeOf(a)}`];
   }));
-  const book = new Map(found);
-  return (a: string) => book.get(a)!;
+  return new Map(found);
 }
 
 const DISAGREE = "The page and the wallet contract disagree about the sentence. Do not approve.";
@@ -343,13 +324,14 @@ export async function plan(wallet: string, step: Step, end: Ending, { first, lik
     return sims.every((s) => rpc.Api.isSimulationSuccess(s)) ? sims.map((s) => ({ needs: permissions(s.result!.auth[0]!.rootInvocation.subInvocations), data: s.transactionData })) : undefined;
   };
   // In a shared wallet the first owner decides sooner, so that time is left for the second.
-  const fixed = { owners, priced, closes: closing(end), id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000) };
+  const fixed = { owners, priced, closes: closing(end), id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000), names: new Map<string, string>() };
 
   // 1. The sentence, from the contract and from our own writer.
   const strict = args(end, []);
   const [said, book] = await Promise.all([read(wallet, "say", [strict[1]!]), namesOf([...end.coins.map((c) => c[0]), ...end.gets.flatMap((g) => [g.who, g.coin]), ...end.lines.map((l) => l.app)], wallet)]);
-  const ours = sentence(end, book);
+  const ours = sentence(end, (a) => book.get(a)!);
   if (said.value !== ours) throw new Error(DISAGREE);
+  fixed.names = book;
 
   // 2. A practice run that allows everything, only to learn what the call needs. It is never signed or sent.
   const open: Ending = {
@@ -479,15 +461,15 @@ export const settled = (hash: string) => patiently(async () => {
 // ----- "Same scam. Two wallets." -----
 
 export interface Pair { id: string; ordinary: string; vow: string; pass: string }
-/** Waits for a pair if none is ready. `tell` hears how far our server really is. */
-export async function takePair(tell: (done: number, of: number) => void, wanted: () => boolean): Promise<Pair> {
+/** Waits if none is ready. `tell` hears how far our server really is. */
+async function take<T>(what: "pair" | "loan", tell: (done: number, of: number) => void, wanted: () => boolean): Promise<T> {
   let lost = 0;
   for (const end = performance.now() + 120_000; wanted(); await new Promise((r) => setTimeout(r, 3_000))) {
     let quick = true;
     try {
-      const { ready, making, done, of } = (await payer("progress", {})) as unknown as { ready: number; making: boolean; done: number; of: number };
+      const { ready, making, done, of } = (await payer("progress", { what })) as unknown as { ready: number; making: boolean; done: number; of: number };
       quick = ready > 0;
-      if (ready || !making || performance.now() > end) return (await payer("pair", {})) as unknown as Pair;
+      if (ready || !making || performance.now() > end) return (await payer(what, {})) as T;
       lost = 0;
       tell(done, of);
     } catch (error) {
@@ -497,13 +479,21 @@ export async function takePair(tell: (done: number, of: number) => void, wanted:
   }
   throw new Error("You stopped watching. Nothing was sent.");
 }
+export const takePair = (tell: (done: number, of: number) => void, wanted: () => boolean) => take<Pair>("pair", tell, wanted);
+/** A demo wallet of ours that owes 100 lumens to Blend. */
+export const takeLoan = (tell: (done: number, of: number) => void, wanted: () => boolean) => take<Omit<Pair, "ordinary">>("loan", tell, wanted);
 
 /** The VOW wallet's SIMULATED finger answers for this approval, if our server finds it on its list.
  * With a `scam`, the ordinary wallet sends its payment too. */
 export async function robPair(id: string, what: { scam: string } | { hidden: Hidden[] }, approval: string): Promise<{ hash: string; answer: Answer }> {
   const reply = await payer("rob", { id, ...what, approval });
+  return { hash: reply.hash!, answer: answerIn(reply) };
+}
+/** The same for a wallet with a loan: our server's SIMULATED finger only pays back what was borrowed. */
+export const payBack = async (id: string, approval: string) => answerIn(await payer("repay", { id, approval }));
+function answerIn(reply: Record<string, string>): Answer {
   const field = (name: keyof Answer) => Uint8Array.from(atob(reply[name]!), (c) => c.charCodeAt(0));
-  return { hash: reply.hash!, answer: { authenticator_data: field("authenticator_data"), client_data: field("client_data"), signature: field("signature") } };
+  return { authenticator_data: field("authenticator_data"), client_data: field("client_data"), signature: field("signature") };
 }
 
 /** What Stellar recorded about one transaction. Null: no answer within 30 seconds. */
@@ -681,9 +671,9 @@ export async function sayChange(wallet: string, change: Change): Promise<string>
   if (!rpc.Api.isSimulationSuccess(sim)) throw refusal(sim.error);
   const v = change.values[0];
   const about = typeof v === "string" ? [v] : "who" in v ? [v.who] : [v.at, ...(v.reader ? [v.reader] : [])];
-  const [name, codes] = await Promise.all([namesOf(about, wallet), Promise.all(about.map(codeOf))]);
+  const [book, codes] = await Promise.all([namesOf(about, wallet), Promise.all(about.map(codeOf))]);
   const said = String(scValToNative(sim.result!.retval));
-  if (said !== changeSentence(change, name, (a) => codes[about.indexOf(a)]!)) throw new Error(DISAGREE);
+  if (said !== changeSentence(change, (a) => book.get(a)!, (a) => codes[about.indexOf(a)]!)) throw new Error(DISAGREE);
   return said;
 }
 

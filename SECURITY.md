@@ -37,7 +37,7 @@ New apps and names count only after one day, and a new phone key only after thre
 
 ## Our server
 
-It pays fees and makes demo wallets. It holds throwaway test keys and can approve nothing for a wallet that a person made. It sends only calls to wallets that it made itself. A payment or a change needs that wallet's own approval for exactly that call. Making a change count after its wait needs none, and a request for a new key is signed by the helper, or by our server's recovery key for whoever has the owner's recovery link. The demo wallets of "Same scam. Two wallets." are different: our server holds their keys, and the page says so. If an owner chooses nobody to help with a lost phone, our server's test key plays that part, and the screen says that too.
+It pays fees and makes demo wallets. It holds throwaway test keys and can approve nothing for a wallet that a person made. It sends only calls to wallets that it made itself. A payment or a change needs that wallet's own approval for exactly that call. Making a change count after its wait needs none, and a request for a new key is signed by the helper, or by our server's recovery key for whoever has the owner's recovery link. The demo wallets of "Same scam. Two wallets.", "Be the thief" and "The payment worked. The loan is still there." are different: our server holds their keys, and the pages say so. It signs only payments that it builds itself from a fixed list, with an ending that it checks. For the loan that is one payment: exactly what was borrowed, back to Blend, at most twice for each wallet. If an owner chooses nobody to help with a lost phone, our server's test key plays that part, and the screen says that too.
 
 ## Packages
 

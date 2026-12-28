@@ -1,14 +1,5 @@
 // A second, separate writer of the sentence. The page refuses if it and the contract disagree.
-export interface Ending {
-  /** A fresh random payment number. The wallet never pays the same one twice. */
-  id: Uint8Array;
-  /** The rules the owner approved under. */
-  rules: number;
-  coins: [string, { least: bigint; most_out: bigint }][];
-  gets: { coin: string; who: string; amount: bigint }[];
-  lines: { app: string; id: number; debt: boolean; amount: bigint; by: bigint }[];
-  until: bigint;
-}
+import type { Ending } from "../../kit/ending.ts";
 
 /** 500000000 with 7 decimals is "50". Whole numbers only, never floats. */
 export function amount(n: bigint, decimals = 7): string {

@@ -6,7 +6,7 @@ import { judged, lost, replay, verdict } from "../../web/wallet/src/replay.ts";
 import pair from "../../web/wallet/src/recorded.json" with { type: "json" };
 import records from "./refused.json" with { type: "json" };
 
-const { places, refused } = records;
+const { places, refused, paid } = records;
 const read = (events: string[]) => events.map((e) => xdr.DiagnosticEvent.fromXdr(e, "base64"));
 const D = 10_000_000n;
 const PRICE = 50n * D;
@@ -84,7 +84,7 @@ test("a swap at a terrible price: bought, compared with the market, and undone",
   const side = { before: had, after: had, ok: false, hash: "", rate: 90n * D, story: replay(read(r.events), r.who, false, places) };
   assert.deepEqual(verdict(side, PRICE), { good: true, text: "Safe. The price check stopped it." });
   // An ordinary wallet that got a tenth of the lumens.
-  const paid = { ...side, ok: true, after: { ...had, inHand: 450n * D }, rate: 10n * D, story: { moments: [], stolen: 0n, bought: 50n * D, owes: 0n } };
+  const paid = { ...side, ok: true, after: { ...had, inHand: 450n * D }, rate: 10n * D, story: { moments: [], stolen: 0n, bought: 50n * D, owes: 0n, receipt: [] } };
   assert.deepEqual([lost(paid, PRICE), verdict(paid, PRICE).text], [45n * D, "Robbed. It paid 50 dollars for lumens worth about 5."]);
 });
 
@@ -123,4 +123,27 @@ test("steps that are not in the record are not told", () => {
     assert.equal(other.stolen, 0n);
     assert.ok(!other.moments.some((m) => m.text.includes("dollars")));
   }
+});
+
+test("the receipt of a paid loan: every line of the ending, and what the wallet contract read", () => {
+  const { who, events } = paid["loan closed"];
+  assert.deepEqual(replay(read(events), who, true, places).receipt, [
+    { approved: "At most 0.01 lumens may leave", happened: "0.0003484 lumens left" },
+    { approved: "At least 49.99 lumens stay", happened: "49.9996516 lumens are there" },
+    { approved: "The debt in Blend ends at 0 units", happened: "0 units. Before: 0.0000681 units" },
+    { approved: "The savings in Blend do not fall", happened: "Still 41.7342839 units" },
+  ]);
+});
+
+test("the receipt of a refused payment names the line that failed, and does not guess the rest", () => {
+  const rows = (name: keyof typeof refused, own?: Map<string, string>) => replay(read(refused[name].events), refused[name].who, false, places, own).receipt;
+  for (const name of Object.keys(refused) as (keyof typeof refused)[]) assert.equal(rows(name).filter((r) => r.broken).length, 1, name);
+  assert.deepEqual(rows("704 loan")[2], { approved: "The debt in Blend ends at 0 units", happened: "0.0000341 units. Before: 19.5494868 units", broken: "The debt in Blend had to end at 0 units, and 0.0000341 units were left." });
+  assert.deepEqual(rows("704 checkout3").map((r) => r.happened), ["Not checked. It was stopped before this.", "50 dollars left", "400 dollars are there", "100. Before: 200"]);
+  // Stopped before anything was compared: then only the rule is known.
+  assert.deepEqual(rows("707 checkout").at(-1), { approved: "The rule: an app may not change its code", happened: "This rule was broken", broken: "The rule: an app may not change its code." });
+  // The owner's own names, as in the sentence that was approved.
+  assert.equal(rows("704 checkout1", new Map([[places.scamShop, "Aunty's shop"]]))[0]!.approved, "Aunty's shop gets 50 dollars");
+  // Without Stellar's record there is no receipt.
+  assert.deepEqual(replay([], "", true, places).receipt, []);
 });

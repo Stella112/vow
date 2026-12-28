@@ -4,6 +4,7 @@
 // the owner's phone can stop during the wait.
 import { Address, Keypair, Operation, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { Refused, bytes, makeWallet, need, server, submit, type Env } from "./ledger.ts";
+import { loanProgress, payBack, takeLoan } from "./loans.ts";
 import { progress, robPair, takePair } from "./pairs.ts";
 import { again } from "../shared/again.ts";
 import { instance, ownersIn } from "../shared/instance.ts";
@@ -173,7 +174,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     const text = await request.text();
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
     // Several people can share one address. "progress" is asked every three seconds and costs nothing.
-    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 20, "/api/redeem": 6, "/api/together": 120, "/api/pair": 10, "/api/rob": 30, "/api/progress": 600 };
+    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 20, "/api/redeem": 6, "/api/together": 120, "/api/pair": 10, "/api/rob": 30, "/api/loan": 10, "/api/repay": 30, "/api/progress": 600 };
     const limit = most[url.pathname];
     if (!limit) throw new Refused("Not found", 404);
     if (tooMany(`${url.pathname} ${who}`, limit)) {
@@ -193,7 +194,12 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
       const pair = await takePair();
       return reply({ ...pair, pass: await passFor(pair.vow, env) });
     }
-    if (url.pathname === "/api/progress") return reply(progress());
+    if (url.pathname === "/api/loan") {
+      const loan = takeLoan();
+      return reply({ ...loan, pass: await passFor(loan.vow, env) });
+    }
+    if (url.pathname === "/api/repay") return reply(await payBack(body));
+    if (url.pathname === "/api/progress") return reply(body.what === "loan" ? loanProgress() : progress());
     if (url.pathname === "/api/rob") return reply(await robPair(body));
     return reply(url.pathname === "/api/recover" ? await recover(body, env) : await send(body, env));
   } catch (error) {

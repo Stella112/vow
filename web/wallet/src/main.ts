@@ -1,5 +1,5 @@
 import {
-  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, planTogether, readBook, readRequest, savingEnding, swapEnding,
+  Unsure, config, createWallet, isAddress, money, outcome, payPersonStep, paymentEnding, plan, planTogether, readBook, readRequest, record, savingEnding, swapEnding,
   type Half, type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
 import { answerPartner, askPartner, askedOfMe, chosenPartner, joinSomebody, joinWallet, partnerLink, shareWith } from "./team.ts";
@@ -7,6 +7,7 @@ import { changeTogether, newKey, peopleAndApps, recoverHere, warnOfRecovery } fr
 import { askForThem, chosenHelper, helpSomebody, helping, newPhone, trustThem } from "./helper.ts";
 import { isSwap } from "./fair.ts";
 import { myDay } from "./dayscreen.ts";
+import { loanDemo } from "./loan.ts";
 import { balanceText, closeLoan, savingsScreen } from "./more.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import type { Answer } from "../../../shared/approval.ts";
@@ -14,9 +15,10 @@ import { robThem, twoWallets, type Back } from "./robbery.ts";
 import { beTheThief } from "./thief.ts";
 import { inTime } from "../../../shared/again.ts";
 import { flatLine, hush } from "./speech.ts";
-import { seeHow } from "./steps.ts";
+import { receipt, seeHow } from "./steps.ts";
 import { aloud, announce, button, earOnly, el, hidden, keep, load, now, passkeyId, readScreen, reader, rememberStop, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
-import { amount, parseAmount, type Ending } from "./words.ts";
+import { amount, parseAmount } from "./words.ts";
+import type { Ending } from "../../kit/ending.ts";
 
 const SHOPS = import.meta.env.VITE_SHOPS_URL as string;
 const REASONS: Record<number, string> = {
@@ -347,14 +349,32 @@ async function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
   const tried = p.tried ? `In the practice run, this payment tried to ${p.tried}.` : "";
   if (end === "stopped") rememberStop(me.wallet, tried || "It would not have ended the way you approved.", hash);
   // Fresh from Stellar, so that the owner hears that the money is really still there.
-  const m = end === "unknown" || hidden() ? null : await inTime(money(me.wallet), 5_000).catch(() => null);
+  const [m, found] = await Promise.all([
+    end === "unknown" || hidden() ? null : inTime(money(me.wallet), 5_000).catch(() => null),
+    hash && end !== "unknown" ? inTime(record(hash), 5_000).catch(() => null) : null,
+  ]);
   now.busy = false;
   const why = end !== "stopped" ? [] : [tried ? `${tried} That is not what you approved, so all of it was undone.` : "All of it was undone."];
   ending(me, end, title, short, [...why, ...(m ? [balanceText(m)] : [])].join(" "),
     ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
     ...(end === "stopped" ? rightAmount(me, p) : []),
     ...(end === "stopped" && hash ? [seeHow(me.wallet, { hash, reason: p.reason })] : []),
+    ...(hash && end !== "unknown" ? [bill(me, p, found)] : []),
     ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []));
+}
+
+/** The receipt shows how much is left, so it waits for a press if the balance is hidden. */
+function bill(me: Saved, p: Plan, found: Awaited<ReturnType<typeof record>>) {
+  const place = el("div");
+  const fill = () => place.replaceChildren(receipt(me.wallet, found, p.names));
+  if (!hidden()) fill();
+  else place.append(el("p", { className: "note" }, "Your balance is hidden. The receipt would show it."), button("Show the receipt this once", () => {
+    fill();
+    announce("The receipt is on the screen.");
+    const heading = place.querySelector("h2");
+    if (heading) Object.assign(heading, { tabIndex: -1 }).focus();
+  }));
+  return place;
 }
 
 function problem(me: Saved | null, text: string) {
@@ -387,6 +407,7 @@ function takeRequest() {
   const found = /^#request=([\w-]{1,4000})$/.exec(location.hash);
   if (location.hash === "#two-wallets") demo = twoWallets;
   if (location.hash === "#thief") demo = beTheThief;
+  if (location.hash === "#loan") demo = loanDemo;
   const lost = /^#recover=(C[A-Z2-7]{55})\.([0-9a-f]{64})$/.exec(location.hash);
   const help = HELP.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);

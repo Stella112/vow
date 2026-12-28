@@ -1,6 +1,9 @@
-# VOW: pay with your eyes closed
+# VOW
 
-VOW is a talking Stellar wallet. You approve how a payment must **end**, and the wallet contract undoes the payment if that ending is broken.
+**Pay with your eyes closed.**<br>
+**You approve how it ends.**
+
+VOW is a talking Stellar wallet. You hear how a payment will end, you approve that ending, and anything else is cancelled.
 
 [![One scam, two wallets. The ordinary wallet's savings went from 200 to 0. The VOW wallet still has 200, and the wallet contract stopped the payment.](docs/two-wallets.png)](https://vow-wallet.duckdns.org/#two-wallets)
 
@@ -15,6 +18,21 @@ One request from a dishonest shop goes to an ordinary Stellar account and to a V
 Do you think we chose easy scams? **[Be the thief](https://vow-wallet.duckdns.org/#thief)**: write your own attack, with up to three hidden steps, against a wallet that approved one honest payment. Stellar runs it for real. An attack that could never work is not sent, and the page says so.
 
 Then **try it with your own finger**: create a wallet, pay the honest shop, and let the [scam shop](https://vow-shops.duckdns.org) try to rob you. The steps are [below](#what-to-press).
+
+## A spending limit is not enough
+
+A spending limit says how much may leave. VOW says how it must end.
+
+**The payment worked. The loan is still there.** A wallet borrowed 100 lumens from Blend's own test pool and paid 100 back. In that minute the loan had grown.
+
+| What was approved | Paying 100 back |
+|---|---|
+| Only a spending limit | [paid](https://stellar.expert/explorer/testnet/tx/97c04814e2b511580d46305713bfedf3da3035b07b941308a1035f9e3e68ad46), and 0.0003484 lumens were still owed, which keep growing |
+| "The loan ends at 0" | [refused](https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f), nothing moved |
+| "The loan ends at 0", sending a little more | [paid](https://stellar.expert/explorer/testnet/tx/3c9115b3a85ea244c7234889a93a2658780976424c18d92444316236ef2d19b6), the debt is 0, and Blend gave the rest back |
+| The same, but the request also sends the savings to a thief | [refused](https://stellar.expert/explorer/testnet/tx/5129591199c9946d36ebb245dc73b467868910156eefc114b82c521e3344d002) |
+
+**[Run the first two yourself](https://vow-wallet.duckdns.org/#loan)**, for real, with one press. [Agent Card](https://github.com/402md/agentcard) is a good example of a spending limit on Stellar: an AI agent pays with a card that has a daily cap and a most per payment.
 
 ## Who needs this
 
@@ -34,6 +52,15 @@ Then **try it with your own finger**: create a wallet, pay the honest shop, and 
 
 Your phone reads it aloud, and your passkey signs that ending together with the payment. After the payment runs, the contract compares the real result with the ending. If they differ, Stellar undoes the whole transaction. Anything the sentence does not mention must not get worse. That covers the coins, savings and debts that the wallet watches, not everything on the blockchain.
 
+**The same sentence, for everything else you do:**
+- **Receipt**, under every payment: what you approved, next to what happened, read from Stellar.
+- **Read my day**: what came in, what went out and what was stopped.
+- **Savings and loans**: save, borrow and close a loan in Blend's own test pool, or swap at a price that two feeds check.
+- **People and apps**: names you know, a lost phone, and a balance that only your earphones hear.
+- **Two owners**: both must approve every payment, each on their own phone.
+- **An AI assistant** can ask for a payment with a [link](skills/vow-pay/SKILL.md), and can never approve one.
+- **Two of three helpers** for a lost phone: a contract and a proof, without pages yet.
+
 ## What VOW uses from Stellar's 2026 releases
 
 | What | Why VOW needs it | Proof |
@@ -42,7 +69,7 @@ Your phone reads it aloud, and your passkey signs that ending together with the 
 | **Address-bound approvals**, protocol 27 ([CAP-71-02](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-02.md)) | An approval for one wallet cannot be used on another | [every payment uses it](https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca) |
 | **Delegated authentication**, protocol 27 ([CAP-71-01](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-01.md)), only for recovery | One dishonest helper cannot ask for a new key alone. Two of three must sign. **This is a contract, its tests and one proof. The pages for it are not built** | [one alone, refused](https://stellar.expert/explorer/testnet/tx/f7318b22121d29de26805be9afba9e84ca9e78e1667f800f992fc6adb871c412), [two of three](https://stellar.expert/explorer/testnet/tx/11ff1af157d04fce23e84182f6582631c2c40d484aef3b37f76f6b7cb03f5e60) |
 | **Price oracles**: Reflector and Chainlink | A swap far below the market price is undone, also if the shop itself offered that price | [terrible price refused](https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb), [honest swap](https://stellar.expert/explorer/testnet/tx/cf9415c28797226fa54efbcb7321d02ef8e5f915d7b181eb82fc18ffa87c643d) |
-| **Blend**, its own test pool | Real savings and loans to protect | [savings theft refused](https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623), [loan refused](https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3) |
+| **Blend**, its own test pool | Real savings and loans to protect, and a real loan to close | [savings theft refused](https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623), [loan refused](https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3) |
 | **Passkeys checked inside the contract** | A finger or face instead of secret words | the same payment |
 | **A fee payer** | The owner needs no XLM | the same payment |
 
@@ -65,26 +92,24 @@ No fingerprint, face or PIN on this computer? In Chrome open DevTools, then the 
 
 ### What to press
 
-1. **Rob them both**, the first button. Then **See how it was stopped**. **Rob two new wallets** lets you pick another scam, and **Be the thief** lets you write one.
-2. **Create my wallet.** You get 500 test dollars.
-3. **Put 200 dollars in savings**, then **Approve this ending**.
-4. **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid" and your new balance.
-5. **Back to my wallet**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe.", what the payment tried to do, and links to the failed transaction. **See how it was stopped** shows each step.
+1. **Rob them both**, the first button. Then **See how it was stopped**.
+2. **Create my wallet.** You get 500 test dollars, and four choices: **Pay**, **Read my day**, **Savings and loans**, **People and apps**.
+3. **Savings and loans**, **Put 200 dollars in savings**, then **Approve this ending**.
+4. **Pay**, **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid", your new balance, and the receipt.
+5. **Pay**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe." The receipt shows the line that was not kept, and **See how it was stopped** shows each step.
 6. Try the other tricks. Some are refused in the practice run, before anything is sent. The page says which.
-7. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it.
-8. **Lost phone**: see your recovery link and how it works.
-9. **Swap dollars for lumens**. The shop is a demo, the price is the market's, and two price feeds check it. Then **Save in Blend**: savings that earn interest, in Blend's own test pool.
-10. **Read my day**: hear what came in, what went out and what was stopped, one by one if you like. The totals are added up again from Stellar's records, and it says so if something is missing.
-11. **Only in my earphones** keeps the balance off the screen. VOW cannot check that earphones are in, so it asks you.
-12. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
+7. **Savings and loans** again: **Swap dollars for lumens**, 10 dollars. **Save lumens in Blend**, 60. **Borrow lumens from Blend**, 20. Then **Pay back some**, or **Close my loan**.
+8. **Read my day**: the totals are added up again from Stellar's records, and it says so if something is missing.
+9. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it. **Lost phone** and the balance for earphones are there too.
+10. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
 
 If you use a screen reader, tick the box at the top so that two voices never talk at once.
 
-**A real helper for a lost phone.** On the trusted person's phone, or your own second device, open VOW and press **Help somebody else who loses a phone**. Open the link it gives you on your phone before you make your wallet. After that, open **Lost phone** and send them the link you find there. Once they have opened it, that device, and not our server, can ask your wallet for a new key.
+**A real helper for a lost phone.** On the trusted person's phone, or your own second device, open VOW and press **Help somebody else who loses a phone**. Open the link it gives you on your phone before you make your wallet. After that, open **People and apps**, **Lost phone** and send them the link you find there. Once they have opened it, that device, and not our server, can ask your wallet for a new key.
 
 **A wallet for two people.** The second person opens VOW on their own phone and presses **Share a wallet with somebody**. Open the link it gives you on your phone before you make your wallet, and compare the numbers. Then send them the **Link for my partner**. From then on both of you approve every payment and every new name or app. Either of you alone can cancel a waiting change or stop a new key.
 
-**Ask for a payment from your own website, or protect savings in your app.** A small example that works is in [docs/USE_VOW.md](docs/USE_VOW.md).
+**Ask for a payment from your own website, or protect savings in your app.** A small example that works is in [docs/USE_VOW.md](docs/USE_VOW.md). To say in your own code how a VOW payment must end, copy [web/kit/ending.ts](web/kit/ending.ts), one small file that our own wallet page uses.
 
 **Your assistant can shop for you. It cannot lie to you about the payment**, because your wallet tells you itself how the payment must end. The skill file [skills/vow-pay](skills/vow-pay/SKILL.md) teaches an AI assistant to make a VOW link. It holds no key and cannot approve. On the [assistant demo page](https://vow-shops.duckdns.org/assistant.html), a scripted assistant, not a live AI, is tricked by text that a shop hides. The wallet still tells you what the payment really does.
 
@@ -100,6 +125,7 @@ We sent these attacks **on purpose**. An ordinary wallet stops at a failed pract
 | The shop borrows in the owner's name | [refused, 704](https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67) |
 | Salary lands after the yes, and a hidden step takes it | [refused, 719](https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0) |
 | A swap for a tenth of the market price | [refused, 801, by the price check](https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb) |
+| A loan paid back with too little, approved as "the loan ends at 0" | [refused, 704](https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f) |
 | The shop's code changes after the yes | [refused, 707](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
 
 All proofs, with real Blend, moving prices, names, a lost phone, two owners and **the contract addresses**, are in [docs/PROOF.md](docs/PROOF.md). The wallet used above is [`CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ`](https://stellar.expert/explorer/testnet/contract/CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ).
@@ -112,7 +138,7 @@ npm run test:browser
 cargo test
 ```
 
-The browser tests need `npm run setup` first (`npm run demo` includes it) and use Chrome. The last line needs Rust (tested with 1.96) and takes several minutes to build. To rebuild the contracts, use Stellar CLI 30.1: `stellar contract build`. [GitHub's checks](.github/workflows/checks.yml) are written to run everything except the browser tests on every push, and to compare a fresh build of the wallet with the file that is on the test network.
+The browser tests need `npm run setup` first (`npm run demo` includes it) and use Chrome. The last line needs Rust (tested with 1.96) and takes several minutes to build. To rebuild the contracts, use Stellar CLI 30.1: `stellar contract build`. [GitHub's checks](.github/workflows/checks.yml) run everything except the browser tests on every push. They also build the contracts again. The wallet file built there is **not** the same as the one on the test network, and we do not know why yet, so we show no "built from this code" badge. The file in `deployments/wasm` is the deployed one.
 
 ## How it works
 
@@ -148,8 +174,9 @@ The page writes the same sentence itself and refuses if the contract's differs. 
 | `contracts/family` | recovery by two of three helpers. No pages yet |
 | `contracts/demo_*`, `honest_shop`, `scam_shop` | demo apps, some of which steal |
 | `web/wallet`, `web/shops` | the talking page, the shops and the scripted assistant |
+| `web/kit/ending.ts` | says how a payment must end. For other developers, and used by our page |
 | `skills/vow-pay` | teaches an AI assistant to make a payment link |
-| `server` | keeps pairs of demo wallets ready for "Same scam. Two wallets.", pays network fees, makes the wallets, hands out test dollars and plays the recovery person. It cannot approve a payment for a wallet that you made, but its recovery key can ask for a new owner key, which your phone has 3 days to stop |
+| `server` | keeps demo wallets ready for the pages that need no wallet, pays network fees, makes the wallets, hands out test dollars and plays the recovery person. It cannot approve a payment for a wallet that you made, but its recovery key can ask for a new owner key, which your phone has 3 days to stop |
 | `deploy` | how the live copy runs on a small server |
 | `scripts`, `deployments` | testnet runs, their results, and the built contracts |
 
@@ -158,7 +185,7 @@ The page writes the same sentence itself and refuses if the contract's differs. 
 **Real:** the contracts and transactions on Stellar's test network, Blend's own test pool, and the prices of Reflector and Chainlink.
 
 **Simulated:**
-- the approvals of the demo wallets in "Same scam. Two wallets." and "Be the thief"
+- the approvals of the demo wallets in "Same scam. Two wallets.", "Be the thief" and "The payment worked. The loan is still there."
 - the assistant on the shops page. It is a script
 - the price feeds in two of our proofs, one too old and two that disagree, because nobody can break the real ones
 - the passkey in our scripts and automatic tests. A real phone has not been tried yet
@@ -183,7 +210,8 @@ The page writes the same sentence itself and refuses if the contract's differs. 
 - see everything that runs on the blockchain. Each app must be described to the wallet first
 - see code swapped inside one single call, or deeper contracts that an app uses. The ending check is what protects you there
 - make a refused payment free. The network can still charge a fee, which our fee payer pays
-- say in the contract's sentence what a Blend saving is worth. Blend counts in shares, so the sentence says "units". The page shows the worth beside it
+- say in the contract's sentence what a Blend saving or loan is worth. Blend counts in shares, so the sentence says "units". The page shows the worth beside it
+- stop Blend from selling your savings there if your loan grows too big. The page lets you borrow at most half of what they are worth, and a loan grows every moment
 - keep out somebody who has your recovery link, or whoever holds the recovery key (the helper you chose, or our test server). They can ask for a new key, and your phone has 3 days to stop it
 - stop whoever holds and can unlock the old phone from stopping a recovery again and again
 
@@ -196,6 +224,7 @@ The automatic accessibility check found no problems on the screens it visits. It
 - **[Truepane](https://github.com/enzoblain/Truepane)** on Stellar: the wallet contract refuses a payment whose payee and amount differ from what the browser's own payment dialog showed.
 - **[Leash](https://github.com/scottof/leash)** on Stellar: an agent may act on a Blend loan only inside a signed mandate, checked by a contract.
 - **[Previa](https://github.com/Expat-Q/Previa)** on Stellar: screens an AI agent's payments before they run, with a daily limit enforced by a contract.
+- **[Agent Card](https://github.com/402md/agentcard)** on Stellar: a card for an AI agent with a daily cap and a most per payment, enforced on the network.
 - **[Dialtone](https://github.com/edycutjong/dialtone)** on Stellar: lets an older parent pay by talking, and makes every new payee wait. VOW checks how each payment ends, including savings and debts.
 
 So checking the result is not a new idea. What VOW combines is a sentence written by the contract from the very ending that is signed, spoken aloud, and covering savings and debts as well as coins.

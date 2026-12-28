@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { accessible, balance, heading, horizon, newWallet, press, test } from "./helpers.ts";
+import { accessible, balance, heading, horizon, newWallet, press, receipt, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
   await press(page, "Savings and loans", "Put 200 dollars in savings");
@@ -73,6 +73,8 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
   await heading(page, "Paid");
   await expect(page.getByRole("status")).toHaveText("Paid. You have 450 dollars. You have 0 dollars in Demo Savings.");
   await accessible(page);
+  await receipt(page, [["Corner Shop gets 50 dollars", "Got 50 dollars"], ["At most 50 dollars may leave", "50 dollars left"], ["At least 450 dollars stay", "450 dollars are there"]]);
+  await expect(page.locator("main")).toContainText("The right side is what your wallet contract read on Stellar in this payment.");
   console.log("PAID   ", await page.getByRole("link", { name: /Stellar record/ }).getAttribute("href"));
   await press(page, "Back to my wallet");
   await balance(page, "You have 450 dollars. You have 0 dollars in Demo Savings.");
@@ -97,6 +99,9 @@ test("scams that reach the ledger are stopped there", async ({ page }) => {
     await heading(page, "Stopped");
     await expect(page.getByRole("status")).toHaveText(`Stopped. Your money is safe. In the practice run, this payment tried to ${tried}. That is not what you approved, so all of it was undone. You have 300 dollars. You have 200 dollars in Demo Savings.`);
     if (trick.startsWith("Take")) await accessible(page);
+    const lost = page.locator(".receipt .broken td");
+    await expect(lost).toHaveText(trick.startsWith("Take") ? "Not kept. 150 dollars are there" : trick.startsWith("Empty") ? "Not kept. 0. Before: 200" : "Not kept. 100. Before: 0");
+    await expect(page.locator("main")).toContainText("A refused payment leaves no record inside your wallet contract. This receipt is built from the failed transaction on Stellar. All of it was undone.");
     // The sound line lies flat. It is decoration, and hidden from screen readers.
     await expect(page.locator("html")).toHaveAttribute("data-line", "stopped");
     await press(page, "See how it was stopped");

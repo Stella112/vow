@@ -158,7 +158,11 @@ The price check (`npm run fair`), the recovery by two of three helpers (`npm run
 | New signature type and payload | https://stellar.github.io/js-stellar-sdk/migration/protocol-27-soroban-auth/ |
 | Blend `get_positions`, `submit`, `claim`, `get_admin` | https://github.com/blend-capital/blend-contracts-v2 `pool/src/contract.rs`, `pool/src/pool/user.rs` |
 | Blend testnet pool `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` exists, code hash equals `lendingPoolV2` in blend-utils | https://api.stellar.expert/explorer/testnet/contract/ + the address |
-| Blend request types: 2 supply collateral, 3 withdraw collateral, 4 borrow | blend-contracts-v2 `pool/src/pool/actions.rs` |
+| Blend request types: 2 supply collateral, 3 withdraw collateral, 4 borrow, 5 repay | blend-contracts-v2 `pool/src/pool/actions.rs` |
+| Paying Blend more than the debt: the whole amount goes in, the rest comes back, and a debt at zero is removed from the position | blend-contracts-v2 `pool/src/pool/actions.rs` and `user.rs`, and transaction `3c9115b3…`, where 0.01 lumens went in and 0.0096516 came back |
+| Blend writes down `borrow` and `repay` as events of the pool, with the coin, the borrower and the amount | blend-contracts-v2 `pool/src/events.rs`, and the events of `eb8ec92a…` and `3c9115b3…` |
+| A loan of 100 lumens in this test pool grew by about 0.0004 lumens a minute | measured on 28 December |
+| Agent Card: a daily cap and a most per payment, enforced on Stellar testnet | its README, https://github.com/402md/agentcard, read on 28 December 2026 |
 | Stacks post-conditions, Lighthouse, Truepane, Leash, Previa | the pages linked in the README, read on 27 December 2026 |
 | Drift, 1 April 2026: about $285 million, and signers approved requests that "appeared routine but carried hidden authorizations" | the TRM Labs page linked in the README, read on 28 December 2026 |
 | Previa: a daily limit kept by the contract | its README, https://github.com/Expat-Q/Previa, read on 28 December 2026 |

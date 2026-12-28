@@ -56,6 +56,9 @@ export async function newWallet(page: Page, at = "/") {
 }
 export const balance = (page: Page, text: string | RegExp) => expect(page.locator("p.sentence")).toHaveText(text);
 
+/** What the receipt says, line by line: approved, then happened. */
+export const receipt = (page: Page, lines: [approved: string | RegExp, happened: string | RegExp][]) => expect(page.locator(".receipt tbody tr > *")).toHaveText(lines.flat());
+
 /** Another Stellar server, that VOW never talks to. When it is too busy it sends an error page, and that is not an answer. */
 export const horizon = (page: Page, path: string) => again(async () => {
   const reply = await page.request.get(`https://horizon-testnet.stellar.org/${path}`);

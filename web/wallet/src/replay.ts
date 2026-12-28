@@ -20,6 +20,8 @@ export interface Replay {
   bought: bigint;
   /** What the wallet still owed after the steps, in the units of the app. */
   owes: bigint;
+  /** What was approved, next to what the wallet contract read in this same payment. Nothing, if Stellar did not return it. */
+  receipt: Row[];
   /** The error of the wallet contract, or of the price check beside it. */
   refused?: number;
 }
@@ -51,7 +53,7 @@ type Seen = Map<string, bigint>;
 const idOf = (raw: unknown) => (raw instanceof Uint8Array ? StrKey.encodeContract(raw) : "");
 const pairs = (m: unknown): [string, unknown][] => (m instanceof Map ? [...m].map(([k, v]) => [String(k), v]) : Object.entries(m ?? {}));
 
-export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, places: Places = config): Replay {
+export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, places: Places = config, own = new Map<string, string>()): Replay {
   const names = new Map([
     [places.coin, "dollars"], [places.lumens, "lumens"], [places.savings, "Demo Savings"], [places.blendPool, "Blend"], [places.swap, "Demo Swap"], [places.badSwap, "Lucky Swap"], [places.fairPrice, "Fair Price"],
     [places.honestShop, "Corner Shop"], [places.scamShop, "Lucky Shop"], [places.switchShop, "Changing Shop"], [places.thief, "the thief"], [places.fakeCoin, "an unknown coin"],
@@ -114,22 +116,28 @@ export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, 
     } else if (kind === "error") refused ??= refusal(topics[1], idOf(event.contractId?.toBytes()) === places.fairPrice);
   }
 
+  const rows = end ? compare(end, was, is, (a) => own.get(a) ?? name(a)) : [];
+  if (!ok && rows.length && !rows.some((r) => r.broken)) {
+    // Stopped by a rule before the ending was compared, or by another app.
+    const rule = refused && RULES[refused];
+    rows.push(rule ? { approved: `The rule: ${rule}`, happened: "This rule was broken", broken: `The rule: ${rule}.` } : { approved: "Every app does its part", happened: "Another app failed", broken: "Another app failed." });
+  }
   const owes = [...is].reduce((n, [key, now]) => (key.startsWith("debt ") ? n + now : n), 0n);
   if (ok) {
     if (moments.length && !end) say("failed", "Nobody compared this with what was promised. Stellar kept it all.");
-    return { moments, stolen, bought, owes };
+    return { moments, stolen, bought, owes, receipt: rows };
   }
   if (refused) {
     if (refused === 707) say("failed", "The code of an app is not the code that the wallet met.", "the VOW wallet: run");
     if (request && [705, 706].includes(refused)) {
       say("failed", request.f === "approve" ? "The shop asked for permission to take dollars later." : `The shop asked for "${request.f}" from ${name(request.at) === "somebody else" ? "an app the wallet does not know" : name(request.at)}.`, at(request));
     }
-    const broken = end && is.size ? compare(end, was, is, name) : [];
+    const broken = end && is.size ? compare(end, was, is, name).flatMap((r) => r.broken ?? []) : [];
     if (broken.length) say("failed", `VOW compared the ending. ${broken.join(" ")}`, "the VOW wallet: run");
     say("failed", `${refused > 800 ? "The price check" : "The wallet contract"} refused, with error ${refused}. The rule: ${RULES[refused] ?? "see the README"}.`, refused > 800 ? "Fair Price: check" : "the VOW wallet: run");
   }
   if (moments.length) say("undone", acted ? "Stellar undid every step. All the money is back where it was." : "No step was made. No money moved.");
-  return { moments, stolen: 0n, bought: 0n, owes, refused };
+  return { moments, stolen: 0n, bought: 0n, owes, receipt: rows, refused };
 }
 
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
@@ -137,6 +145,7 @@ const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 function see(seen: Seen, { at, f, args }: Call, value: unknown, who: string) {
   if (f === "balance" && typeof value === "bigint") seen.set(args[0] === who ? `coin ${at}` : `payee ${at} ${args[0]}`, value);
   if (f === "look" && args[1] === who) {
+    seen.set(`look ${args[0]}`, 0n);
     const { keep, debt } = value as { keep: unknown; debt: unknown };
     for (const [id, n] of pairs(keep)) seen.set(`keep ${args[0]} ${id}`, BigInt(n as bigint));
     for (const [id, n] of pairs(debt)) seen.set(`debt ${args[0]} ${id}`, BigInt(n as bigint));
@@ -149,7 +158,7 @@ const counted = (n: bigint, app: string) => `${amount(n)}${app === "Blend" ? " u
 function list(seen: Seen, name: (a: string) => string): string {
   const parts = [...seen].flatMap(([key, n]) => {
     const [kind, at] = key.split(" ");
-    if (kind === "payee" || (n === 0n && name(at!) !== "dollars")) return [];
+    if (kind === "payee" || kind === "look" || (n === 0n && name(at!) !== "dollars")) return [];
     if (kind === "coin") return [`${amount(n)} ${name(at!)}`];
     const app = name(at!) === "somebody else" ? "another app" : name(at!);
     return [`${kind === "keep" ? "" : "a debt of "}${counted(n, app)} in ${app}`];
@@ -157,30 +166,70 @@ function list(seen: Seen, name: (a: string) => string): string {
   return parts.join(", ") || "nothing yet";
 }
 
-/** The same comparison as the wallet contract, on the numbers in the record, to say it in words. */
-function compare(end: End, was: Seen, is: Seen, name: (a: string) => string): string[] {
-  const coins = new Map(pairs(end.coins) as [string, Keep][]);
-  const out: string[] = [];
-  for (const [key, now] of is) {
-    const [kind, at, id] = key.split(" ") as [string, string, string];
-    const had = was.get(key) ?? 0n;
-    const line = end.lines.find((l) => l.app === at && String(l.id) === id && l.debt === (kind === "debt"));
-    if (kind === "coin") {
-      const { least, most_out } = coins.get(at) ?? { least: had, most_out: 0n };
-      if (now < least) out.push(`At least ${amount(least)} ${name(at)} had to be left, and ${amount(now)} were left.`);
-      else if (had - now > most_out) out.push(`At most ${amount(most_out)} ${name(at)} were allowed to leave, and ${amount(had - now)} left.`);
-    } else if (kind === "keep" && (now < (line?.amount ?? had) || had - now > (line?.by ?? 0n))) {
-      out.push(line ? `The savings in ${name(at)} had to end at ${counted(line.amount, name(at))} or more, and ended at ${counted(now, name(at))}.`
-        : `The savings were not allowed to fall, and they fell from ${counted(had, name(at))} to ${counted(now, name(at))}.`);
-    } else if (kind === "debt" && (now > (line?.amount ?? had) || now - had > (line?.by ?? 0n))) {
-      out.push(now <= had && line ? `The debt in ${name(at)} had to end at ${counted(line.amount, name(at))}${line.amount ? " or less" : ""}, and ${counted(now, name(at))} were left.`
-        : `The debts were not allowed to rise${line ? " so far" : ""}, and they rose from ${counted(had, name(at))} to ${counted(now, name(at))}.`);
-    } else if (kind === "payee") {
-      const due = end.gets.filter((g) => g.coin === at && g.who === id).reduce((n, g) => n + g.amount, 0n);
-      if (now - had < due) out.push(`${capital(name(id))} had to get ${amount(due)} ${name(at)}, and got ${amount(now - had)}.`);
-    }
+/** One line of the receipt. `broken` says it in full, if this is what the wallet refused. */
+export interface Row { approved: string; happened: string; broken?: string }
+
+/** The same comparison as the wallet contract, on the numbers that it read itself, before and after the steps. */
+function compare(end: End, was: Seen, is: Seen, name: (a: string) => string): Row[] {
+  const rows: Row[] = [];
+  const row = (approved: string, happened: string, broken: string | false) => rows.push({ approved, happened, ...(broken ? { broken } : {}) });
+  const late = "Not checked. It was stopped before this.";
+  const had = (key: string) => was.get(key) ?? 0n;
+  /** A saving or a debt that is gone is not in the wallet's list any more. */
+  const now = (key: string, app: string) => is.get(key) ?? (is.has(`look ${app}`) ? 0n : undefined);
+  const moved = (n: bigint, up: string, down: string, text: (n: bigint) => string) => (n > 0n ? `${text(n)} ${up}` : n < 0n ? `${text(-n)} ${down}` : "Nothing changed");
+
+  const due = new Map<string, bigint>();
+  for (const g of end.gets) due.set(`payee ${g.coin} ${g.who}`, (due.get(`payee ${g.coin} ${g.who}`) ?? 0n) + g.amount);
+  for (const [key, n] of due) {
+    const [, coin, who] = key.split(" ") as [string, string, string];
+    const got = is.has(key) ? is.get(key)! - had(key) : undefined;
+    row(`${capital(name(who))} gets ${amount(n)} ${name(coin)}`, got === undefined ? late : `Got ${amount(got)} ${name(coin)}`,
+      got !== undefined && got < n && `${capital(name(who))} had to get ${amount(n)} ${name(coin)}, and got ${amount(got)}.`);
   }
-  return out;
+  const coins = new Map(pairs(end.coins) as [string, Keep][]);
+  for (const [coin, { least, most_out }] of coins) {
+    const [key, of] = [`coin ${coin}`, name(coin)];
+    const [before, after] = [had(key), is.get(key)];
+    if (after === undefined) {
+      row(`At most ${amount(most_out)} ${of} may leave`, late, false);
+      continue;
+    }
+    const less = after < least && `At least ${amount(least)} ${of} had to be left, and ${amount(after)} were left.`;
+    row(`At most ${amount(most_out)} ${of} may leave`, moved(after - before, "came in", "left", (n) => `${amount(n)} ${of}`),
+      !less && before - after > most_out && `At most ${amount(most_out)} ${of} were allowed to leave, and ${amount(before - after)} left.`);
+    row(`At least ${amount(least)} ${of} stay`, `${amount(after)} ${of} are there`, less);
+  }
+  for (const l of end.lines) {
+    const [key, app] = [`${l.debt ? "debt" : "keep"} ${l.app} ${l.id}`, name(l.app)];
+    const [before, after] = [had(key), now(key, l.app)];
+    const text = (n: bigint) => counted(n, app);
+    const what = l.debt ? `The debt in ${app} ends at ${text(l.amount)}${l.amount ? " or less" : ""}` : `The savings in ${app} end at ${text(l.amount)} or more`;
+    if (after === undefined) {
+      row(what, late, false);
+      continue;
+    }
+    const worse = l.debt ? after - before : before - after;
+    const broken = l.debt
+      ? worse > 0n && (after > l.amount || worse > l.by) ? `The debts were not allowed to rise so far, and they rose from ${text(before)} to ${text(after)}.`
+        : after > l.amount && `The debt in ${app} had to end at ${text(l.amount)}${l.amount ? " or less" : ""}, and ${text(after)} were left.`
+      : (after < l.amount || worse > l.by) && `The savings in ${app} had to end at ${text(l.amount)} or more, and ended at ${text(after)}.`;
+    row(what, `${text(after)}. Before: ${text(before)}`, broken);
+  }
+  // What the ending does not mention may not get worse.
+  for (const key of new Set([...was.keys(), ...is.keys()])) {
+    const [kind, at, id] = key.split(" ") as [string, string, string];
+    if (kind === "payee" || kind === "look" || (kind === "coin" ? coins.has(at) : end.lines.some((l) => l.app === at && String(l.id) === id && l.debt === (kind === "debt")))) continue;
+    const [before, after, app] = [had(key), kind === "coin" ? is.get(key) : now(key, at), name(at)];
+    if (after === undefined || (!before && !after)) continue;
+    const text = (n: bigint) => (kind === "coin" ? `${amount(n)} ${app}` : counted(n, app));
+    row(kind === "coin" ? `No ${app} leave` : kind === "keep" ? `The savings in ${app} do not fall` : `The debt in ${app} does not rise`,
+      after === before ? `Still ${text(after)}` : `${text(after)}. Before: ${text(before)}`,
+      kind === "coin" ? after < before && `At most 0 ${app} were allowed to leave, and ${amount(before - after)} left.`
+        : kind === "keep" ? after < before && `The savings were not allowed to fall, and they fell from ${text(before)} to ${text(after)}.`
+        : after > before && `The debts were not allowed to rise, and they rose from ${text(before)} to ${text(after)}.`);
+  }
+  return rows;
 }
 
 /** With more than two decimals it is hard to listen to. */

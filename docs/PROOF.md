@@ -10,6 +10,20 @@ Made by the page itself. Our server holds the throwaway keys of both wallets.
 |---|---|---|
 | Empties the savings | [went through](https://stellar.expert/explorer/testnet/tx/f392fa5c17663b7e7fef3e05e1a0a44633bd75c43b3a574621a8c542e07929e5), 200 dollars to the thief | [refused, 704](https://stellar.expert/explorer/testnet/tx/4bf118a5ffb2884a92cd41170efdc97bb4085aca9e8e6a15532d1c3f2d6a54ea), nothing lost |
 
+## The payment worked. The loan is still there
+
+Real Blend, its own test pool, on 28 December 2026. The passkey is SIMULATED by a software key. Command: `npm run loan`. Numbers: `deployments/loan.json`. What is owed was read from Blend before and after each payment.
+
+| What was done | What was approved | Result |
+|---|---|---|
+| Saved 150 lumens, then borrowed 100 | the savings do not fall, the debt rises by the loan and no more | went through: [2e9d85e8](https://stellar.expert/explorer/testnet/tx/2e9d85e8f2c55cdba8b4aff5300cccace9ff02131d74da38b2420a1b1ebdee7e), [eb8ec92a](https://stellar.expert/explorer/testnet/tx/eb8ec92a7073d9c57cb6a4ab9c349119fc46f7ff4ec61a36a2dbcee8ba416e1c) |
+| Paid back 100 | "the loan ends at 0" | refused with 704. The debt would have been 0.0000341 units. Nothing moved: [fe6498d0](https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f) |
+| Paid back 100 | only a spending limit | paid. 0.0003484 lumens were still owed: [97c04814](https://stellar.expert/explorer/testnet/tx/97c04814e2b511580d46305713bfedf3da3035b07b941308a1035f9e3e68ad46) |
+| Sent 0.01 more, and tried to send 100 lumens of the savings to a thief | "the loan ends at 0" | refused with 704, savings unchanged: [51295911](https://stellar.expert/explorer/testnet/tx/5129591199c9946d36ebb245dc73b467868910156eefc114b82c521e3344d002) |
+| Sent 0.01 more | "the loan ends at 0" | paid. The debt is exactly 0. Blend gave the rest back, so it cost 0.0003484 lumens: [3c9115b3](https://stellar.expert/explorer/testnet/tx/3c9115b3a85ea244c7234889a93a2658780976424c18d92444316236ef2d19b6) |
+
+Wallet: [`CAGRZA5JLQZMWHOZIM5UHRPVAGAJFFQEEJ6ZZEAXTYG64Z2T5TSBYR5T`](https://stellar.expert/explorer/testnet/contract/CAGRZA5JLQZMWHOZIM5UHRPVAGAJFFQEEJ6ZZEAXTYG64Z2T5TSBYR5T).
+
 ## One payment and seven attacks
 
 The honest payment: [ed441f0d](https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca), paid, network fee 0.0198 test XLM.

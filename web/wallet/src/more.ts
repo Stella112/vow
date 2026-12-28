@@ -1,8 +1,9 @@
 // Savings, loans and swapping. All of them only make a request. The ending is heard and approved like any other.
-import { blendEnding, blendStep, config, loanEnding, money, readBook, readRecords, swapEnding, swapStep, toClose, type Money, type Step } from "./chain.ts";
+import { blendEnding, blendStep, closeEnding, config, loanEnding, money, readBook, readRecords, swapEnding, swapStep, toClose, type Money, type Step } from "./chain.ts";
 import { growth } from "./day.ts";
 import { announce, button, el, hidden, show, talk, type Saved } from "./ui.ts";
-import { about, amount, owing, parseAmount, type Ending } from "./words.ts";
+import { about, amount, owing, parseAmount } from "./words.ts";
+import type { Ending } from "../../kit/ending.ts";
 
 type Ready = (me: Saved, step: Step | ((m: Money) => Step), ending: (m: Money) => Ending | Promise<Ending>, missing: (m: Money) => string | null) => Promise<void>;
 
@@ -69,12 +70,7 @@ export async function savingsScreen(me: Saved, ready: Ready, demo: () => void, h
 
 /** The amount is worked out from what is owed at that moment, so asking again always gives the right one. */
 export function closeLoan(me: Saved, ready: Ready) {
-  const all = (m: Money) => {
-    if (!m.blend) throw new Error("Blend could not be read. Nothing was sent. Try again in a moment.");
-    if (!m.blend.owed) throw new Error("You owe nothing to Blend.");
-    return toClose(m.blend.owed);
-  };
-  void ready(me, (m) => blendStep(me.wallet, "repay", all(m)), (m) => loanEnding("close", all(m), m), (m) => (m.lumens < all(m) ? "lumens" : null));
+  void ready(me, (m) => blendStep(me.wallet, "repay", toClose(m)), closeEnding, (m) => (m.lumens < toClose(m) ? "lumens" : null));
 }
 
 function inBlend(me: Saved, ready: Ready, m: Money, { worth, owed }: NonNullable<Money["blend"]>, again: () => void, here: () => boolean) {

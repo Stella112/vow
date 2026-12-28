@@ -1,4 +1,4 @@
-// Shows what happened inside a payment, step by step, as an ordered list.
+// Shows what happened inside a payment: the receipt, and the steps as an ordered list.
 import { record } from "./chain.ts";
 import { replay, RULES, type Replay } from "./replay.ts";
 import { announce, button, el, talk } from "./ui.ts";
@@ -31,4 +31,20 @@ export function seeHow(wallet: string, { hash, events, reason }: { hash?: string
   });
   place.append(how);
   return place;
+}
+
+/** What was approved next to what happened. All of it comes from Stellar's record of this one payment. */
+export function receipt(wallet: string, found: { ok: boolean; events: xdr.DiagnosticEvent[] } | null, names: Map<string, string>) {
+  const rows = found ? replay(found.events, wallet, found.ok, undefined, names).receipt : [];
+  if (!found || !rows.length) return el("p", { className: "note" }, "The receipt could not be read from Stellar. Open the Stellar record to see this payment.");
+  const right = found.ok ? "What happened" : "What happened, before Stellar undid it";
+  const source = found.ok ? "The right side is what your wallet contract read on Stellar in this payment."
+    : "A refused payment leaves no record inside your wallet contract. This receipt is built from the failed transaction on Stellar. All of it was undone.";
+  const text = `${rows.map((r) => `You approved: ${r.approved}. ${right}: ${r.broken ? "Not kept. " : ""}${r.happened}.`).join(" ").replaceAll("..", ".")} ${source}`;
+  return el("section", {}, el("h2", {}, "Receipt"),
+    el("table", { className: "receipt" },
+      el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "What you approved"), el("th", { scope: "col" }, right))),
+      el("tbody", {}, ...rows.map((r) => el("tr", { className: r.broken ? "broken" : "" }, el("th", { scope: "row" }, r.approved), el("td", {}, r.broken ? `Not kept. ${r.happened}` : r.happened))))),
+    el("p", { className: "note" }, source),
+    button("Hear the receipt", () => talk(text)));
 }

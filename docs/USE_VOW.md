@@ -38,6 +38,33 @@ The text is JSON in base64url, at most 4,000 characters. Anything else is refuse
 
 A contract that wants to be paid should take the price as an argument, call `require_auth` on the payer, and move only that price. See [contracts/honest_shop](../contracts/honest_shop/src/lib.rs).
 
+## Say how a payment must end
+
+For your own scripts, or your own copy of the wallet page. **A shop never sends an ending.** VOW's page does not accept one from a link, because then the shop would choose the promise.
+
+[web/kit/ending.ts](../web/kit/ending.ts) is one file to copy. It needs only `@stellar/stellar-sdk`. Our own page builds every ending with it, and a test compares it, byte by byte, with four payments that are on Stellar.
+
+```ts
+import { closeDebt, ending, keepAtLeast, mostOut } from "./ending.ts";
+
+// "The loan ends at 0, and it costs at most 100.11 lumens."
+const end = ending(
+  { id, rules, until }, // a new random number, the wallet's rules(), and at most five minutes from now
+  mostOut(LUMENS, 1_001_100_000n),
+  keepAtLeast(LUMENS, had - 1_001_100_000n),
+  closeDebt(BLEND_POOL),
+);
+```
+
+| Condition | Says |
+|---|---|
+| `mostOut(coin, n)` and `keepAtLeast(coin, n)` | at most so much leaves, and at least so much stays. Each coin needs both |
+| `pays(who, coin, n)` | somebody gets at least this |
+| `savingsAtLeast(app, n)` | savings end at this or more |
+| `debtAtMost(app, n)`, `closeDebt(app)` | a debt ends at this or less, or at 0 |
+
+Give `end` to the wallet's `say(end)` to get the sentence, and to `run(steps, end)` to pay. The owner's passkey must sign it. `scripts/loan.mjs` shows all of it.
+
 ## Let a wallet protect savings in your app
 
 VOW compares the owner's savings and debts in your app before and after every payment that touches it. It asks a small **reader contract** with one function, `look`:

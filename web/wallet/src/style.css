@@ -113,3 +113,7 @@ button.big { min-height: 5rem; font-size: 1.5rem; }
 .steps.day li { animation: none; }
 .steps.live li { animation-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .steps li { animation: none; } }
+.receipt { width: 100%; border-collapse: collapse; margin: 0 0 1rem; table-layout: fixed; }
+.receipt th, .receipt td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem 0.5rem 0; border-top: 2px solid var(--line); font-weight: 400; overflow-wrap: anywhere; }
+.receipt thead th { border-top: 0; font-weight: 700; }
+.receipt .broken td { color: var(--alarm); font-weight: 700; }

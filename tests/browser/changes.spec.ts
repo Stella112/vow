@@ -63,6 +63,7 @@ test("a person gets a name after the wait, and is paid by name", async ({ page }
 });
 
 test("a lost phone: stopped by the old phone once, then recovered", async ({ page, browser }) => {
+  test.setTimeout(240_000); // three waits of 20 seconds, and a slow connection at the end
   await newWallet(page, QUICK);
   await press(page, "People and apps", "Lost phone");
   await expect(page.locator("main")).toContainText("Simulated: in this demo");
@@ -210,10 +211,13 @@ test("an app is removed, and added again after hearing what it may do", async ({
   await press(page, "People and apps");
   await change("Remove Blend", /^Remove the app Blend\. /);
   await press(page, "Back to my wallet");
+  await press(page, "Savings and loans");
   await expect(page.getByRole("button", { name: "Swap dollars for lumens" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save in Blend" })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("Blend");
+  await press(page, "Back to my wallet");
   await press(page, "People and apps");
   await change("Add Blend", /^Add the app Blend, code( \d{4}){5}\. The wallet may ask it to: submit\. It is not a coin\. Its numbers have 7 decimal places\. Your savings there are read by SOMEBODY NEW, code( \d{4}){5}\. You can make this count after 20 seconds, and you can cancel it until then\.$/);
   await press(page, "Back to my wallet");
-  await expect(page.getByRole("button", { name: "Save in Blend" })).toBeVisible();
+  await press(page, "Savings and loans");
+  await expect(page.locator("p.sentence")).toHaveText("You have 0 dollars in Demo Savings. You have no savings in Blend yet.");
 });
