@@ -1,6 +1,6 @@
 # Status, 28 December 2026
 
-**Online at https://vow-wallet.duckdns.org, code at https://github.com/Stella112/vow.** Everything marked "not online yet" is finished on the branch `polish` and waits for the owner's yes.
+**Online** at [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), code at [github.com/Stella112/vow](https://github.com/Stella112/vow). Everything marked "not online yet" is finished on the branch `polish` and waits for the owner's yes.
 
 | Part | Status |
 |---|---|
