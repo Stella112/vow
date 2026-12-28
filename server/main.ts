@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage } from "node:http";
 import { extname, join } from "node:path";
+import { keepPairs } from "./pairs.ts";
 import { handle, type Env } from "./payer.ts";
 
 const env = process.env as unknown as Env & Record<"VOW_WALLET_URL" | "VOW_SHOPS_URL" | "PORT", string>;
@@ -64,3 +65,4 @@ createServer(async (req, res) => {
     res.destroy();
   }
 }).listen(Number(env.PORT), "127.0.0.1", () => console.log(`VOW is ready on port ${env.PORT}`));
+keepPairs(env, wallet.origin);

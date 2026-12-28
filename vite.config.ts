@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv, type Connect } from "vite";
+import { keepPairs } from "./server/pairs.ts";
 import { handle, type Env } from "./server/payer.ts";
 
 const LOCAL = { wallet: "http://localhost:5173", shops: "http://localhost:5174" };
@@ -49,7 +50,10 @@ export default defineConfig(({ mode, command, isPreview }) => {
     plugins: site === "wallet" ? [{
       name: "fee-payer",
       configureServer: (s) => void s.middlewares.use(feePayer(secrets)),
-      configurePreviewServer: (s) => void s.middlewares.use(feePayer(secrets)),
+      configurePreviewServer: (s) => {
+        s.middlewares.use(feePayer(secrets));
+        keepPairs(secrets, LOCAL.wallet);
+      },
     }] : [],
   };
 });

@@ -135,6 +135,15 @@ test("a partner's ticket only works with the secret that never left their phone"
   assert.deepEqual(await ask({ key, partner: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 2)]).toString("base64") }, { path: "/api/create" }), [400, "Bad partner"]);
 });
 
+test("two demo wallets: none ready is said, and nothing is approved for a stranger", async () => {
+  const payload = Buffer.alloc(32, 1).toString("base64");
+  assert.deepEqual(await ask({}, { path: "/api/pair" }), [503, "All prepared wallets were just used, and new ones are being made. Nothing was sent. Try again in half a minute."]);
+  for (const id of [undefined, 5, "", "0".repeat(64), "__proto__"]) {
+    assert.deepEqual(await ask({ id, payload }, { path: "/api/rob" }), [400, "These two wallets were already used, or waited too long. Start again"]);
+  }
+  assert.equal((await ask({}, { path: "/api/pair", origin: "https://evil.example" }))[0], 403);
+});
+
 test("the mailbox is only for the owners of that wallet", async () => {
   const path = "/api/together";
   assert.deepEqual(await ask({ wallet, pass: "0".repeat(64) }, { path }), [400, "Not one of our wallets"]);

@@ -84,7 +84,7 @@ test("read everything to me: the first press only says the button", async ({ pag
   await page.goto("/");
   await page.getByLabel("Read everything to me").check();
   await expect.poll(last).toContain("Welcome to VOW. You hear how a payment will end.");
-  await expect.poll(last).toContain("You can press: Hear this, Create my wallet");
+  await expect.poll(last).toContain("You can press: See the same scam hit two wallets, Hear this, Create my wallet");
   await press(page, "Create my wallet");
   await expect.poll(last).toBe("Create my wallet. Press again to do this.");
   await heading(page, "Welcome to VOW");

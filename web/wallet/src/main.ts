@@ -6,7 +6,9 @@ import { answerPartner, askPartner, askedOfMe, chosenPartner, joinSomebody, join
 import { changeTogether, lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
 import { askForThem, chosenHelper, helpSomebody, helping, newPhone, trustThem } from "./helper.ts";
 import { about, blendScreen, swapScreen } from "./more.ts";
-import { approve, createPasskey, type Answer } from "./passkey.ts";
+import { approve, createPasskey } from "./passkey.ts";
+import type { Answer } from "../../../shared/approval.ts";
+import { twoWallets } from "./robbery.ts";
 import { inTime } from "../../../shared/again.ts";
 import { hush } from "./speech.ts";
 import { aloud, announce, button, el, keep, load, now, passkeyId, readScreen, reader, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
@@ -47,7 +49,7 @@ function welcome() {
     }
   }, true);
   const intro = "You hear how a payment will end. You approve that ending with your finger or face. If that ending is broken, the payment is undone.";
-  show("Welcome to VOW", el("p", {}, intro), button("Hear this", () => talk(intro)), make,
+  show("Welcome to VOW", el("p", {}, intro), button("See the same scam hit two wallets", () => twoWallets(back), true), button("Hear this", () => talk(intro)), make,
     el("p", { className: "note" }, helper ? "You chose who helps if you lose this phone." : "Want a trusted person or a second device to help if you lose this phone? Open their helper link here first. Without one, our test server plays that part."),
     ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []),
     ...(partner ? [el("p", { className: "note" }, "This wallet will have two owners. Both must approve every payment."), button("Do not share it", () => { keep("partner", ""); welcome(); })]
@@ -353,6 +355,8 @@ function problem(me: Saved | null, text: string) {
 // ----- start -----
 
 /** A request arrives after the #, which browsers do not send to any server. */
+/** Opened from a link to "Same scam. Two wallets." */
+let demo = false;
 let waitingRequest = "";
 let recoveryLink: [wallet: string, code: string] | null = null;
 /** Links between an owner and the person or device that helps after a lost phone. */
@@ -370,6 +374,7 @@ function readHelpLink(link: RegExpExecArray): (() => void) | null {
 }
 function takeRequest() {
   const found = /^#request=([\w-]{1,4000})$/.exec(location.hash);
+  if (location.hash === "#two-wallets") demo = true;
   const lost = /^#recover=(C[A-Z2-7]{55})\.([0-9a-f]{64})$/.exec(location.hash);
   const help = HELP.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);
@@ -379,6 +384,13 @@ function takeRequest() {
 }
 
 function start() {
+  if (demo) {
+    demo = false;
+    return twoWallets(back);
+  }
+  if (!("PublicKeyCredential" in window)) {
+    return void show("This browser cannot be used", el("p", {}, "VOW needs passkeys. Try Safari or Chrome on a phone with a screen lock."), button("See the same scam hit two wallets", () => twoWallets(start), true));
+  }
   const me = saved();
   if (helpLink) {
     const open = helpLink;
@@ -423,13 +435,9 @@ aloud.addEventListener("change", () => {
 });
 addEventListener("hashchange", () => {
   takeRequest();
-  if (now.busy) [waitingRequest, recoveryLink, helpLink] = ["", null, null];
-  else if (waitingRequest || recoveryLink || helpLink) start();
+  if (now.busy) [waitingRequest, recoveryLink, helpLink, demo] = ["", null, null, false];
+  else if (waitingRequest || recoveryLink || helpLink || demo) start();
 });
 addEventListener("beforeunload", (e) => { if (now.busy) e.preventDefault(); });
-if (!("PublicKeyCredential" in window)) {
-  show("This browser cannot be used", el("p", {}, "VOW needs passkeys. Try Safari or Chrome on a phone with a screen lock."));
-} else {
-  takeRequest();
-  start();
-}
+takeRequest();
+start();

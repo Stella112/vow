@@ -49,3 +49,8 @@ All made on 27 December 2026.
 | The page asks "Are your earphones in?" | A web page cannot reliably know it |
 | The helper's key stays in the helper's browser and signs there | Our server then cannot ask for a new key |
 | The helper and the owner compare 20 digits of the new key | A link could be swapped on the way |
+| One new page, "Same scam. Two wallets.", first on the welcome screen | The owner decided it on 28 December: a judge must see in the first minute what happens without VOW |
+| The VOW side of that page uses the page's own payment code, and only the finger is simulated on our server | It must show the real product, not a copy of it |
+| "Stopped. Your money is safe." needs the wallet contract's own error in Stellar's record | A payment can also fail by accident, and that proves nothing |
+| Each pair of demo wallets is used once, and four are kept ready | Nobody waits for them, and no result can be an old one |
+| Balances after the payment come only from a Stellar server that has already seen that ledger | One that is behind would show the old money, as if nothing had happened |

@@ -15,6 +15,10 @@ You submit this yourself. Fill in every `UNKNOWN` first.
 
 Wallets ask people to approve instructions they cannot check. For a blind person it is worse: the website decides what gets read aloud. VOW is a Stellar smart wallet that works the other way round. You approve an ending. The wallet contract writes it as one sentence, such as "Corner Shop gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes." Your phone reads it aloud and your passkey signs that ending, together with the call that must reach it. If the real result breaks it, the whole transaction is undone.
 
+**Try this first**
+
+Press "See the same scam hit two wallets", then "Rob them both". One scam request goes to an ordinary Stellar account and to a VOW wallet, both for real on testnet. The ordinary one loses its savings. VOW keeps them, and "See how" shows the failed check from Stellar's own record. No wallet or passkey is needed. Both approvals there are simulated by our server.
+
 **Why Stellar**
 
 The wallet is a Soroban custom account. It checks passkeys inside the contract, uses the newer signature type from protocol 27, and refuses the shared-code trick that protocol 28 makes possible. It reads savings and debts in Blend, and "at least" in the ending protects a swap when the price moves. Two people can share a wallet: both passkeys must approve the same ending, and either person alone can stop a change.

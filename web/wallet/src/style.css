@@ -61,3 +61,35 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 .book { list-style: none; padding: 0; margin: 0 0 1rem; }
 .book li { border-top: 2px solid var(--line); padding: 0.75rem 0 0; }
 .book span { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+/* Same scam. Two wallets. */
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.card { border: 3px solid var(--line); border-radius: 0.6rem; padding: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.card.robbed { border-color: var(--alarm); }
+.card.safe { border-color: var(--good); }
+.card h2 { margin-top: 0; }
+.card p { margin: 0 0 0.6rem; }
+.change { font-weight: 600; position: relative; }
+.change b + .unseen + b::before { content: "\00a0\2192\00a0"; content: "\00a0\2192\00a0" / ""; }
+.change.big { font-size: 1.2rem; }
+.change.big b { font-size: 2.2rem; line-height: 1.1; }
+.change .less { color: var(--alarm); }
+.card.safe .change.big b { color: var(--good); }
+.verdict { font-size: 1.2rem; font-weight: 700; }
+h3 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
+#how:focus { outline: none; }
+.steps { list-style: none; padding: 0; margin: 0 0 1rem; }
+.steps li { display: flex; gap: 0.7rem; padding: 0.5rem 0; border-top: 2px solid var(--line); animation: appear 0.35s both; }
+.steps li::before { content: "\2713"; content: "\2713" / ""; font-weight: 800; flex: none; width: 1.3rem; }
+.steps .failed { color: var(--alarm); font-weight: 700; }
+.steps .failed::before { content: "\2717"; content: "\2717" / ""; }
+.steps .undone { color: var(--good); font-weight: 700; }
+.steps .undone::before { content: "\21a9"; content: "\21a9" / ""; }
+.steps li:nth-child(2) { animation-delay: 0.5s; }
+.steps li:nth-child(3) { animation-delay: 1s; }
+.steps li:nth-child(4) { animation-delay: 1.5s; }
+.steps li:nth-child(5) { animation-delay: 2s; }
+.steps li:nth-child(6) { animation-delay: 2.5s; }
+.steps li:nth-child(n + 7) { animation-delay: 3s; }
+@keyframes appear { from { opacity: 0; transform: translateY(0.4rem); } }
+.steps.live li { animation-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .steps li { animation: none; } }

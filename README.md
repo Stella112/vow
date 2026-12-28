@@ -31,6 +31,18 @@ Then open **http://localhost:5173**. Use exactly `localhost`, because passkeys b
 
 No fingerprint, face or PIN on this computer? In Chrome open DevTools, then the three dots, More tools, WebAuthn, "Enable virtual authenticator environment", and add one with "internal" transport, resident keys and user verification.
 
+## The quickest look: the same scam, two wallets
+
+Press **See the same scam hit two wallets**, then **Rob them both**. You need no wallet, no passkey and no typing. One request from the scam shop goes to an ordinary Stellar account and to a VOW wallet, both for real on the test network, in about 20 seconds.
+
+| | An ordinary wallet that approves it | VOW, approving the same scam |
+|---|---|---|
+| Savings | 200, then 0 | 200, then 200 |
+| In hand | 500, then 450 | 500, then 500 |
+| One real run | [went through](https://stellar.expert/explorer/testnet/tx/31362a6007a8a4deb4857e580197fc7252ca9cb8d4920318ab6679b76ebc8075) | [refused with 704](https://stellar.expert/explorer/testnet/tx/ccf53cffc8ab1495ab6416d73017595722dfd316331b8d057351295af923d04b) |
+
+**See how** lists what happened inside, step by step, from Stellar's own record of the two payments. The page reads every balance from Stellar before and after, and says so if anything did not go as planned. Our server holds the throwaway keys of both wallets, so both approvals are simulated. Some ordinary wallets show a warning first, and so does VOW. Here both approve anyway.
+
 ## What to press
 
 1. **Create my wallet.** You get 500 test dollars.
@@ -82,7 +94,7 @@ The page writes the same sentence itself and refuses if the contract's differs. 
 | `contracts/blend_reader`, `contracts/position` | reads savings and debts in Blend |
 | `contracts/demo_*`, `honest_shop`, `scam_shop` | demo apps, some of which steal |
 | `web/wallet`, `web/shops` | the talking page and the shops |
-| `server` | pays network fees, makes the wallets, hands out test dollars and plays the recovery person. It cannot approve a payment, but its recovery key can ask for a new owner key, which your phone has 3 days to stop |
+| `server` | keeps pairs of demo wallets ready for "Same scam. Two wallets.", pays network fees, makes the wallets, hands out test dollars and plays the recovery person. It cannot approve a payment, but its recovery key can ask for a new owner key, which your phone has 3 days to stop |
 | `deploy` | how the live copy runs on a small server |
 | `scripts`, `deployments` | testnet runs, their results, and the built contracts |
 
@@ -178,6 +190,7 @@ The browser tests need `npm run setup` first (`npm run demo` includes it) and us
 **Real:** the contracts and transactions on Stellar's test network, and Blend's own test pool.
 
 **Simulated:**
+- both approvals in "Same scam. Two wallets."
 - the passkey in our scripts and automatic tests. A real phone has not been tried yet
 - the person you trust with recovery, unless you choose one. Otherwise our own test server plays that part
 - the shops, Demo Savings, Demo Swap and the dollars

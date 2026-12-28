@@ -1,4 +1,6 @@
 // Everything about the phone's passkey. The contract checks all of this again.
+import type { Answer } from "../../../shared/approval.ts";
+
 const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
 const toBig = (b: Uint8Array) => BigInt(`0x${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("") || "0"}`);
@@ -48,12 +50,6 @@ export async function createPasskey(): Promise<{ id: Uint8Array; key: Uint8Array
   const key = (made?.response as AuthenticatorAttestationResponse | undefined)?.getPublicKey();
   if (!made || !key) throw new Error("This browser did not give a usable passkey");
   return { id: new Uint8Array(made.rawId), key: rawKey(new Uint8Array(key)) };
-}
-
-export interface Answer {
-  authenticator_data: Uint8Array;
-  client_data: Uint8Array;
-  signature: Uint8Array;
 }
 
 /** Asks for a finger or face over exactly this payload. */

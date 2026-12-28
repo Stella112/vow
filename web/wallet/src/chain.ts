@@ -1,15 +1,15 @@
 // Talks to Stellar testnet. A dry run ("practice run") is only a guess: the contract is the proof.
 import {
   Account, Address, Keypair, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
-  authorizeEntry, buildAuthorizationEntryPreimage, contract, nativeToScVal, rpc, scValToNative, xdr,
+  authorizeEntry, contract, nativeToScVal, rpc, scValToNative, xdr,
 } from "@stellar/stellar-sdk";
 import { again, inTime } from "../../../shared/again.ts";
 import { base64, instance, ownersIn } from "../../../shared/instance.ts";
+import { approvable, type Answer, type Half } from "../../../shared/approval.ts";
 import config from "../../../shared/config.json";
-import type { Answer } from "./passkey.ts";
 import { amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
 
-export { config };
+export { config, type Half };
 const server = new rpc.Server(config.rpc);
 const spec = new contract.Spec(config.walletSpec);
 const MOST = 2n ** 127n - 1n;
@@ -57,7 +57,7 @@ function simulate(at: string, f: string, args: xdr.ScVal[], auth?: xdr.SorobanAu
 async function read(at: string, f: string, args: xdr.ScVal[]) {
   const sim = await simulate(at, f, args);
   if (!rpc.Api.isSimulationSuccess(sim) || !sim.result) throw new Error("Stellar could not be read");
-  return { value: scValToNative(sim.result.retval), keys: sim.transactionData };
+  return { value: scValToNative(sim.result.retval), keys: sim.transactionData, ledger: sim.latestLedger };
 }
 
 const address = (a: string) => new Address(a).toScVal();
@@ -154,19 +154,6 @@ export async function blendEnding(what: "save" | "take", n: bigint, now: Money):
   };
 }
 
-/** A request that one owner of a shared wallet has approved, on its way to the other. */
-export interface Half {
-  f: "run" | "propose";
-  args: string[];
-  nonce: string;
-  until: number;
-  /** The first approval, and what the transaction needs. */
-  answer: string;
-  data: string;
-  /** True if the second owner approved first. */
-  partner: boolean;
-}
-
 /** What `run` and `propose` have in common for one owner or two. */
 interface Shareable {
   owners: string[];
@@ -244,40 +231,6 @@ async function namesOf(addresses: string[], wallet: string) {
 }
 
 const DISAGREE = "The page and the wallet contract disagree about the sentence. Do not approve.";
-
-/** An approval of exactly one call on the wallet, ready to be signed by the passkey. */
-async function approvable(wallet: string, f: string, args: xdr.ScVal[], used: rpc.Api.SimulateTransactionSuccessResponse, first?: Half) {
-  const draft = used.result!.auth[0]!;
-  if (draft.credentials.type !== "sorobanCredentialsAddressV2" || draft.rootInvocation.subInvocations.length) throw new Error("Unexpected approval from Stellar");
-  const { address: who } = draft.credentials.addressV2;
-  // The second owner approves the very same thing as the first.
-  const nonce = first ? BigInt(first.nonce) : draft.credentials.addressV2.nonce;
-  if (Address.fromScAddress(who).toString() !== wallet) throw new Error("Unexpected approval from Stellar");
-  const until = first?.until ?? used.latestLedger + 60;
-  const approval = (signature: xdr.ScVal) => new xdr.SorobanAuthorizationEntry({
-    credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(new xdr.SorobanAddressCredentials({ address: who, nonce, signatureExpirationLedger: until, signature })),
-    rootInvocation: new xdr.SorobanAuthorizedInvocation({
-      function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(new xdr.InvokeContractArgs({ contractAddress: who, functionName: f, args })),
-      subInvocations: [],
-    }),
-  });
-  const preimage = buildAuthorizationEntryPreimage(approval(xdr.ScVal.scvVoid()), until, config.passphrase);
-  const payload = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(preimage.toXdr())));
-  const field: ["symbol", "bytes"] = ["symbol", "bytes"];
-  const type = { authenticator_data: field, client_data: field, partner: ["symbol", "bool"] as ["symbol", "bool"], signature: field };
-  const one = (answer: Answer, partner: boolean) => nativeToScVal({ ...answer, partner }, { type });
-  const theirs = first && xdr.ScVal.fromXdr(first.answer, "base64");
-  return {
-    payload,
-    /** About five seconds a ledger, less some time to send it. */
-    left: (until - used.latestLedger) * 5_000 - 20_000,
-    sign: (answer: Answer, partner: boolean) => approval(xdr.ScVal.scvVec(theirs ? (partner ? [theirs, one(answer, partner)] : [one(answer, partner), theirs]) : [one(answer, partner)])),
-    half: (answer: Answer, partner: boolean): Half => ({
-      f: f as Half["f"], args: args.map((a) => a.toXdr("base64")), nonce: String(nonce), until, partner,
-      answer: one(answer, partner).toXdr("base64"), data: used.transactionData.build().toXdr("base64"),
-    }),
-  };
-}
 
 async function sendCall(wallet: string, pass: string, f: string, args: xdr.ScVal[], data: xdr.SorobanTransactionData, entry?: xdr.SorobanAuthorizationEntry) {
   const { hash } = await payer("send", { wallet, pass, f, args: args.map((a) => a.toXdr("base64")), auth: entry?.toXdr("base64"), data: data.toXdr("base64") });
@@ -433,6 +386,39 @@ export const settled = (hash: string) => patiently(async () => {
   const { status } = await server.getTransaction(hash);
   return status === "NOT_FOUND" ? null : status === "SUCCESS";
 });
+
+// ----- "Same scam. Two wallets." -----
+
+export interface Pair { id: string; ordinary: string; vow: string; pass: string }
+export const takePair = async () => (await payer("pair", {})) as unknown as Pair;
+
+/** The ordinary wallet sends its payment, and the VOW wallet's SIMULATED finger answers for this payload. */
+export async function robPair(id: string, payload: Uint8Array): Promise<{ hash: string; answer: Answer }> {
+  const reply = await payer("rob", { id, payload: base64(payload) });
+  const field = (name: keyof Answer) => Uint8Array.from(atob(reply[name]!), (c) => c.charCodeAt(0));
+  return { hash: reply.hash!, answer: { authenticator_data: field("authenticator_data"), client_data: field("client_data"), signature: field("signature") } };
+}
+
+/** What Stellar recorded about one transaction. Null: no answer within 30 seconds. */
+export const record = (hash: string) => patiently(async () => {
+  const found = await server.getTransaction(hash);
+  if (found.status === "NOT_FOUND") return null;
+  return { ok: found.status === "SUCCESS", ledger: found.ledger, events: found.diagnosticEventsXdr ?? [] };
+});
+
+/** Dollars in hand and in Demo Savings, from a Stellar server that has already seen this ledger.
+ * One that is behind would show the money from before, as if nothing had happened. */
+export async function dollars(who: string, ledger = 0): Promise<{ inHand: bigint; saved: bigint }> {
+  const found = await patiently(async () => {
+    const [coin, position] = await Promise.all([
+      read(config.coin, "balance", [address(who)]),
+      read(config.savings, "look", [address(config.savings), address(who)]),
+    ]);
+    return Math.min(coin.ledger, position.ledger) < ledger ? null : { inHand: BigInt(coin.value), saved: at(position.value.keep, 0) };
+  });
+  if (!found) throw new Error("Stellar could not be reached to read the balances.");
+  return found;
+}
 
 /** The wallet contract remembers every payment number it has paid. */
 async function wasPaid(wallet: string, id: Uint8Array): Promise<boolean> {

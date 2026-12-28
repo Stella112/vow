@@ -13,6 +13,7 @@
 | Two people share one wallet | WORKS ON TESTNET, from a script and in Chrome on this PC, with two SIMULATED phones |
 | Talking page: Welcome, Home, Request, Result | WORKS ON TESTNET in Chrome on this PC, with a SIMULATED passkey |
 | People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC. The passkey is SIMULATED, and so is the recovery person if the owner chooses none |
+| "Same scam. Two wallets." | WORKS ON TESTNET in Chrome on this PC, with SIMULATED approvals. Not online yet |
 | Shop pages and fee payer | WORKS ON TESTNET, online and on this PC |
 | README, submission text, video script | WRITTEN |
 | Clean folder, following only the README | WORKS ON TESTNET, with a SIMULATED passkey, in 6 minutes |

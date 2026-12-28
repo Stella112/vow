@@ -2,22 +2,14 @@
 // dollars and plays the recovery person (SIMULATED). It cannot approve or change a payment: the
 // owner's signature covers every argument. Its recovery key can ask for a new owner key, which
 // the owner's phone can stop during the wait.
-import {
-  Account, Address, BASE_FEE, Keypair, Operation, SorobanDataBuilder, StrKey, TransactionBuilder,
-  contract, nativeToScVal, rpc, scValToNative, xdr,
-} from "@stellar/stellar-sdk";
-import { feeAccount } from "./accounts.ts";
-import { again, inTime } from "../shared/again.ts";
+import { Address, Keypair, Operation, SorobanDataBuilder, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Refused, bytes, makeWallet, need, server, submit, type Env } from "./ledger.ts";
+import { robPair, takePair } from "./pairs.ts";
+import { again } from "../shared/again.ts";
 import { instance, ownersIn } from "../shared/instance.ts";
 import config from "../shared/config.json" with { type: "json" };
 
-export interface Env {
-  DEPLOYER_SECRET: string;
-  ISSUER_SECRET: string;
-  RECOVERY_SECRET: string;
-  /** Only for tests: waits of seconds instead of days. The page always reads the real waits from the wallet. */
-  VOW_WAIT_SECONDS?: string;
-}
+export type { Env };
 
 const SIGNED = ["run", "propose", "cancel", "stop_recovery"];
 /** Signed by the trusted person's own key. The wallet contract checks that it is the right person. */
@@ -27,22 +19,6 @@ const MOST_FEE = 30_000_000n; // 3 test XLM
 const MOST_INSTRUCTIONS = 100_000_000;
 const MOST_BODY = 60_000;
 const START_MONEY = 5_000_000_000n; // 500 test dollars
-const DAY = 86_400n;
-
-const spec = new contract.Spec(config.walletSpec);
-const server = new rpc.Server(config.rpc);
-
-class Refused extends Error {
-  status: number;
-  constructor(message: string, status = 400) {
-    super(message);
-    this.status = status;
-  }
-}
-
-function need(ok: unknown, message: string): asserts ok {
-  if (!ok) throw new Refused(message);
-}
 
 // Kept in memory, so each running copy counts for itself. Enough for a demo, not for real use.
 const visitors = new Map<string, number[]>();
@@ -72,48 +48,6 @@ export async function passFor(wallet: string, env: Env, what: "pass" | "recovery
   return Array.from(new Uint8Array(mark), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Other running copies start somewhere else.
-let turn = Math.floor(Math.random() * 1000);
-
-/** Any fault here may come after Stellar already has the transaction, so it is always a 502: "not sure". */
-async function submit(env: Env, operation: xdr.Operation, options: { data?: xdr.SorobanTransactionData; signer?: Keypair } = {}) {
-  try {
-    return await trySubmit(env, operation, options);
-  } catch (error) {
-    // For the server's own log. It holds public transaction data only.
-    console.error("submit failed:", error instanceof Error ? error.message : error);
-    throw error instanceof Refused ? error : new Refused("Stellar did not answer", 502);
-  }
-}
-
-async function trySubmit(env: Env, operation: xdr.Operation, { data, signer }: { data?: xdr.SorobanTransactionData; signer?: Keypair }) {
-  for (let attempt = 1; ; attempt++) {
-    const payer = await feeAccount(env.DEPLOYER_SECRET, turn++);
-    const account = await again(() => server.getAccount(payer.publicKey()));
-    const builder = new TransactionBuilder(account, {
-      fee: String(Number(BASE_FEE) * 100),
-      networkPassphrase: config.passphrase,
-    }).addOperation(operation).setTimeout(90);
-    if (data) builder.setSorobanData(data);
-    const draft = builder.build();
-    const tx = data ? draft : await again(() => server.prepareTransaction(draft));
-    tx.sign(payer, ...(signer ? [signer] : []));
-    let lost = false;
-    const sent = await again(() => inTime(server.sendTransaction(tx), 10_000).catch((error) => { lost = true; throw error; })).catch(() => null);
-    // After a lost answer Stellar may already have it, whatever it says now. Never make a second one:
-    // the page looks up this one.
-    if (lost) return Array.from(tx.hash(), (b) => b.toString(16).padStart(2, "0")).join("");
-    if (!sent) throw new Refused("Stellar is too busy", 502);
-    if (sent.status === "PENDING" || sent.status === "DUPLICATE") return sent.hash;
-    // That account is busy with somebody else's transaction. This one was not taken, so try the next.
-    const busy = sent.status === "TRY_AGAIN_LATER" || JSON.stringify(sent).includes("tx_bad_seq");
-    if (!busy || attempt === 4) throw new Refused(`Stellar did not accept it: ${sent.status} ${sent.errorResult?.result.type ?? ""}`, 502);
-  }
-}
-
-const bytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-const hexBytes = (hex: string) => Uint8Array.from(hex.match(/../g)!, (h) => parseInt(h, 16));
-
 function passkey(key: unknown): Uint8Array {
   need(typeof key === "string" && key.length < 100, "Bad passkey");
   const raw = bytes(key);
@@ -131,47 +65,7 @@ async function create(body: Record<string, unknown>, origin: string, env: Env) {
   needRoom("create", 20);
   // Stellar only checks signatures of accounts that exist. The test network gives new ones free test money.
   if (helper) await again(() => server.getAccount(helper).catch(() => server.fundAddress(helper))).catch(() => { throw new Refused("The helper's account could not be made. Try again", 502); });
-  const seconds = Number(env.VOW_WAIT_SECONDS);
-  const [change_wait, recovery_wait] = seconds > 0 ? [BigInt(seconds), BigInt(seconds)] : [DAY, 3n * DAY];
-  const text = new TextEncoder();
-  const site = new Uint8Array(await crypto.subtle.digest("SHA-256", text.encode(new URL(origin).hostname)));
-  const app = (at: string, name: string, can: string[], coin: boolean, reader?: string) => ({ at, name, can, coin, decimals: 7, reader });
-  const constructorArgs = spec.funcArgsToScVals("__constructor", {
-    owner, partner,
-    setup: { site, origin: text.encode(origin), recovery: helper ?? config.recovery, change_wait, recovery_wait },
-    apps: [
-      app(config.coin, "dollars", ["transfer"], true),
-      app(config.savings, "Demo Savings", ["deposit", "withdraw", "borrow"], false, config.savings),
-      app(config.lumens, "lumens", ["transfer"], true),
-      app(config.swap, "Demo Swap", ["swap"], false),
-      app(config.blendPool, "Blend", ["submit"], false, config.blendReader),
-      app(config.honestShop, "Corner Shop", ["checkout"], false),
-      app(config.scamShop, "Lucky Shop", ["checkout"], false),
-      app(config.switchShop, "Changing Shop", ["checkout"], false),
-    ],
-    names: [],
-  });
-  // The demo switcher makes the wallet while the "Changing Shop" is honest, then changes that shop's code.
-  const bytesVal = (b: Uint8Array) => nativeToScVal(b, { type: "bytes" });
-  const operation = Operation.invokeContractFunction({
-    contract: config.switcher,
-    function: "open_wallet",
-    args: [bytesVal(hexBytes(config.walletCode)), bytesVal(crypto.getRandomValues(new Uint8Array(32))), xdr.ScVal.scvVec(constructorArgs)],
-  });
-  const draft = new TransactionBuilder(new Account(config.payer, "0"), { fee: BASE_FEE, networkPassphrase: config.passphrase })
-    .addOperation(operation).setTimeout(90).build();
-  const practice = await again(() => server.simulateTransaction(draft));
-  if (!rpc.Api.isSimulationSuccess(practice) || !practice.result) throw new Refused("The wallet could not be made", 502);
-  const wallet: string = scValToNative(practice.result.retval);
-  const issuer = Keypair.fromSecret(env.ISSUER_SECRET);
-  const mint = Operation.invokeContractFunction({
-    contract: config.coin,
-    source: issuer.publicKey(),
-    function: "mint",
-    args: [new Address(wallet).toScVal(), nativeToScVal(START_MONEY, { type: "i128" })],
-  });
-  // The page waits for Stellar's answer to both.
-  const [made, money] = await Promise.all([submit(env, operation), submit(env, mint, { signer: issuer })]);
+  const { wallet, made, money } = await makeWallet(env, origin, { owner, partner, recovery: helper, dollars: START_MONEY });
   // The partner swaps this for a recovery link of their own. See `redeem`.
   const ticket = partner && await passFor(wallet, env, "ticket", `${body.partner} ${body.mark}`);
   return { wallet, ticket, pass: await passFor(wallet, env), code: helper ? undefined : await passFor(wallet, env, "recovery", String(body.key)), made, money };
@@ -270,7 +164,7 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (request.headers.get("origin") !== url.origin) throw new Refused("Only for the wallet page", 403);
     const text = await request.text();
     if (text.length > MOST_BODY) throw new Refused("Too big", 413);
-    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15, "/api/redeem": 6, "/api/together": 120 };
+    const most: Record<string, number> = { "/api/create": 6, "/api/recover": 6, "/api/send": 15, "/api/redeem": 6, "/api/together": 120, "/api/pair": 5, "/api/rob": 5 };
     const limit = most[url.pathname];
     if (!limit) throw new Refused("Not found", 404);
     if (tooMany(`${url.pathname} ${who}`, limit)) {
@@ -286,6 +180,11 @@ export async function handle(request: Request, env: Env, who: string): Promise<R
     if (url.pathname === "/api/create") return reply(await create(body, url.origin, env));
     if (url.pathname === "/api/redeem") return reply(await redeem(body, env));
     if (url.pathname === "/api/together") return reply(await together(body, env));
+    if (url.pathname === "/api/pair") {
+      const pair = takePair();
+      return reply({ ...pair, pass: await passFor(pair.vow, env) });
+    }
+    if (url.pathname === "/api/rob") return reply(await robPair(body));
     return reply(url.pathname === "/api/recover" ? await recover(body, env) : await send(body, env));
   } catch (error) {
     if (error instanceof Refused) return reply({ error: error.message }, error.status);
