@@ -31,8 +31,8 @@ export async function press(page: Page, ...names: string[]) {
 }
 
 /** By keyboard only: Tab until the button is reached, then Enter. */
-export async function byKey(page: Page, name: string) {
-  const button = page.getByRole("button", { name, exact: true });
+export async function byKey(page: Page, name: string, role: "button" | "link" = "button") {
+  const button = page.getByRole(role, { name, exact: true });
   await button.waitFor();
   for (let i = 0; i < 40 && !(await button.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
   await expect(button).toBeFocused();

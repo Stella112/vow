@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { accessible, balance, heading, horizon, newWallet, press, receipt, test } from "./helpers.ts";
+import { accessible, balance, byKey, heading, horizon, newWallet, press, receipt, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
   await press(page, "Savings and loans", "Put 200 dollars in savings");
@@ -37,9 +37,10 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
   await balance(page, "Your balance is hidden.");
   await press(page, "People and apps", "Show my balance", "Back to my wallet");
 
-  await press(page, "Pay");
+  await byKey(page, "Pay");
   await accessible(page);
-  await page.getByRole("link", { name: "Go to the honest shop" }).click();
+  await byKey(page, "Go to the honest shop", "link");
+  await heading(page, "A basket of bread");
   const shop = await new AxeBuilder({ page }).analyze();
   expect(shop.violations.map((v) => v.id)).toEqual([]);
   await press(page, "Pay with VOW");

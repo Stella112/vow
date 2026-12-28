@@ -104,7 +104,9 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
   await expect(short(page)).toHaveText("No money moved. At the end of that day your wallet was empty.");
   await byKey(page, "Choose a day");
   await accessible(page);
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(8); // 7 days, and back
+  // Stellar keeps exactly 7 days. In the last hour before midnight, the first of 7 days is not whole any more, and the page leaves it out.
+  const lastHour = new Date(Date.now() + 3_600_000).getDate() !== new Date().getDate();
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount((lastHour ? 6 : 7) + 1); // and back
   await byKey(page, today());
   await heading(page, today());
 
