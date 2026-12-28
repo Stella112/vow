@@ -1,0 +1,27 @@
+[package]
+name = "vow-fair-price"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+# The tests run it together with the unchanged wallet.
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+vow-wallet = { path = "../wallet" }
+vow-position = { workspace = true }
+vow-blend-reader = { path = "../blend_reader" }
+vow-demo-feed = { path = "../demo_feed" }
+vow-demo-market = { path = "../demo_market" }
+vow-demo-savings = { path = "../demo_savings" }
+vow-demo-swap = { path = "../demo_swap" }
+vow-honest-shop = { path = "../honest_shop" }
+vow-scam-shop = { path = "../scam_shop" }
+p256 = { version = "0.13", features = ["ecdsa"] }

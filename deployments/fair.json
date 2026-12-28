@@ -1,0 +1,86 @@
+{
+  "network": "Stellar testnet",
+  "when": "2026-12-28T17:00:10.002Z",
+  "passkey": "SIMULATED by a software key",
+  "contracts": {
+    "fair_price": "CDFOYVTLVUK6W57JUBON2TTAQ7FJWZKGCWPDNDLMFIH2GG5VFP4KU5ZS",
+    "demo_market": "CCBVRF7RNT6JWG4ODXRTNCHJPOTOXJF6RIKYDNDY2HYBCT42AZ6R5NB4",
+    "greedy_market": "CDGCPEQ5BHD2632OROOWJS3EQOR6J3FFHYDGIZKLCZOF5I7DKHUJHUZN",
+    "wallet": "CC6ORIDCLCQYE7QHC5MYHJP3OKKYWXMP5WC6EF26VUX5QGV2CVZD5W6A",
+    "simulated_feed_a": "CAZ2J5QB4Q2HNMAJE4TU7J7RCN7KFZVPPABVXZUTBVJYPP7WLOCPBLWR",
+    "simulated_feed_b": "CBCWSJV7NVERJN2TG5YPDLSHQ6JGS4IYBCTSZVTZ4AJL3ECH5UQEVFJK",
+    "simulated_check": "CDM3NBV6RITX2YLXGFNDURBXRXVJ5QCM7AZC2UAKBYUTNR57RDC27PLO",
+    "reflector": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+    "chainlink": "CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4"
+  },
+  "wasm": {
+    "fair_price": "bdcb0ccbe88a7bda3c6b080252bd8d95dad44711e622515bcb97011bc45f3005",
+    "demo_market": "f9eec2d5b48490777dd279b1007f8ea143fd76a37f230d9663aa120ecf8077d8",
+    "demo_feed": "d572439e1a0c4577fc7e40546aa9b9f4fc0fb587e31dd96611a2f8d800486402"
+  },
+  "results": [
+    {
+      "name": "Honest: 20 dollars for lumens at the market price, checked by Reflector and Chainlink",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 20 dollars and keep at least 480. You pay at most 0 lumens and keep at least 181.4385909. Nothing else changes.",
+      "before": {
+        "dollars": "5000000000",
+        "lumens": "0"
+      },
+      "after": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "cost": {
+        "work": 16808093,
+        "readBytes": 144,
+        "writeBytes": 1096,
+        "transactionBytes": 4524,
+        "feePaidStroops": "771989"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/cf9415c28797226fa54efbcb7321d02ef8e5f915d7b181eb82fc18ffa87c643d"
+    },
+    {
+      "name": "Scam: a swap at a tenth of the market price",
+      "result": "STOPPED by the price check, error 801 = BadPrice. Sent on purpose to show the refusal",
+      "sentence": "You pay at most 20 dollars and keep at least 460. You pay at most 0 lumens and keep at least 201.4151627. Nothing else changes.",
+      "before": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "after": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb"
+    },
+    {
+      "name": "A price feed is 16 minutes old (SIMULATED feeds)",
+      "result": "STOPPED by the price check, error 802 = NoPrice. Sent on purpose to show the refusal",
+      "sentence": "You pay at most 20 dollars and keep at least 460. You pay at most 0 lumens and keep at least 364.7098949. Nothing else changes.",
+      "before": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "after": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/229cf4acfb68f35d340503e1d132b0d53c44106b885f4817654c2878308fe11c"
+    },
+    {
+      "name": "The two feeds disagree by 3 percent (SIMULATED feeds)",
+      "result": "STOPPED by the price check, error 803 = Disagree. Sent on purpose to show the refusal",
+      "sentence": "You pay at most 20 dollars and keep at least 460. You pay at most 0 lumens and keep at least 364.7098949. Nothing else changes.",
+      "before": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "after": {
+        "dollars": "4800000000",
+        "lumens": "1832713040"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/35b8b238bb51dcef17211598fc0efe03547b128ebbb981f4b536cdd17df55a82"
+    }
+  ]
+}

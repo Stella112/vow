@@ -2065,7 +2065,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "vow-demo-feed"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "vow-demo-greedy-shop"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "vow-demo-market"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
@@ -2091,6 +2105,38 @@ name = "vow-demo-switcher"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
+]
+
+[[package]]
+name = "vow-fair-price"
+version = "0.1.0"
+dependencies = [
+ "p256",
+ "soroban-sdk",
+ "vow-blend-reader",
+ "vow-demo-feed",
+ "vow-demo-market",
+ "vow-demo-savings",
+ "vow-demo-swap",
+ "vow-honest-shop",
+ "vow-position",
+ "vow-scam-shop",
+ "vow-wallet",
+]
+
+[[package]]
+name = "vow-family"
+version = "0.1.0"
+dependencies = [
+ "p256",
+ "soroban-sdk",
+ "vow-blend-reader",
+ "vow-demo-savings",
+ "vow-demo-swap",
+ "vow-honest-shop",
+ "vow-position",
+ "vow-scam-shop",
+ "vow-wallet",
 ]
 
 [[package]]

@@ -1,0 +1,65 @@
+{
+  "network": "Stellar testnet",
+  "when": "2026-12-28T17:12:32.258Z",
+  "phones": "SIMULATED by software keys",
+  "waits": "20 seconds on this wallet only. The page's wallets wait 3 days",
+  "pages": "NOT BUILT. This is the contract, its tests and this proof",
+  "contracts": {
+    "family": "CBV2KUNMJBWUEM5MWQSRT5DD5MOWKNODPUUJU7O3I3IE2XQRSAYE2OAH",
+    "wallet": "CAK4LLWFD5TQLB6BJCVFZOGZCMMONY4ABONTBHNNCVK5ZSRHBVA4H3RQ"
+  },
+  "helpers": [
+    "GA6FKOXJFL6OBCS5XASAPADHVOUHCAZCUZO7JZ45L344OB5X2HBLMCE5",
+    "GDEM3K6PCZNQBCY46Y4Z6U4LNF322U6I76QZBLLKDWEJ4CSET35DI3HD",
+    "GBMPI4FQZE2CBYSUX7AAJI6PC7B6ONUKQ2AS3LRWQGFGCQPX6DTPHRS4"
+  ],
+  "wasm": {
+    "family": "72532b3339889737433812e85c6652f7d9858515dfab13a279ba2f4254323381",
+    "wallet": "a9b4f7c2282a61188fc2d3ea10ada40b0ba324d31b4464bd2aae99c67b70ba5a"
+  },
+  "steps": [
+    {
+      "name": "One helper alone",
+      "result": "REFUSED by the family contract, error 901 = TooFew. Sent on purpose to show the refusal",
+      "link": "https://stellar.expert/explorer/testnet/tx/f7318b22121d29de26805be9afba9e84ca9e78e1667f800f992fc6adb871c412"
+    },
+    {
+      "name": "One helper and a stranger",
+      "result": "REFUSED by the family contract, error 902 = Stranger. Sent on purpose to show the refusal",
+      "link": "https://stellar.expert/explorer/testnet/tx/bac1c0033e196d82e5c1848d7ca69858c6b691966e6cb786712ee412b83c0d5b"
+    },
+    {
+      "name": "Two helpers ask for a new key",
+      "result": "WENT THROUGH",
+      "link": "https://stellar.expert/explorer/testnet/tx/11ff1af157d04fce23e84182f6582631c2c40d484aef3b37f76f6b7cb03f5e60"
+    },
+    {
+      "name": "The old phone stops it",
+      "result": "WENT THROUGH",
+      "link": "https://stellar.expert/explorer/testnet/tx/75476790fb9d7f24565fab39192ce562c465a677fa98cb43d9cfd57ae14baa0c"
+    },
+    {
+      "name": "Two others of the three ask again",
+      "result": "WENT THROUGH",
+      "link": "https://stellar.expert/explorer/testnet/tx/2ecef7f6155e37c0689b4eb72b8848fb24393fc9edfac33cd8ba454053c1aa46"
+    },
+    {
+      "name": "Finishing without waiting",
+      "result": "refused with error 717 in the dry run, nothing sent"
+    },
+    {
+      "name": "After the wait, the new key takes over",
+      "result": "WENT THROUGH",
+      "link": "https://stellar.expert/explorer/testnet/tx/71770814554e0c6e2940281ee3a00679db9347eb1d556c9029e55a714a9fa52f"
+    },
+    {
+      "name": "The old phone tries to pay",
+      "result": "refused in the dry run, nothing sent"
+    },
+    {
+      "name": "The new phone pays",
+      "result": "WENT THROUGH",
+      "link": "https://stellar.expert/explorer/testnet/tx/c518817c07ed97564d1124ab859b79ead2a90d4f7aa356cb31957e02ec875c05"
+    }
+  ]
+}

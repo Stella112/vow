@@ -14,7 +14,7 @@ export const WASM = "deployments/wasm/";
 const SITE = "localhost";
 const ORIGIN = "http://localhost:5173";
 const U = 10_000_000n;
-const REASONS = { 704: "DifferentEnding", 707: "CodeChanged", 719: "TooMuchOut", 722: "NeedBoth" };
+const REASONS = { 704: "DifferentEnding", 707: "CodeChanged", 719: "TooMuchOut", 722: "NeedBoth", 801: "BadPrice", 802: "NoPrice", 803: "Disagree" };
 
 // ----- throwaway keys, kept in the git-ignored .env -----
 
@@ -175,10 +175,12 @@ const spec = (name) => contract.Spec.fromWasm(readFileSync(`${WASM}vow_${name}.w
 const may = (at, fn_name, args) => ({ tag: "Contract", values: [{ context: { contract: at, fn_name, args }, sub_invocations: [] }] });
 const app = (at, name, can, isCoin, reader) => ({ at, name, can, coin: isCoin, decimals: 7, reader });
 
-/** Uploads the code if needed and makes one contract. */
+const uploaded = new Set();
+/** Uploads the code once and makes one contract. */
 async function create(source, name, constructorArgs) {
   const wasm = readFileSync(`${WASM}vow_${name}.wasm`);
-  await send(source, Operation.uploadContractWasm({ wasm }));
+  if (!uploaded.has(name)) await send(source, Operation.uploadContractWasm({ wasm }));
+  uploaded.add(name);
   const done = await send(source, Operation.createCustomContract({ address: new Address(source.publicKey()), wasmHash: sha256(wasm), salt: randomBytes(32), constructorArgs }));
   return scValToNative(done.returnValue);
 }
@@ -189,10 +191,10 @@ function mustBeRefused(name, done, why, before, after) {
   if (done.status !== "FAILED" || !events.some((e) => mentions(e, why))) throw new Error(`${name}: not refused by the wallet: ${done.status} ${LINK}${done.hash}\n${JSON.stringify(events.map(readable))}`);
   if (JSON.stringify(before) !== JSON.stringify(after)) throw new Error(`${name}: MONEY MOVED ${LINK}${done.hash}`);
 }
-const refusedText = (why) => `STOPPED by the wallet, error ${why} = ${REASONS[why]}. Sent on purpose to show the refusal`;
+const refusedText = (why) => `STOPPED by the ${why > 800 ? "price check" : "wallet"}, error ${why} = ${REASONS[why]}. Sent on purpose to show the refusal`;
 const show = (r) => say(`   ${r.name}: ${r.result}\n     heard: "${r.sentence}"\n     before ${JSON.stringify(r.before)}\n     after  ${JSON.stringify(r.after)}\n     ${r.cost ? `cost ${JSON.stringify(r.cost)}\n     ` : ""}${r.link}`);
 
 export {
-  LINK, NETWORK, ORIGIN, SITE, U, addr, app, approved, attack, bytes, call, cost, create, i128, loadKeys, may, mustBeRefused,
-  pay, publicKey, read, refusedText, say, send, server, sha256, show, spec,
+  LINK, NETWORK, ORIGIN, SITE, U, addr, app, approve as approveArgs, approved, attack, build, bytes, call, cost, create, i128, loadKeys, may, mentions, mustBeRefused,
+  pay, publicKey, read, refusedText, say, send, server, sha256, show, spec, submit,
 };
