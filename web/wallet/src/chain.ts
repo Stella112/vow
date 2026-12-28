@@ -8,7 +8,8 @@ import { base64, instance, ownersIn } from "../../../shared/instance.ts";
 import { approvable, type Answer, type Half } from "../../../shared/approval.ts";
 import config from "../../../shared/config.json";
 import type { Hidden } from "../../../shared/scam.ts";
-import { addsUp, collect, ledgerOf, movesOf, type Known, type Records } from "./day.ts";
+import { addsUp, collect, ledgerOf, loansOf, movesOf, type Known, type Records } from "./day.ts";
+import { replay } from "./replay.ts";
 import { checkStep, isSwap, unfair } from "./fair.ts";
 import { about, amount, changeSentence, sentence, type Change, type Ending, type NewApp } from "./words.ts";
 
@@ -25,8 +26,8 @@ type May = { tag: "Contract"; values: [{ context: { contract: string; fn_name: s
 export interface Money {
   inHand: bigint; saved: bigint; owed: bigint; rules: number; ledgerTime: number;
   lumens: bigint;
-  /** Shares in Blend, and what they are worth in lumens today. Null if Blend could not be read. */
-  blend: { shares: bigint; worth: bigint } | null;
+  /** In Blend: shares of savings and what they are worth in lumens now, shares of a loan and what is owed now. Null if Blend could not be read. */
+  blend: { shares: bigint; worth: bigint; loan: bigint; owed: bigint } | null;
 }
 
 export function readRequest(text: string): Step {
@@ -67,13 +68,22 @@ const address = (a: string) => new Address(a).toScVal();
 
 const at = (m: Map<number, bigint> | Record<number, bigint>, id: number) => BigInt((m instanceof Map ? m.get(id) : m[id]) ?? 0);
 
-/** How our reader numbers collateral in lumens, and Blend's 12 decimals for what a share is worth. */
-const COLLATERAL = 1000;
+/** How our reader numbers lumens in Blend: the loan, and the savings behind it. Blend's rates have 12 decimals. */
+const [LOAN, COLLATERAL] = [0, 1000];
 const RATE = 10n ** 12n;
-const blendRate = async () => BigInt((await read(config.blendPool, "get_reserve", [address(config.lumens)])).value.data.b_rate);
-async function inBlend(wallet: string) {
-  const shares = at((await read(config.blendReader, "look", [address(config.blendPool), address(wallet)])).value.keep, COLLATERAL);
-  return { shares, worth: shares === 0n ? 0n : (shares * (await blendRate())) / RATE };
+const up = (a: bigint, b: bigint) => (a + b - 1n) / b;
+/** What one share of savings and one share of a loan are worth in lumens right now. */
+async function blendRates() {
+  const { b_rate, d_rate } = (await read(config.blendPool, "get_reserve", [address(config.lumens)])).value.data;
+  return { save: BigInt(b_rate), owe: BigInt(d_rate) };
+}
+async function inBlend(wallet: string): Promise<Money["blend"]> {
+  const { keep, debt } = (await read(config.blendReader, "look", [address(config.blendPool), address(wallet)])).value;
+  const [shares, loan] = [at(keep, COLLATERAL), at(debt, LOAN)];
+  if (!shares && !loan) return { shares, worth: 0n, loan, owed: 0n };
+  const rates = await blendRates();
+  // Blend rounds a debt up, so we do too.
+  return { shares, worth: (shares * rates.save) / RATE, loan, owed: up(loan * rates.owe, RATE) };
 }
 
 export async function money(wallet: string): Promise<Money> {
@@ -143,9 +153,10 @@ export async function swapEnding(n: bigint, now: Money, at: string = config.swap
   };
 }
 
-/** Blend's own numbers for "supply" and "withdraw", with collateral. */
-export function blendStep(wallet: string, what: "save" | "take", n: bigint): Step {
-  const requests = nativeToScVal([{ request_type: what === "save" ? 2 : 3, address: address(config.lumens), amount: nativeToScVal(n, { type: "i128" }) }], {
+/** Blend's own numbers for these: supply and withdraw collateral, borrow, repay. */
+const ASK = { save: 2, take: 3, borrow: 4, repay: 5 };
+export function blendStep(wallet: string, what: keyof typeof ASK, n: bigint): Step {
+  const requests = nativeToScVal([{ request_type: ASK[what], address: address(config.lumens), amount: nativeToScVal(n, { type: "i128" }) }], {
     type: { request_type: ["symbol", "u32"], address: ["symbol", null], amount: ["symbol", null] },
   });
   return { to: config.blendPool, f: "submit", args: [{ address: wallet }, { address: wallet }, { address: wallet }, { raw: requests }] };
@@ -153,13 +164,28 @@ export function blendStep(wallet: string, what: "save" | "take", n: bigint): Ste
 /** Blend counts shares. Both ways the owner is promised at least 99 percent of today's rate. */
 export async function blendEnding(what: "save" | "take", n: bigint, now: Money): Promise<Ending> {
   if (!now.blend) throw new Error("Blend could not be read. Nothing was sent. Try again in a moment.");
-  const [shares, had] = [(n * RATE) / (await blendRate()), now.blend.shares];
+  const [shares, had] = [(n * RATE) / (await blendRates()).save, now.blend.shares];
   const save = what === "save";
   const gone = shares * 101n / 100n + 1n < had ? shares * 101n / 100n + 1n : had;
   return {
     ...fresh(now), gets: [],
     coins: [[config.lumens, save ? { least: now.lumens - n, most_out: n } : { least: now.lumens + n * 99n / 100n, most_out: 0n }]],
     lines: [{ app: config.blendPool, id: COLLATERAL, debt: false, amount: save ? had + shares * 99n / 100n : had - gone, by: save ? 0n : gone }],
+  };
+}
+
+/** What is owed grows every moment. To close the loan, VOW sends a thousandth and up to a cent more, and Blend gives the rest back. */
+export const toClose = (owed: bigint) => ((owed * 1001n / 1000n) / 100_000n + 1n) * 100_000n;
+/** Borrowing, paying back a part, or closing: then nothing at all may be left of the loan. */
+export async function loanEnding(what: "borrow" | "repay" | "close", n: bigint, now: Money): Promise<Ending> {
+  if (!now.blend) throw new Error("Blend could not be read. Nothing was sent. Try again in a moment.");
+  const [{ owe }, had] = [await blendRates(), now.blend.loan];
+  const [more, less] = [up(n * RATE, owe), ((n * RATE) / owe) * 999n / 1000n];
+  const debt = what === "borrow" ? { amount: had + more, by: more } : { amount: what === "close" ? 0n : had - less, by: 0n };
+  return {
+    ...fresh(now), gets: [],
+    coins: [[config.lumens, what === "borrow" ? { least: now.lumens + n, most_out: 0n } : { least: now.lumens - n, most_out: n }]],
+    lines: [{ app: config.blendPool, id: LOAN, debt: true, ...debt }],
   };
 }
 
@@ -186,6 +212,8 @@ export interface Plan extends Shareable {
   tried?: string;
   /** The price check beside a swap is part of what is approved. */
   priced: boolean;
+  /** The ending says that a loan is gone completely. */
+  closes: boolean;
   /** If the practice run was refused at once: Stellar's own list of what happened in it. */
   events?: xdr.DiagnosticEvent[];
   /** The approved payment number and time limit. */
@@ -199,8 +227,11 @@ export interface Plan extends Shareable {
   finish?: (answer: Answer, partner: boolean, pass: string) => Promise<string>;
 }
 
+/** The ending says that nothing at all may be left of a loan. */
+const closing = (end: Ending) => end.lines.some((l) => l.debt && l.amount === 0n);
+
 /** Read from the call itself and the permissions that the practice run needed, never from the shop's own words. */
-function triedTo(steps: Step[], may: May[], end: Ending, wallet: string): string {
+function triedTo(steps: Step[], may: May[], end: Ending, wallet: string, owes: bigint): string {
   const own = steps.map((step) => ({ contract: step.to, fn_name: step.f, args: step.args.map((a) => toVal(a, wallet)) }));
   const calls = [...own, ...may.map((m) => m.values[0]!.context)].map(({ contract, fn_name, args }) => ({ contract, fn_name, args: args.map((a) => scValToNative(a) as unknown) }));
   const sum = (f: string, at: string) => calls.filter((c) => c.contract === at && c.fn_name === f && c.args[0] === wallet).reduce((n, c) => n + (c.args[2] as bigint), 0n);
@@ -212,6 +243,7 @@ function triedTo(steps: Step[], may: May[], end: Ending, wallet: string): string
     ...(taken <= most && stranger ? ["send your money to somebody else"] : []),
     ...(saved ? [`take ${amount(saved)} dollars out of your savings`] : []),
     ...(borrowed ? [`borrow ${amount(borrowed)} dollars in your name`] : []),
+    ...(owes && closing(end) ? ["leave a part of your loan open"] : []),
   ].join(" and ") || (steps.some(isSwap) ? "give you less than the ending promises" : "do something the ending does not allow");
 }
 
@@ -311,7 +343,7 @@ export async function plan(wallet: string, step: Step, end: Ending, { first, lik
     return sims.every((s) => rpc.Api.isSimulationSuccess(s)) ? sims.map((s) => ({ needs: permissions(s.result!.auth[0]!.rootInvocation.subInvocations), data: s.transactionData })) : undefined;
   };
   // In a shared wallet the first owner decides sooner, so that time is left for the second.
-  const fixed = { owners, priced, id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000) };
+  const fixed = { owners, priced, closes: closing(end), id: end.id, until: end.until, staleAt: performance.now() + (owners.length > 1 ? 100_000 : 200_000) };
 
   // 1. The sentence, from the contract and from our own writer.
   const strict = args(end, []);
@@ -365,7 +397,8 @@ export async function plan(wallet: string, step: Step, end: Ending, { first, lik
     }
     return sendCall(wallet, pass, "run", signedArgs, data, entry);
   };
-  return { sentence: ours, practice: same ? "same" : "different", reason: same ? undefined : reasonIn(real as rpc.Api.SimulateTransactionErrorResponse), tried: same ? undefined : triedTo(steps, may.flat(), end, wallet), ...fixed, payload, unsigned, finish, half: owners.length > 1 && !first ? half : undefined };
+  const no = same ? undefined : (real as rpc.Api.SimulateTransactionErrorResponse);
+  return { sentence: ours, practice: same ? "same" : "different", reason: no && reasonIn(no), tried: no && triedTo(steps, may.flat(), end, wallet, replay(no.events, wallet, false).owes), ...fixed, payload, unsigned, finish, half: owners.length > 1 && !first ? half : undefined };
 }
 
 /** The request may or may not have reached Stellar. */
@@ -505,6 +538,8 @@ export async function readRecords(wallet: string, coins: string[], tell: (done: 
   const topics = [[word("transfer"), me, "**"], [word("transfer"), "*", me, "**"], ...["mint", "burn", "clawback"].map((w) => [word(w), me, "**"])];
   const filters: rpc.Api.EventFilter[] = [];
   for (let i = 0; i < coins.length; i += 5) filters.push({ type: "contract", contractIds: coins.slice(i, i + 5), topics });
+  // Blend writes loans down by itself. The coins alone look the same as savings.
+  filters.push({ type: "contract", contractIds: [config.blendPool], topics: ["borrow", "repay"].map((w) => [word(w), "*", me]) });
   let oldest = 0;
   const { found, all } = await collect(async (from, end) => {
     const page = await again(() => server.getEvents(typeof from === "string" ? { filters, cursor: from, limit: PAGE } : { filters, startLedger: from, endLedger: end, limit: PAGE }));
@@ -513,8 +548,8 @@ export async function readRecords(wallet: string, coins: string[], tell: (done: 
       cursor: page.cursor, full: page.events.length === PAGE,
       events: page.events.map((e) => {
         const value = scValToNative(e.value);
-        // A coin that knows about sub-accounts puts the amount in a small table.
-        return { id: e.id, tx: e.txHash, at: Date.parse(e.ledgerClosedAt), coin: e.contractId!.contractId(), topics: e.topic.map((t) => String(scValToNative(t))), amount: BigInt(typeof value === "bigint" ? value : value.amount) };
+        // A coin that knows about sub-accounts puts the amount in a small table, and Blend in a list.
+        return { id: e.id, tx: e.txHash, at: Date.parse(e.ledgerClosedAt), coin: e.contractId!.contractId(), topics: e.topic.map((t) => String(scValToNative(t))), amount: BigInt(typeof value === "bigint" ? value : value.amount ?? value[0]) };
       }),
     };
   // The oldest ledgers are being forgotten while this reads.
@@ -524,7 +559,7 @@ export async function readRecords(wallet: string, coins: string[], tell: (done: 
   // Each balance was read at its own moment, so it is compared with the records up to that moment.
   const whole = all && coins.every((c, i) => addsUp(moves.filter((m) => ledgerOf(m.id) <= balances[i]!.ledger), new Map([[c, have.get(c)!]])));
   // An hour is far more than those 20 ledgers take.
-  return { moves, have, whole, since: oldest * 1000 + 3_600_000 };
+  return { moves, loans: loansOf(found), have, whole, since: oldest * 1000 + 3_600_000 };
 }
 export const knownIn = (book: Book): Known => ({ names: new Map([...book.people, ...book.apps]), coins: book.coins, savings: book.savings });
 

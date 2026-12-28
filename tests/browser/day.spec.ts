@@ -1,20 +1,11 @@
 // "Read my day", with real payments, and every total compared with another Stellar server.
 import { expect, type Page } from "@playwright/test";
-import { accessible, heading, horizon, newWallet, press, test } from "./helpers.ts";
+import { accessible, byKey, heading, horizon, newWallet, press, test } from "./helpers.ts";
 
 const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(" ");
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 const today = () => { const d = new Date(); return `Today, ${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 const short = (page: Page) => page.locator("p.sentence");
-
-/** By keyboard only: Tab until the button is reached, then Enter. */
-async function byKey(page: Page, name: string) {
-  const button = page.getByRole("button", { name, exact: true });
-  await button.waitFor();
-  for (let i = 0; i < 40 && !(await button.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
-  await expect(button).toBeFocused();
-  await page.keyboard.press("Enter");
-}
 
 async function approveIt(page: Page, end = "Paid") {
   await press(page, end === "Paid" ? "Approve this ending" : "Approve this ending anyway");
@@ -23,6 +14,7 @@ async function approveIt(page: Page, end = "Paid") {
   await heading(page, "Your wallet");
 }
 async function shop(page: Page, which: "honest" | "scam") {
+  await press(page, "Pay");
   await page.getByRole("link", { name: `Go to the ${which} shop` }).click();
   await press(page, "Pay with VOW");
   await page.getByLabel("What price did you agree to, in dollars?").fill("50");
@@ -38,7 +30,7 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
   });
   const last = () => page.evaluate(() => (window as unknown as { spoken: string[] }).spoken.at(-1) ?? "");
   await newWallet(page);
-  await press(page, "Put 200 dollars in savings");
+  await press(page, "Savings and loans", "Put 200 dollars in savings");
   await heading(page, "How this will end");
   await approveIt(page);
   await shop(page, "honest");
@@ -46,7 +38,7 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
   await shop(page, "scam");
   await heading(page, "Be careful");
   await approveIt(page, "Stopped");
-  await press(page, "Swap dollars for lumens");
+  await press(page, "Savings and loans", "Swap dollars for lumens");
   await page.getByLabel("How many dollars do you want to swap?").fill("20");
   await press(page, "Next: hear the ending");
   await heading(page, "How this will end");
@@ -118,7 +110,7 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
 
   // Only in my earphones: nothing about the day may be on the screen.
   await press(page, "Back to my wallet");
-  await press(page, "Only in my earphones");
+  await press(page, "People and apps", "Only in my earphones", "Back to my wallet");
   await press(page, "Read my day");
   await heading(page, "Your earphones");
   await press(page, "They are in. Read my day");
@@ -132,7 +124,7 @@ test("a day with a payment, savings, a swap and a scam adds up, and Horizon agre
 
 test("a hidden balance hides the day, and a record that is missing is said first", async ({ page }) => {
   await newWallet(page);
-  await press(page, "Hide my balance");
+  await press(page, "People and apps", "Hide my balance", "Back to my wallet");
   await press(page, "Read my day");
   await expect(page.locator("main")).toContainText("Your balance is hidden. Your day would show it, and your payments too.");
   await accessible(page);

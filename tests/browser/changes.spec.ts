@@ -52,7 +52,7 @@ test("a person gets a name after the wait, and is paid by name", async ({ page }
   await press(page, "Back");
   await expect(page.getByRole("button", { name: "Forget Ada" })).toBeVisible();
   await press(page, "Back to my wallet");
-  await press(page, "Pay a person");
+  await press(page, "Pay");
   await accessible(page);
   await page.getByLabel("Their Stellar address").fill(ADA);
   await page.getByLabel("How much, in dollars?").fill("5.5");
@@ -64,7 +64,7 @@ test("a person gets a name after the wait, and is paid by name", async ({ page }
 
 test("a lost phone: stopped by the old phone once, then recovered", async ({ page, browser }) => {
   await newWallet(page, QUICK);
-  await press(page, "Lost phone");
+  await press(page, "People and apps", "Lost phone");
   await expect(page.locator("main")).toContainText("Simulated: in this demo");
   await accessible(page);
   const link = await page.getByLabel("Your recovery link").inputValue();
@@ -102,7 +102,7 @@ test("a lost phone: stopped by the old phone once, then recovered", async ({ pag
   await heading(phone, "Done");
   await press(phone, "Back");
   await balance(phone, "You have 500 dollars. You have 0 dollars in Demo Savings.");
-  await press(phone, "Put 200 dollars in savings");
+  await press(phone, "Savings and loans", "Put 200 dollars in savings");
   await press(phone, "Approve this ending");
   await heading(phone, "Paid");
   await press(page, "Back");
@@ -116,7 +116,7 @@ test("a lost phone: stopped by the old phone once, then recovered", async ({ pag
   await expect(finder.getByRole("status")).toHaveText("This recovery link is not right.");
   await page.route(config.rpc, async (r) => { await new Promise((d) => setTimeout(d, 1500)); await r.continue(); });
   await page.reload();
-  await press(page, "Lost phone");
+  await press(page, "People and apps", "Lost phone");
   await heading(page, "Not your wallet's phone");
   await expect(page.getByLabel("Your recovery link")).toHaveCount(0);
   await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -124,7 +124,7 @@ test("a lost phone: stopped by the old phone once, then recovered", async ({ pag
 
 test("the recovery link leaves this phone once it is saved, and a strange link is not trusted", async ({ page, browser }) => {
   await newWallet(page, QUICK);
-  await press(page, "Lost phone");
+  await press(page, "People and apps", "Lost phone");
   const link = await page.getByLabel("Your recovery link").inputValue();
   await press(page, "I have saved it, remove it from this phone");
   await expect(page.getByLabel("Your recovery link")).toHaveCount(0);
@@ -176,7 +176,7 @@ test.describe("with a bad connection", () => {
 
 test("the real waits are days", async ({ page }) => {
   await newWallet(page);
-  await press(page, "Lost phone");
+  await press(page, "People and apps", "Lost phone");
   await expect(page.locator("main")).toContainText("can take over after 3 days");
   await press(page, "Back to my wallet");
   await press(page, "People and apps");

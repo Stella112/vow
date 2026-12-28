@@ -7,8 +7,11 @@ export interface Move { id: string; tx: string; at: number; coin: string; other:
 export interface Found { id: string; tx: string; at: number; coin: string; topics: string[]; amount: bigint }
 /** What the wallet contract knows: names, coins, and the apps where savings are watched. */
 export interface Known { names: Map<string, string>; coins: Map<string, number>; savings: Set<string> }
+/** What Blend wrote down about a loan. More than 0 was borrowed, less than 0 was paid back. */
+export interface Loan { tx: string; app: string; coin: string; amount: bigint }
 export interface Records {
   moves: Move[];
+  loans: Loan[];
   have: Map<string, bigint>;
   /** Everything was read, and for each coin: nothing, plus what came in, minus what went out, is what the wallet has now. */
   whole: boolean;
@@ -70,7 +73,10 @@ export function movesOf(found: Found[], wallet: string): Move[] {
   }).sort((x, y) => (x.id < y.id ? -1 : 1));
 }
 
-const sum = (moves: Move[], coin: string) => moves.reduce((n, m) => (m.coin === coin ? n + m.amount : n), 0n);
+export const loansOf = (found: Found[]): Loan[] => found.flatMap(({ tx, coin: app, topics: [what, coin], amount }) =>
+  (what === "borrow" ? [{ tx, app, coin: coin!, amount }] : what === "repay" ? [{ tx, app, coin: coin!, amount: -amount }] : []));
+
+const sum = (moves: { coin: string; amount: bigint }[], coin: string) => moves.reduce((n, m) => (m.coin === coin ? n + m.amount : n), 0n);
 export const addsUp = (moves: Move[], have: Map<string, bigint>) => [...have].every(([coin, n]) => sum(moves, coin) === n);
 
 // ----- days, on this phone's clock -----
@@ -119,8 +125,8 @@ export function tellDay(day: number, now: number, records: Records, known: Known
     const cent = 10n ** BigInt(Math.max(decimals - 2, 0));
     return `${n % cent ? "about " : ""}${amount(n % cent && n > cent ? n - (n % cent) : n, decimals)} ${name(coin)}`;
   };
-  const total: Record<"paid" | "got" | "gave" | "swapped" | "saved" | "taken", Map<string, bigint>> =
-    { paid: new Map(), got: new Map(), gave: new Map(), swapped: new Map(), saved: new Map(), taken: new Map() };
+  const total: Record<"paid" | "got" | "gave" | "swapped" | "saved" | "taken" | "borrowed" | "repaid", Map<string, bigint>> =
+    { paid: new Map(), got: new Map(), gave: new Map(), swapped: new Map(), saved: new Map(), taken: new Map(), borrowed: new Map(), repaid: new Map() };
   const add = (to: keyof typeof total, coin: string, n: bigint) => {
     total[to].set(coin, (total[to].get(coin) ?? 0n) + n);
     return say(coin, n);
@@ -140,12 +146,17 @@ export function tellDay(day: number, now: number, records: Records, known: Known
       const key = `${coin} ${other}`;
       net.set(key, { coin, other, n: (net.get(key)?.n ?? 0n) + n });
     }
-    const flows = [...net.values()].filter(({ n }) => n !== 0n);
-    for (const { coin, other, n } of flows.filter((f) => known.savings.has(f.other))) {
+    for (const { coin, other, n: moved } of [...net.values()].filter((f) => known.savings.has(f.other))) {
+      const loans = records.loans.filter((l) => l.tx === tx && l.app === other);
+      const [borrowed, repaid] = [sum(loans.filter((l) => l.amount > 0n), coin), -sum(loans.filter((l) => l.amount < 0n), coin)];
+      if (borrowed) put(`you borrowed ${add("borrowed", coin, borrowed)} from ${name(other)}`);
+      if (repaid) put(`you paid back ${add("repaid", coin, repaid)} to ${name(other)}`);
+      const n = moved - borrowed + repaid;
+      if (n === 0n) continue;
       if (n < 0n) put(`you put ${add("saved", coin, -n)} in ${name(other)}`);
       else put(`you took ${add("taken", coin, n)} out of ${name(other)}`);
     }
-    const rest = flows.filter((f) => !known.savings.has(f.other));
+    const rest = [...net.values()].filter((f) => f.n !== 0n && !known.savings.has(f.other));
     const [out, back] = [rest.filter((f) => f.n < 0n), rest.filter((f) => f.n > 0n)];
     if (out.length && back.length && out.every((o) => back.every((b) => b.coin !== o.coin))) {
       count.swaps++;
@@ -175,6 +186,8 @@ export function tellDay(day: number, now: number, records: Records, known: Known
   if (count.swaps) short.push(`You swapped ${count.swaps > 1 ? `${times(count.swaps)}: ` : ""}${all("gave")} for ${all("swapped")}.`);
   if (total.saved.size) short.push(`You put ${all("saved")} in savings.`);
   if (total.taken.size) short.push(`You took ${all("taken")} out of savings.`);
+  if (total.borrowed.size) short.push(`You borrowed ${all("borrowed")}.`);
+  if (total.repaid.size) short.push(`You paid back ${all("repaid")} of a loan.`);
   if (stopped.length) short.push(`${stopped.length} payment${stopped.length === 1 ? " was" : "s were"} stopped on this phone, and you lost nothing.`);
   if (day === midnight(now)) short.push(left);
   else if (records.whole) {
@@ -188,6 +201,7 @@ export function tellDay(day: number, now: number, records: Records, known: Known
 /** How much savings in one app have grown, from real records. Null if the records are not whole. */
 export function growth(records: Records, app: string, coin: string, worth: bigint): bigint | null {
   if (!records.whole) return null;
-  const putIn = -sum(records.moves.filter((m) => m.other === app), coin);
+  const loans = records.loans.filter((l) => l.app === app);
+  const putIn = sum(loans, coin) - sum(records.moves.filter((m) => m.other === app), coin);
   return worth - putIn;
 }

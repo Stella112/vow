@@ -42,7 +42,7 @@ async function share(page: Page, browser: Browser, at: string) {
 }
 
 async function askToPay(page: Page, dollars: string) {
-  await press(page, "Pay a person");
+  await press(page, "Pay");
   await page.getByLabel("Their Stellar address").fill(config.thief);
   await page.getByLabel("How much, in dollars?").fill(dollars);
   await press(page, "Next: hear the ending");
@@ -196,7 +196,7 @@ test("two owners: both add a name, one cancels it, and a lost phone replaces onl
 
   // Bola loses the phone. Their own recovery link brings the wallet to a new one.
   await press(bola, "Back to my wallet");
-  await press(bola, "Lost phone");
+  await press(bola, "People and apps", "Lost phone");
   const recovery = await bola.getByLabel("Your recovery link").inputValue();
   const phone = await device(browser, QUICK);
   await open(phone, recovery);

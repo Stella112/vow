@@ -18,6 +18,8 @@ export interface Replay {
   stolen: bigint;
   /** Lumens that the wallet got in this payment. */
   bought: bigint;
+  /** What the wallet still owed after the steps, in the units of the app. */
+  owes: bigint;
   /** The error of the wallet contract, or of the price check beside it. */
   refused?: number;
 }
@@ -112,9 +114,10 @@ export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, 
     } else if (kind === "error") refused ??= refusal(topics[1], idOf(event.contractId?.toBytes()) === places.fairPrice);
   }
 
+  const owes = [...is].reduce((n, [key, now]) => (key.startsWith("debt ") ? n + now : n), 0n);
   if (ok) {
     if (moments.length && !end) say("failed", "Nobody compared this with what was promised. Stellar kept it all.");
-    return { moments, stolen, bought };
+    return { moments, stolen, bought, owes };
   }
   if (refused) {
     if (refused === 707) say("failed", "The code of an app is not the code that the wallet met.", "the VOW wallet: run");
@@ -126,7 +129,7 @@ export function replay(events: xdr.DiagnosticEvent[], who: string, ok: boolean, 
     say("failed", `${refused > 800 ? "The price check" : "The wallet contract"} refused, with error ${refused}. The rule: ${RULES[refused] ?? "see the README"}.`, refused > 800 ? "Fair Price: check" : "the VOW wallet: run");
   }
   if (moments.length) say("undone", acted ? "Stellar undid every step. All the money is back where it was." : "No step was made. No money moved.");
-  return { moments, stolen: 0n, bought: 0n, refused };
+  return { moments, stolen: 0n, bought: 0n, owes, refused };
 }
 
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
@@ -170,7 +173,8 @@ function compare(end: End, was: Seen, is: Seen, name: (a: string) => string): st
       out.push(line ? `The savings in ${name(at)} had to end at ${counted(line.amount, name(at))} or more, and ended at ${counted(now, name(at))}.`
         : `The savings were not allowed to fall, and they fell from ${counted(had, name(at))} to ${counted(now, name(at))}.`);
     } else if (kind === "debt" && (now > (line?.amount ?? had) || now - had > (line?.by ?? 0n))) {
-      out.push(`The debts were not allowed to rise${line ? " so far" : ""}, and they rose from ${counted(had, name(at))} to ${counted(now, name(at))}.`);
+      out.push(now <= had && line ? `The debt in ${name(at)} had to end at ${counted(line.amount, name(at))}${line.amount ? " or less" : ""}, and ${counted(now, name(at))} were left.`
+        : `The debts were not allowed to rise${line ? " so far" : ""}, and they rose from ${counted(had, name(at))} to ${counted(now, name(at))}.`);
     } else if (kind === "payee") {
       const due = end.gets.filter((g) => g.coin === at && g.who === id).reduce((n, g) => n + g.amount, 0n);
       if (now - had < due) out.push(`${capital(name(id))} had to get ${amount(due)} ${name(at)}, and got ${amount(now - had)}.`);
@@ -180,7 +184,7 @@ function compare(end: End, was: Seen, is: Seen, name: (a: string) => string): st
 }
 
 /** With more than two decimals it is hard to listen to. */
-const say2 = (n: bigint) => (n % 100_000n ? `about ${about(n)}` : amount(n));
+const say2 = (n: bigint) => (n % 100_000n && n > 100_000n ? `about ${about(n)}` : amount(n));
 
 /** The number of an error that the wallet contract itself gave, or the price check. */
 function refusal(error: xdr.ScVal | undefined, priced: boolean): number | undefined {

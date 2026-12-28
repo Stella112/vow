@@ -3,11 +3,11 @@ import {
   type Half, type Money, type Outcome, type Plan, type Step,
 } from "./chain.ts";
 import { answerPartner, askPartner, askedOfMe, chosenPartner, joinSomebody, joinWallet, partnerLink, shareWith } from "./team.ts";
-import { changeTogether, lostPhone, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
+import { changeTogether, newKey, peopleAndApps, recoverHere, warnOfRecovery } from "./changes.ts";
 import { askForThem, chosenHelper, helpSomebody, helping, newPhone, trustThem } from "./helper.ts";
 import { isSwap } from "./fair.ts";
 import { myDay } from "./dayscreen.ts";
-import { balanceText, blendScreen, swapScreen } from "./more.ts";
+import { balanceText, closeLoan, savingsScreen } from "./more.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import type { Answer } from "../../../shared/approval.ts";
 import { robThem, twoWallets, type Back } from "./robbery.ts";
@@ -81,37 +81,22 @@ async function home(me: Saved) {
   let text = "";
   const paint = () => {
     words.textContent = text === "" ? "Reading your balance." : earOnly() ? "Your balance is only for your earphones." : hidden() ? "Your balance is hidden." : text;
-    hide.textContent = hidden() ? "Show my balance" : "Hide my balance";
-    if (earOnly()) ears.remove();
-    else hide.after(ears);
   };
-  const ears = button("Only in my earphones", () => { keep("hide", "ear"); hush(); paint();
-    // This button is gone now, and a screen reader must not lose its place.
-    document.querySelector<HTMLElement>("h1")!.focus();
-    announce(words.textContent!);
-  });
   const hear = () => {
     if (!earOnly()) return hidden() ? announce("Your balance is hidden. Show it first.") : talk(text || "Still reading your balance.");
     const ask = "Are your earphones in? VOW cannot check that. Everybody near you can hear the balance if they are not.";
     show("Your earphones", el("p", {}, ask), button("They are in. Say my balance", () => talk(text || "Still reading your balance. Press again.", true), true), button("Back to my wallet", () => void home(me)));
     announce(ask);
   };
-  const more = el("div");
-  const hide = button("Hide my balance", () => { keep("hide", hidden() ? "no" : "yes"); hush(); paint(); announce(words.textContent!); });
   const [alarm, asked, team] = [el("div"), el("div"), el("div")];
   const here = show("Your wallet", alarm, asked, words,
     button("Hear my balance", hear, true),
-    button("Read my day", () => void myDay(me, () => void home(me)), true),
-    hide, ears,
-    button("Pay a person", () => payPerson(me)),
+    el("h2", {}, "What do you want to do?"),
+    button("Pay", () => pay(me)),
+    button("Read my day", () => void myDay(me, () => void home(me))),
+    button("Savings and loans", () => void savingsScreen(me, ready, () => void saving(me), () => void home(me))),
     button("People and apps", () => void peopleAndApps(me, back)),
-    button("Lost phone", () => void lostPhone(me, back)),
     team,
-    el("h2", {}, "Try it"),
-    el("a", { className: "button", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
-    el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
-    button("Put 200 dollars in savings", () => void saving(me)),
-    more,
   );
   paint();
   try {
@@ -126,9 +111,6 @@ async function home(me: Saved) {
     }
     text = balanceText(m);
     paint();
-    const knows = (at: string) => book.apps.some(([a]) => a === at);
-    more.append(...([config.lumens, config.swap, config.fairPrice].every(knows) ? [button("Swap dollars for lumens", () => swapScreen(me, ready, () => cancelled(me)))] : []),
-      ...(knows(config.lumens) && knows(config.blendPool) ? [button("Save in Blend", () => void blendScreen(me, ready, () => void home(me)))] : []));
     const warning = warnOfRecovery(me, book, back);
     if (warning) alarm.append(warning.box);
     announce(`${warning ? `${warning.text} ` : ""}${words.textContent}`);
@@ -173,7 +155,7 @@ function oldWallet() {
 
 const back = (me: Saved | null) => (me ? void home(me) : start());
 
-function payPerson(me: Saved) {
+function pay(me: Saved) {
   const to = el("input", { type: "text", id: "to", autocomplete: "off", spellcheck: false });
   const price = el("input", { type: "text", id: "price", inputMode: "decimal", autocomplete: "off" });
   const next = () => {
@@ -187,11 +169,14 @@ function payPerson(me: Saved) {
     const step = payPersonStep(who, n!);
     void ready(me, step, (m) => paymentEnding(step, n!, m), short(n!));
   };
-  show("Pay a person", el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
+  show("Pay", el("h2", {}, "A person"), el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
     el("label", { htmlFor: "to" }, "Their Stellar address"), to,
     el("label", { htmlFor: "price" }, "How much, in dollars?"), price,
     el("button", { type: "submit", className: "main" }, "Next: hear the ending")),
-  button("Cancel", () => cancelled(me)));
+  el("h2", {}, "A demo shop"),
+  el("a", { className: "button", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
+  el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
+  button("Back to my wallet", () => void home(me)));
 }
 
 async function saving(me: Saved) {
@@ -229,14 +214,14 @@ function cancelled(me: Saved) {
 
 const short = (n: bigint) => (m: Money) => (m.inHand < n ? "dollars" : null);
 
-async function ready(me: Saved, step: Step, ending: (m: Money) => Ending | Promise<Ending>, missing: (m: Money) => string | null) {
+async function ready(me: Saved, step: Step | ((m: Money) => Step), ending: (m: Money) => Ending | Promise<Ending>, missing: (m: Money) => string | null) {
   const here = show("Checking the payment", el("p", {}, "A practice run is being made. No money moves."), button("Cancel", () => cancelled(me)));
   let p: Plan;
   try {
     const m = await money(me.wallet);
     const less = missing(m);
     if (less) throw new Error(`You do not have enough ${less}.${hidden() || less !== "dollars" ? "" : ` You have ${amount(m.inHand)} dollars.`}`);
-    p = await plan(me.wallet, step, await ending(m));
+    p = await plan(me.wallet, typeof step === "function" ? step(m) : step, await ending(m));
   } catch (error) {
     if (here()) problem(me, why(error));
     return;
@@ -255,7 +240,8 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
   const warning = `Warning. In a practice run, this payment tried to ${p.tried}. If you approve, your wallet checks the real ending. If it is not the ending below, all of it is undone.`;
   // These are the page's words, so they stay apart from the wallet contract's sentence.
   const checked = p.priced && p.practice === "same" ? "Price checked against two sources." : "";
-  const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : `${p.sentence} ${checked}`.trim();
+  const closes = p.closes && p.practice === "same" ? "This closes your loan." : "";
+  const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : `${closes} ${p.sentence} ${checked}`.trim();
   const yes = button(p.practice === "different" ? "Approve this ending anyway" : "Approve this ending", async () => {
     hush();
     if (performance.now() > p.staleAt) {
@@ -285,15 +271,20 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
   }, true);
   const stay = show(p.practice === "different" ? "Be careful" : "How this will end",
     ...(p.practice === "different" ? [el("p", { className: "alarm" }, warning), el("h2", {}, "The ending you would approve")] : []),
+    ...(closes ? [el("p", {}, `${closes} That is the page's summary. Your wallet contract says:`)] : []),
     el("p", { className: "sentence", id: "sentence" }, p.sentence),
     ...(checked ? [el("p", {}, `${checked} They are Reflector and Chainlink.`)] : []),
     button("Hear the ending", () => talk(all)),
+    ...(p.practice === "different" ? rightAmount(me, p) : []),
     yes,
     button("Cancel", no),
     button("Repeat", () => talk(all)),
   );
   announce(all);
 }
+
+/** A loan that did not close is mostly a loan that grew. */
+const rightAmount = (me: Saved, p: Plan) => (p.closes ? [button("Close my loan with the right amount", () => closeLoan(me, ready), true)] : []);
 
 /** What is really happening, one line at a time. */
 function waiting() {
@@ -341,7 +332,7 @@ function ending(me: Saved, end: Outcome, title: string, short: string, rest: str
 function refusedEarly(me: Saved, p: Plan) {
   rememberStop(me.wallet, REASONS[p.reason ?? 0] ?? "The practice run did not work.");
   ending(me, "stopped", "Stopped", "Your money is safe.", `${REASONS[p.reason ?? 0] ?? "The practice run did not work."} Your wallet refused it in a practice run, so nothing was sent and there is no Stellar record.`,
-    seeHow(me.wallet, { events: p.events, reason: p.reason }));
+    ...rightAmount(me, p), seeHow(me.wallet, { events: p.events, reason: p.reason }));
 }
 
 const ENDS: Record<Outcome, [title: string, short: string]> = {
@@ -361,6 +352,7 @@ async function result(me: Saved, p: Plan, end: Outcome, hash?: string) {
   const why = end !== "stopped" ? [] : [tried ? `${tried} That is not what you approved, so all of it was undone.` : "All of it was undone."];
   ending(me, end, title, short, [...why, ...(m ? [balanceText(m)] : [])].join(" "),
     ...(end === "unknown" ? [button("Check again", () => void lookAgain(me, p, hash), true)] : []),
+    ...(end === "stopped" ? rightAmount(me, p) : []),
     ...(end === "stopped" && hash ? [seeHow(me.wallet, { hash, reason: p.reason })] : []),
     ...(hash ? [el("a", { className: "plain", href: config.explorer + hash, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []));
 }

@@ -22,7 +22,7 @@ async function listen(page: Page) {
 
 test("dollars are swapped for lumens, saved in the real Blend test pool, and taken out again", async ({ page }) => {
   await newWallet(page);
-  await press(page, "Swap dollars for lumens");
+  await press(page, "Savings and loans", "Swap dollars for lumens");
   await accessible(page);
   await page.getByLabel("How many dollars do you want to swap?").fill("10");
   await press(page, "Next: hear the ending");
@@ -40,7 +40,7 @@ test("dollars are swapped for lumens, saved in the real Blend test pool, and tak
   expect(got).toBeLessThan(least * 1.02);
   expect(got).toBeGreaterThan(60);
 
-  await press(page, "Save in Blend");
+  await press(page, "Savings and loans");
   await expect(page.locator("main")).toContainText("Blend is a lending app that VOW did not make.");
   await accessible(page);
   await press(page, "Save lumens in Blend");
@@ -52,7 +52,7 @@ test("dollars are swapped for lumens, saved in the real Blend test pool, and tak
   await balance(page, /^You have 490 dollars\. You have 0 dollars in Demo Savings\. You have (about )?[\d.]+ lumens\. You have about (59\.99|60) lumens in Blend\.$/);
   expect(await lumens(page)).toBeCloseTo(got - 60, 1);
 
-  await press(page, "Save in Blend");
+  await press(page, "Savings and loans");
   await press(page, "Take lumens out of Blend");
   await page.getByLabel("How many lumens do you want to take out?").fill("20");
   await press(page, "Next: hear the ending");
@@ -60,7 +60,7 @@ test("dollars are swapped for lumens, saved in the real Blend test pool, and tak
   await approveIt(page);
   await balance(page, /lumens\. You have about (39\.99|40) lumens in Blend\.$/);
   expect(await lumens(page)).toBeCloseTo(got - 40, 1);
-  await press(page, "Swap dollars for lumens");
+  await press(page, "Savings and loans", "Swap dollars for lumens");
   await page.getByLabel("How many dollars do you want to swap?").fill("491");
   await press(page, "Next: hear the ending");
   await expect(page.locator("main")).toContainText("You do not have enough dollars. You have 490 dollars.");
@@ -69,7 +69,7 @@ test("dollars are swapped for lumens, saved in the real Blend test pool, and tak
 test("a balance only for earphones is never shown or said by itself", async ({ page }) => {
   const spoken = await listen(page);
   await newWallet(page);
-  await press(page, "Only in my earphones");
+  await press(page, "People and apps", "Only in my earphones", "Back to my wallet");
   await balance(page, "Your balance is only for your earphones.");
   await accessible(page);
   await press(page, "Hear my balance");
@@ -107,8 +107,8 @@ test("read everything to me: the first press only says the button", async ({ pag
   await expect.poll(last).toContain("You have 500 dollars.");
   await accessible(page);
 
-  await press(page, "Put 200 dollars in savings");
-  await press(page, "Put 200 dollars in savings");
+  await press(page, "Savings and loans", "Put 200 dollars in savings");
+  await press(page, "Savings and loans", "Put 200 dollars in savings");
   await heading(page, "How this will end");
   await expect.poll(last).toContain("You pay at most 200 dollars and keep at least 300.");
   // Hearing two different buttons approves nothing.
@@ -171,7 +171,7 @@ test("a lost phone comes back through a trusted person's own device, not our ser
   await press(page, "Yes, they help me");
   await press(page, "Create my wallet");
   await heading(page, "Your wallet");
-  await press(page, "Lost phone");
+  await press(page, "People and apps", "Lost phone");
   await expect(page.locator("main")).toContainText("You chose somebody to help you.");
   await expect(page.locator("main")).not.toContainText("Simulated");
   await accessible(page);

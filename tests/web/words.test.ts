@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amount, parseAmount, sentence } from "../../web/wallet/src/words.ts";
+import { amount, owing, parseAmount, sentence } from "../../web/wallet/src/words.ts";
 
 test("amounts are exact, from 0 to the largest i128", () => {
   const largest = 2n ** 127n - 1n;
   const cases: [bigint, string][] = [[0n, "0"], [1n, "0.0000001"], [500_000_000n, "50"], [500_000_001n, "50.0000001"], [5_000_000n, "0.5"], [largest, "17014118346046923173168730371588.4105727"]];
   for (const [n, text] of cases) assert.equal(amount(n), text);
   assert.equal(amount(1234n, 2), "12.34");
+});
+
+test("a debt is never said smaller than it is", () => {
+  assert.deepEqual([3484n, 100_000n, 1000002787n, 200_000_000n].map(owing), ["0.0003484", "0.01", "100.01", "20"]);
 });
 
 test("typed amounts: plain numbers only", () => {

@@ -57,6 +57,9 @@ test("every kind of real refusal names what happened and the rule", () => {
   assert.deepEqual(failed["704 checkout4"], ["VOW compared the ending. The debts were not allowed to rise, and they rose from 0 to 100.", ending]);
   assert.deepEqual(failed["719 checkout1"], ["VOW compared the ending. At most 50 dollars were allowed to leave, and 150 left.", no(719, "no more may leave than was approved")]);
   assert.deepEqual(failed["707 checkout"], ["The code of an app is not the code that the wallet met.", no(707, "an app may not change its code")]);
+  // Paid back exactly what was borrowed: the interest of a minute was still owed.
+  assert.deepEqual(failed["704 loan"], ["VOW compared the ending. The debt in Blend had to end at 0 units, and 0.0000341 units were left.", ending]);
+  assert.equal(replay(read(refused["704 loan"].events), refused["704 loan"].who, false, places).owes, 341n);
   for (const other of ["704 swap", "704 blend"]) {
     assert.match(failed[other]![0]!, /^VOW compared the ending\. ./);
     assert.equal(failed[other]!.at(-1), ending);
@@ -81,7 +84,7 @@ test("a swap at a terrible price: bought, compared with the market, and undone",
   const side = { before: had, after: had, ok: false, hash: "", rate: 90n * D, story: replay(read(r.events), r.who, false, places) };
   assert.deepEqual(verdict(side, PRICE), { good: true, text: "Safe. The price check stopped it." });
   // An ordinary wallet that got a tenth of the lumens.
-  const paid = { ...side, ok: true, after: { ...had, inHand: 450n * D }, rate: 10n * D, story: { moments: [], stolen: 0n, bought: 50n * D } };
+  const paid = { ...side, ok: true, after: { ...had, inHand: 450n * D }, rate: 10n * D, story: { moments: [], stolen: 0n, bought: 50n * D, owes: 0n } };
   assert.deepEqual([lost(paid, PRICE), verdict(paid, PRICE).text], [45n * D, "Robbed. It paid 50 dollars for lumens worth about 5."]);
 });
 
@@ -91,7 +94,7 @@ test("be the thief: the verdict comes from the money, and a broken ending is nev
   const paid = { ...had, inHand: 450n * D };
   assert.equal(say({ ok: true, after: paid }, 0).text, "You hid nothing, so the payment went through. 50 dollars left the wallet, as approved.");
   assert.equal(say({ ok: true, after: paid }).text, "Your steps kept the promise, so the payment went through. 50 dollars left the wallet, as approved.");
-  assert.equal(say({ story: { moments: [], stolen: 0n, bought: 0n } }).title, "Your attack failed by itself");
+  assert.equal(say({ story: { moments: [], stolen: 0n, bought: 0n, owes: 0n } }).title, "Your attack failed by itself");
   const broken = [{ ok: true, after: { ...paid, inHand: paid.inHand - 1n } }, { ok: true, after: { ...paid, saved: had.saved - 1n } }, { ok: true, after: { ...paid, owed: 1n } }];
   for (const more of broken) assert.deepEqual([say(more).good, say(more).title], [false, "Your attack worked"]);
   // Stellar undoes everything in a failed payment. If the money changed all the same, another payment did it, and the page blames nobody.

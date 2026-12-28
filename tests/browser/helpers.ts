@@ -24,8 +24,20 @@ export const test = base.extend<{ page: Page; networkFaults: boolean }>({
   },
 });
 
-export const heading = (page: Page, text: string) => expect(page.getByRole("heading", { level: 1, name: text, exact: true })).toBeVisible();
-export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+export const heading = (page: Page, text: string | RegExp) => expect(page.getByRole("heading", { level: 1, name: text, exact: true })).toBeVisible();
+/** Presses one button after the other, for example a place on the home screen and then something in it. */
+export async function press(page: Page, ...names: string[]) {
+  for (const name of names) await page.getByRole("button", { name, exact: true }).click();
+}
+
+/** By keyboard only: Tab until the button is reached, then Enter. */
+export async function byKey(page: Page, name: string) {
+  const button = page.getByRole("button", { name, exact: true });
+  await button.waitFor();
+  for (let i = 0; i < 40 && !(await button.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+}
 
 export async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

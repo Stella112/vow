@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import { accessible, balance, heading, horizon, newWallet, press, test } from "./helpers.ts";
 
 async function deposit(page: Page) {
-  await press(page, "Put 200 dollars in savings");
+  await press(page, "Savings and loans", "Put 200 dollars in savings");
   await heading(page, "How this will end");
   await expect(page.locator("#sentence")).toHaveText("You pay at most 200 dollars and keep at least 300. Your savings number 0 in Demo Savings end at 200 units or more, and fall by at most 0 units. Nothing else changes.");
   await press(page, "Approve this ending");
@@ -13,6 +13,7 @@ async function deposit(page: Page) {
 }
 
 async function askFrom(page: Page, trick?: string, price = "50") {
+  await press(page, "Pay");
   await page.getByRole("link", { name: trick ? "Go to the scam shop" : "Go to the honest shop" }).click();
   if (trick) await page.getByLabel(trick).check();
   await press(page, "Pay with VOW");
@@ -32,10 +33,11 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
   await accessible(page);
   await newWallet(page);
   await accessible(page);
-  await press(page, "Hide my balance");
+  await press(page, "People and apps", "Hide my balance", "Back to my wallet");
   await balance(page, "Your balance is hidden.");
-  await press(page, "Show my balance");
+  await press(page, "People and apps", "Show my balance", "Back to my wallet");
 
+  await press(page, "Pay");
   await page.getByRole("link", { name: "Go to the honest shop" }).click();
   const shop = await new AxeBuilder({ page }).analyze();
   expect(shop.violations.map((v) => v.id)).toEqual([]);
@@ -136,6 +138,7 @@ test("scams the wallet never allows, and saying no", async ({ page }) => {
     await press(page, "Back to my wallet");
   }
   // The eighth scam: a real swap, for a tenth of what the dollars are worth.
+  await press(page, "Pay");
   await page.getByRole("link", { name: "Go to the scam shop" }).click();
   await page.getByLabel("Swap your dollars at a terrible price").check();
   await press(page, "Pay with VOW");

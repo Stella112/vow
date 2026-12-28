@@ -8,7 +8,7 @@ import { askThem, helpSomebody, tellHelper } from "./helper.ts";
 import { soundsLike } from "./names.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import { hush } from "./speech.ts";
-import { announce, button, el, keep, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { announce, button, earOnly, el, hidden, keep, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import type { Change } from "./words.ts";
 
 type Back = (me: Saved | null) => void;
@@ -150,8 +150,29 @@ export async function peopleAndApps(me: Saved, back: Back) {
     el("h2", {}, "Apps and coins"),
     list(book.apps, "Remove", "RemoveApp", "Your wallet knows no apps."),
     ...more.map((app) => button(`Add ${app.name}`, change(`Add ${app.name}`, { tag: "AddApp", values: [app] }))),
+    el("h2", {}, "This phone"),
+    button("Lost phone", () => void lostPhone(me, back)),
+    ...privacy(),
     button("Back to my wallet", () => back(me)));
   announce(`${book.people.length} people, ${book.apps.length} apps and coins, ${book.waiting.length} waiting.`);
+}
+
+/** Who may see or hear the balance. */
+function privacy() {
+  const words = () => (hidden() ? "Show my balance" : "Hide my balance");
+  const set = (to: string, text: string) => {
+    keep("hide", to);
+    hush();
+    hide.textContent = words();
+    if (earOnly()) ears.remove();
+    else hide.after(ears);
+    // The pressed button can be gone now, and a screen reader must not lose its place.
+    hide.focus();
+    announce(text);
+  };
+  const hide = button(words(), () => (hidden() ? set("no", "Your balance is shown again.") : set("yes", "Your balance is hidden.")));
+  const ears = button("Only in my earphones", () => set("ear", "Your balance is only for your earphones."));
+  return earOnly() ? [hide] : [hide, ears];
 }
 
 function addPerson(change: (title: string, c: Change) => () => void, again: () => void) {

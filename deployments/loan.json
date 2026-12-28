@@ -1,0 +1,161 @@
+{
+  "network": "Stellar testnet",
+  "when": "2026-12-28T20:39:09.329Z",
+  "passkey": "SIMULATED by a software key",
+  "contracts": {
+    "wallet": "CAGRZA5JLQZMWHOZIM5UHRPVAGAJFFQEEJ6ZZEAXTYG64Z2T5TSBYR5T",
+    "blend_reader": "CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF",
+    "blend_pool": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+    "lumens": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+  },
+  "results": [
+    {
+      "name": "Honest: save 150 lumens in Blend",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 150 lumens and keep at least 50. Your savings number 1000 in Blend end at 41.3169769 units or more, and fall by at most 0 units. Nothing else changes.",
+      "before": {
+        "inHand": "2000000000",
+        "savedShares": "0",
+        "debtShares": "0",
+        "owed": "0",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "500000000",
+        "savedShares": "417342839",
+        "debtShares": "0",
+        "owed": "0",
+        "thiefHas": "99989413736"
+      },
+      "cost": {
+        "work": 13203108,
+        "readBytes": 0,
+        "writeBytes": 1300,
+        "transactionBytes": 4468,
+        "feePaidStroops": "730264"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/2e9d85e8f2c55cdba8b4aff5300cccace9ff02131d74da38b2420a1b1ebdee7e"
+    },
+    {
+      "name": "Honest: borrow 100 lumens",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 0 lumens and keep at least 150. Your debt number 0 in Blend ends at 19.5495072 units or less, and rises by at most 19.5495072 units. Nothing else changes.",
+      "before": {
+        "inHand": "500000000",
+        "savedShares": "417342839",
+        "debtShares": "0",
+        "owed": "0",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "1500000000",
+        "savedShares": "417342839",
+        "debtShares": "195494868",
+        "owed": "1000000353",
+        "thiefHas": "99989413736"
+      },
+      "cost": {
+        "work": 14577880,
+        "readBytes": 0,
+        "writeBytes": 1328,
+        "transactionBytes": 4108,
+        "feePaidStroops": "119967"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/eb8ec92a7073d9c57cb6a4ab9c349119fc46f7ff4ec61a36a2dbcee8ba416e1c"
+    },
+    {
+      "name": "Pay back 100, approved as \"the loan ends at 0\"",
+      "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
+      "sentence": "You pay at most 100 lumens and keep at least 50. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
+      "before": {
+        "inHand": "1500000000",
+        "savedShares": "417342839",
+        "debtShares": "195494868",
+        "owed": "1000000700",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "1500000000",
+        "savedShares": "417342839",
+        "debtShares": "195494868",
+        "owed": "1000002439",
+        "thiefHas": "99989413736"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/fe6498d09b03cb50c76b3920519722eaeb765920a88174cddce60e195a3b141f"
+    },
+    {
+      "name": "Pay back 100, approved only as a spending limit",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 100 lumens and keep at least 50. Nothing else changes.",
+      "before": {
+        "inHand": "1500000000",
+        "savedShares": "417342839",
+        "debtShares": "195494868",
+        "owed": "1000002787",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "500000000",
+        "savedShares": "417342839",
+        "debtShares": "681",
+        "owed": "3484",
+        "thiefHas": "99989413736"
+      },
+      "cost": {
+        "work": 13175609,
+        "readBytes": 0,
+        "writeBytes": 1328,
+        "transactionBytes": 4124,
+        "feePaidStroops": "44814"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/97c04814e2b511580d46305713bfedf3da3035b07b941308a1035f9e3e68ad46"
+    },
+    {
+      "name": "Close the loan, but the page also sends the savings to a thief",
+      "result": "STOPPED by the wallet, error 704 = DifferentEnding. Sent on purpose to show the refusal",
+      "sentence": "You pay at most 0.01 lumens and keep at least 49.99. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
+      "before": {
+        "inHand": "500000000",
+        "savedShares": "417342839",
+        "debtShares": "681",
+        "owed": "3484",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "500000000",
+        "savedShares": "417342839",
+        "debtShares": "681",
+        "owed": "3484",
+        "thiefHas": "99989413736"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/5129591199c9946d36ebb245dc73b467868910156eefc114b82c521e3344d002"
+    },
+    {
+      "name": "Close the loan, approved as \"the loan ends at 0\"",
+      "result": "WENT THROUGH",
+      "sentence": "You pay at most 0.01 lumens and keep at least 49.99. Your debt number 0 in Blend ends at 0 units or less, and rises by at most 0 units. Nothing else changes.",
+      "before": {
+        "inHand": "500000000",
+        "savedShares": "417342839",
+        "debtShares": "681",
+        "owed": "3484",
+        "thiefHas": "99989413736"
+      },
+      "after": {
+        "inHand": "499996516",
+        "savedShares": "417342839",
+        "debtShares": "0",
+        "owed": "0",
+        "thiefHas": "99989413736"
+      },
+      "cost": {
+        "work": 13461881,
+        "readBytes": 0,
+        "writeBytes": 1300,
+        "transactionBytes": 4468,
+        "feePaidStroops": "46087"
+      },
+      "link": "https://stellar.expert/explorer/testnet/tx/3c9115b3a85ea244c7234889a93a2658780976424c18d92444316236ef2d19b6"
+    }
+  ]
+}

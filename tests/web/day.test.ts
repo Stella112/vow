@@ -2,7 +2,7 @@
 process.env.TZ = "Africa/Lagos"; // one hour ahead of Stellar's clock
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PARTLY, addsUp, clock, collect, dayName, growth, ledgerOf, midnight, movesOf, tellDay, wholeDays, type Found, type Known, type Records, type Stop } from "../../web/wallet/src/day.ts";
+import { PARTLY, addsUp, clock, collect, dayName, growth, ledgerOf, loansOf, midnight, movesOf, tellDay, wholeDays, type Found, type Known, type Records, type Stop } from "../../web/wallet/src/day.ts";
 
 const ME = "ME", D = "DOLLARS", L = "LUMENS";
 const known: Known = {
@@ -23,7 +23,7 @@ const get = (time: string, who: string, units: number, coin = D, tx?: string) =>
 function records(found: Found[], all = true): Records {
   const moves = movesOf(found, ME);
   const have = new Map([D, L].map((c) => [c, moves.reduce((n, m) => (m.coin === c ? n + m.amount : n), 0n)]));
-  return { moves, have, whole: all && addsUp(moves, have), since: 0 };
+  return { moves, loans: loansOf(found), have, whole: all && addsUp(moves, have), since: 0 };
 }
 const tell = (found: Found[], stops: Stop[] = [], day = midnight(NOW), all = true) => tellDay(day, NOW, records(found, all), known, stops, LEFT);
 
@@ -132,7 +132,7 @@ test("a missing record is found by adding up, and said first", () => {
   const { have } = records(found);
   const moves = movesOf([found[0]!, found[1]!], ME);
   assert.equal(addsUp(moves, have), false);
-  const day = tellDay(midnight(NOW), NOW, { moves, have, whole: false, since: 0 }, known, [], LEFT);
+  const day = tellDay(midnight(NOW), NOW, { moves, loans: [], have, whole: false, since: 0 }, known, [], LEFT);
   assert.ok(day.short.startsWith(PARTLY));
   // And no end-of-day balance is worked out from records that are not whole.
   assert.doesNotMatch(tell([start()], [], midnight(NOW, -1), false).short, /At the end of that day/);
@@ -147,4 +147,24 @@ test("growth of savings needs whole records", () => {
   const found = [get("2026-12-28T09:00:00Z", "X", 100, L), pay("2026-12-28T10:00:00Z", "SAVE", 50, L), get("2026-12-28T11:00:00Z", "SAVE", 20, L)];
   assert.equal(growth(records(found), "SAVE", L, 300_000_123n), 123n);
   assert.equal(growth(records(found, false), "SAVE", L, 300_000_123n), null);
+});
+
+test("a loan is not savings: borrowed, paid back, closed with a little back, and saving in the same transaction", () => {
+  // The shapes are those of real transactions with Blend, in deployments/loan.json.
+  const loan = (time: string, what: "borrow" | "repay", units: number, tx: string): Found => one(time, [what, L, ME], units, "SAVE", tx);
+  const found = [
+    get("2026-12-28T08:00:00Z", "X", 100, L), pay("2026-12-28T09:00:00Z", "SAVE", 60, L),
+    loan("2026-12-28T10:00:00Z", "borrow", 20, "b"), get("2026-12-28T10:00:00Z", "SAVE", 20, L, "b"),
+    loan("2026-12-28T11:00:00Z", "repay", 5, "r"), pay("2026-12-28T11:00:00Z", "SAVE", 5, L, "r"),
+    loan("2026-12-28T12:00:00Z", "repay", 15.01, "c"), pay("2026-12-28T12:00:00Z", "SAVE", 15.03, L, "c"), get("2026-12-28T12:00:00Z", "SAVE", 0.02, L, "c"),
+    loan("2026-12-28T13:00:00Z", "borrow", 7, "m"), get("2026-12-28T13:00:00Z", "SAVE", 7, L, "m"), pay("2026-12-28T13:00:00Z", "SAVE", 3, L, "m"),
+  ];
+  const day = tell(found);
+  assert.ok(day.short.includes("You put 63 lumens in savings. You borrowed 27 lumens. You paid back 20.01 lumens of a loan."), day.short);
+  assert.deepEqual(day.items.slice(2).map((i) => i.text), [
+    "At 11 in the morning you borrowed 20 lumens from Demo Savings.", "At 12 in the afternoon you paid back 5 lumens to Demo Savings.",
+    "At 1 in the afternoon you paid back 15.01 lumens to Demo Savings.", "At 2 in the afternoon you borrowed 7 lumens from Demo Savings.", "At 2 in the afternoon you put 3 lumens in Demo Savings.",
+  ]);
+  // Savings grow by what they are worth more than was put in. The loan does not count as putting in or taking out.
+  assert.equal(growth(records(found), "SAVE", L, 630_000_400n), 400n);
 });
