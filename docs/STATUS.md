@@ -1,37 +1,38 @@
 # Status, 28 December 2026
 
-**Gates 0 to 3, 5 and 6 are passed. Gate 8 is built and works on testnet.** Gates 4 and 7 need the owner's own phone. VOW is online at https://vow-wallet.duckdns.org. The code is public at https://github.com/Stella112/vow.
+**Online at https://vow-wallet.duckdns.org, code at https://github.com/Stella112/vow: the wallet, and wallets for two people.** Everything marked "not online yet" is finished on the branch `polish` and waits for the owner's yes.
 
 | Part | Status |
 |---|---|
-| Wallet contract, final version | WORKS ON TESTNET, with a SIMULATED passkey |
-| Demo savings, honest shop, scam shop, shared-code shop | WORKS ON TESTNET |
+| Wallet contract. Not changed since 28 December, SHA-256 `a9b4f7c2…` | WORKS ON TESTNET, with a SIMULATED passkey |
+| Demo savings, honest shop, scam shop with eight tricks, shared-code shop | WORKS ON TESTNET |
 | Real Blend: save, take back, theft refused, loan refused | WORKS ON TESTNET, from a script. Saving and taking out also in the page |
-| Demo swap, also when the price moves after the yes | WORKS ON TESTNET, from a script and in the page |
-| Earphones choice, similar-name warning, "read everything to me" | WORKS ON TESTNET in Chrome on this PC |
-| A trusted person or second device for a lost phone | WORKS ON TESTNET in Chrome on this PC, with separate SIMULATED phones |
+| Talking page: Welcome, Home, Request, Result, People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC, with a SIMULATED passkey |
+| Earphones choice, similar-name warning, "read everything to me", a trusted helper | WORKS ON TESTNET in Chrome on this PC, with SIMULATED phones |
 | Two people share one wallet | WORKS ON TESTNET, from a script and in Chrome on this PC, with two SIMULATED phones |
-| Talking page: Welcome, Home, Request, Result | WORKS ON TESTNET in Chrome on this PC, with a SIMULATED passkey |
-| People and apps, Lost phone | WORKS ON TESTNET in Chrome on this PC. The passkey is SIMULATED, and so is the recovery person if the owner chooses none |
-| "Same scam. Two wallets." | WORKS ON TESTNET in Chrome on this PC, with SIMULATED approvals. Not online yet |
-| Shop pages and fee payer | WORKS ON TESTNET, online and on this PC |
-| README, submission text, video script | WRITTEN |
-| Clean folder, following only the README | WORKS ON TESTNET, with a SIMULATED passkey, in 6 minutes |
-| Online address | WORKS ON TESTNET, with a SIMULATED passkey. On the owner's shared server, limited to 250 MB of memory |
+| "Same scam. Two wallets.", with four scams, and "See how it was stopped" | WORKS ON TESTNET in Chrome on this PC, with SIMULATED approvals. Not online yet |
+| "Be the thief" | WORKS ON TESTNET in Chrome on this PC, with SIMULATED approvals. Not online yet |
+| "Read my day", and what Blend savings are worth | WORKS ON TESTNET in Chrome on this PC. Not online yet |
+| Fair price: a swap is compared with Reflector and Chainlink | WORKS ON TESTNET, from a script and in the page. Old and disagreeing feeds are SIMULATED. Not online yet |
+| Skill file for AI assistants, and a scripted assistant | WORKS ON TESTNET in Chrome on this PC. The assistant is SIMULATED. Not online yet |
+| Recovery by two of three helpers | WORKS ON TESTNET, from a script, with SIMULATED phones. **No pages** |
+| Checks on GitHub for every push | WRITTEN. They run for the first time after the branch is pushed |
+| README, submission text, video script, phone checklist, security notes, developer guide | WRITTEN |
 | Real passkey, real device, real screen reader, video | PLANNED |
 
 **Needed from the owner**
-- Tests on the iPad and phone, with eyes closed and VoiceOver on
-- The video, and sending in the submission
-- The hackathon rules page, pasted
-- More free disk space. About 2 GB is free
+- A yes before this goes online and into the public code
+- The test on a phone and an iPad: [DEVICE_TEST.md](DEVICE_TEST.md)
+- The video: [VIDEO.md](VIDEO.md), and sending in the submission: [SUBMISSION.md](SUBMISSION.md)
 
 **Known risks**
 - Test wallets made before two owners were added cannot be used any more. The page says so and offers a new one.
 - In a shared wallet, the recovery person could replace both keys, one after the other, if both owners ignore the warnings for 3 days each.
 - The half-approved request waits on our server for five minutes. The server can lose it, but cannot change it unnoticed: the second phone and the contract check it again.
 - A helper's key is kept in the helper's browser. Whoever can read that browser can ask for a new key, which the owner's phone can stop within 3 days.
-- The demo swap has a limited amount of test lumens. When they run out, swaps fail and nothing is taken.
+- The demo swap has a limited amount of test lumens. When they run out, the page says how many are left, and nothing is taken.
+- If Reflector or Chainlink stop writing prices on the test network, or disagree by more than 2 percent, every swap is refused until they are back. The page says why.
+- "Read my day" depends on Stellar's free public server, which answers slowly when many people ask. A day can take 20 seconds.
 - The addresses are free DuckDNS names. If the owner loses that account, the link and every wallet made there stop working.
 - Three throwaway testnet keys are stored on the server, readable only by its administrator.
 - Whoever holds the old phone and can unlock it can stop recovery again and again. That follows from the rule that the old key can stop it.

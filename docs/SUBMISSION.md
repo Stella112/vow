@@ -1,6 +1,6 @@
 # Text for the submission form
 
-You submit this yourself. Fill in every `UNKNOWN` first.
+You submit this yourself. Only the video link is still missing.
 
 **Name:** VOW
 
@@ -17,11 +17,18 @@ Wallets ask people to approve instructions they cannot check. For a blind person
 
 **Try this first**
 
-Press "See the same scam hit two wallets", then "Rob them both". One scam request goes to an ordinary Stellar account and to a VOW wallet, both for real on testnet. The ordinary one loses its savings. VOW keeps them, and "See how" shows the failed check from Stellar's own record. No wallet or passkey is needed. Both approvals there are simulated by our server.
+Open the live page and press "Rob them both". One scam request goes to an ordinary Stellar account and to a VOW wallet, both for real on testnet. The ordinary one loses its savings. VOW keeps them, and "See how it was stopped" shows each step from Stellar's own record. No wallet or passkey is needed. Then press "Be the thief" and write your own attack, with up to three hidden steps. The approvals on these two pages are simulated by our server.
 
-**Why Stellar**
+**What it uses from Stellar's 2026 releases**
 
-The wallet is a Soroban custom account. It checks passkeys inside the contract, uses the newer signature type from protocol 27, and refuses the shared-code trick that protocol 28 makes possible. It reads savings and debts in Blend, and "at least" in the ending protects a swap when the price moves. Two people can share a wallet: both passkeys must approve the same ending, and either person alone can stop a change.
+- Protocol 28, shared contract code (CAP-85): Stellar made it easy to update many apps at once. VOW makes sure an app cannot change after you said yes.
+- Protocol 27, address-bound approvals (CAP-71-02): an approval for one wallet cannot be used on another.
+- Protocol 27, delegated authentication (CAP-71-01), only for recovery: two of three helpers must sign before anybody can ask for a new key. This is a contract, its tests and a proof. The pages for it are not built.
+- Reflector and Chainlink price feeds: a swap far below the market price is undone.
+- Blend: the wallet reads real savings and debts in Blend's test pool and protects them.
+- Passkeys checked inside the contract, and a fee payer, so the owner needs no XLM.
+
+**Also in it:** "Read my day", which reads out what came in, what went out and what was stopped; a wallet for two people, where both must approve; earphones-only balances; a helper for a lost phone; and a skill file with which an AI assistant can ask for a payment but never approve one.
 
 **Proof on testnet**
 - Honest payment: https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca
@@ -32,6 +39,9 @@ The wallet is a Soroban custom account. It checks passkeys inside the contract, 
 - Refused, sent on purpose. Scam: the shop's owner switches its code after the yes (real shared code, protocol 28): https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c
 - Refused, sent on purpose. Real Blend: savings withdrawn to a thief: https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623
 - Refused, sent on purpose. Real Blend: loan in the owner's name, money to a thief: https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3
+- Refused, sent on purpose. A swap for a tenth of the market price, stopped by the price check: https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb
+- Refused, sent on purpose. Recovery, one helper alone: https://stellar.expert/explorer/testnet/tx/f7318b22121d29de26805be9afba9e84ca9e78e1667f800f992fc6adb871c412
+- Recovery, two of three helpers: https://stellar.expert/explorer/testnet/tx/11ff1af157d04fce23e84182f6582631c2c40d484aef3b37f76f6b7cb03f5e60
 - Two owners, both approve: https://stellar.expert/explorer/testnet/tx/1865734f949eacd6a41b43dbbb7323db0ae46cfa416a6cfe83fdb87f098ed3b3
 - Two owners, only one approves, refused, sent on purpose: https://stellar.expert/explorer/testnet/tx/4d75d865ad6386fa8282c949f10b470f7ee0596647ed51f048723ac0ed0dbdd9
 - Wallet contract: CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ
@@ -42,7 +52,7 @@ People who cannot see the screen, and anybody who has ever approved something wi
 
 **Honest limits**
 
-Test network only and not audited. In all the linked proofs the passkey is simulated by a software key. No real phone, no real screen reader and no blind person has tested it yet. The shops, Demo Savings, Demo Swap and the dollars are stand-ins, and so is the recovery person if the owner chooses none. It does not stop you approving a scammer by choice, a hacked phone or a changed page can lie, each app must be described to the wallet first, and a refused payment can still cost a network fee. Checking results is not new: Stacks and Lighthouse on Solana do related things.
+Test network only and not audited. In all the linked proofs the passkey is simulated by a software key. No real phone, no real screen reader and no blind person has tested it yet. The shops, Demo Savings, Demo Swap and the dollars are stand-ins, and so is the recovery person if the owner chooses none. The assistant on the shops page is a script. It does not stop you approving a scammer by choice, a hacked phone or a changed page can lie, each app must be described to the wallet first, and a refused payment can still cost a network fee. Checking results is not new: Stacks and Lighthouse on Solana do related things.
 
 **AI tools:** Claude Code wrote the code and tests under the owner's plan. No AI runs inside the product.
 

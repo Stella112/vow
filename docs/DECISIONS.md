@@ -1,6 +1,6 @@
 # Decisions
 
-All made on 27 December 2026.
+Made on 27 and 28 December 2026.
 
 | Decision | Why |
 |---|---|
@@ -54,3 +54,13 @@ All made on 27 December 2026.
 | "Stopped. Your money is safe." needs the wallet contract's own error in Stellar's record | A payment can also fail by accident, and that proves nothing |
 | Each pair of demo wallets is used once, and four are kept ready | Nobody waits for them, and no result can be an old one |
 | Balances after the payment come only from a Stellar server that has already seen that ledger | One that is behind would show the old money, as if nothing had happened |
+| The price check is its own contract and a second step of the same payment | The wallet contract stays unchanged, and its `run` already takes several steps |
+| The page works out the numbers of the price check from the ending itself | Then the check and the promise cannot differ |
+| Two price feeds that must agree within 2 percent, compared with the middle of both | One feed alone could be wrong or be changed by its owner |
+| Reflector may be 15 minutes old, Chainlink 25 hours | Chainlink on the test network writes only once a day if the price hardly moves |
+| "Read my day" adds the records up and compares the sum with the balance | If a record is missing, the owner hears first that the day may not be complete |
+| Our server reads the whole approval before a demo wallet signs it | Until 28 December it signed 32 bytes without knowing what they were for. A visitor with a changed page could have used a demo wallet for something off the list |
+| "Be the thief" has no counter of attacks | A counter in memory would start again at zero with every restart, and that would not be honest |
+| A fee account is held until its transaction is in, and a lost one is sent again | Stellar's server can accept two transactions with the same number and drop one. Tried: 4 of 6 times both were "accepted" |
+| Recovery by two of three helpers is a contract and a proof, without pages | Three phones are needed to use it. The fee payer accepts no such request yet |
+| The assistant on the shops page is a script | An AI may not decide or write anything in VOW, and a script does the same thing every time |

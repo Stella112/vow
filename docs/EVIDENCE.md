@@ -20,6 +20,8 @@ Run on 27 and 28 December 2026 on Windows 11 with Rust 1.96.0 and Node 26.4.0. T
 | Scams tried on the live copy | STOPPED | [935618ca](https://stellar.expert/explorer/testnet/tx/935618ca50e8e9a378a0be410159644ba391c4f6ad238ee5ac2f7a5f5ebf1e06), [c462af31](https://stellar.expert/explorer/testnet/tx/c462af31e34bb660a1e6eeb6db5983190561a7ee184d4714a6fcc269c33da022), [47df63d2](https://stellar.expert/explorer/testnet/tx/47df63d24507638ab39a33c243a044e7f06b82d728b6f53dcb89c4ea817b803a) |
 | Clean folder, following only the README | WORKS ON TESTNET, passkey SIMULATED | `git clone`, `npm ci` (55 s), then setup and start: both sites were up after 4 min 7 s. A wallet made there paid the shop: [5e456518](https://stellar.expert/explorer/testnet/tx/5e456518444300692f3d19597fee18b07cab48d25d972e0b2e665ab574729899) |
 | Clean folder again, 28 December, with `npm run demo` | WORKS ON TESTNET, passkey SIMULATED | `git clone`, `npm ci` (22 s), `npm run demo`: both sites were up 5 min 35 s after the start, and a wallet with the swap and Blend was made there |
+| Price check contract: honest, terrible, old, disagreeing, silent and misused feeds | TESTED LOCALLY | 28 December, against the built files: `cargo test -p vow-fair-price --test it`, 9 passed, 0 failed |
+| Family recovery contract: one helper, a stranger, the same helper twice, no real signature, anything but recovery | TESTED LOCALLY | 28 December, against the built files: `cargo test -p vow-family --test it`, 9 passed, 0 failed. Stellar's local test tool cannot hand a contract real delegated signatures, so that part is shown on testnet |
 | Passkey in contract and browser tests | SIMULATED | a software key, and Chrome's virtual passkey |
 | Pool in the contract tests | SIMULATED | a pretend pool with the same `submit` and `get_positions` shape as Blend, not Blend |
 | The recovery person, if the owner chooses nobody | SIMULATED | one of our own throwaway keys, used by our own test server. The screen says so |
@@ -100,6 +102,8 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | blend_reader | `CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF` |
 | wallet with short waits | `CAXSZYBNX3REHODAC37XLRKM3XSSIXICV4U35CUAQJYFRFGCWT3IEQHM` |
 
+The price check (`npm run fair`), the recovery by two of three helpers (`npm run family`) and their addresses are in [PROOF.md](PROOF.md).
+
 ## Holes found while building, and what checks them now
 
 | Hole | Test |
@@ -125,6 +129,8 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | Blend savings were spoken as if shares were coins | browser: `scams that reach the ledger are stopped there` (the deposit sentence) |
 | The Blend script approved a save without naming the savings, and the recovery script accepted any error as a refusal | both scripts now check this, and were run again |
 | On a slow connection, the shop's button could be pressed before it worked, and nothing happened. Found by testing online | browser: `a slow connection: the shop's button waits until it works` |
+| A demo wallet signed 32 bytes that our server did not understand. A visitor with a changed page could have used it for something off the list | unit: `payer.test.ts`, the tests of `listed()` |
+| Two servers that shared fee accounts made Stellar accept a transaction and then drop it, and the page said "Not known yet" | a fee account is now held until its transaction is in, and a lost one is sent again. unit: `payer.test.ts` |
 | The first owner of a shared wallet would have received the recovery link for both keys. Noticed while designing it | unit: `a partner's ticket only works with the secret that never left their phone` |
 
 ## Sources checked
@@ -146,3 +152,11 @@ All are WORKS ON TESTNET. In each attack the owner's money, savings and debt, an
 | Cloudflare free plan: 10 ms of CPU for each request, 1 second to start, 50 outside calls | https://developers.cloudflare.com/workers/platform/limits/ |
 | Our fee payer needs about 60 to 90 ms of CPU to make a wallet once warm, on this PC with recorded answers. Whether Cloudflare's free plan allows it: UNKNOWN until tried | measured here |
 | `ExecutableRefs::set`, `ContractExecutable::ExternalRef`, `deploy_contract` | installed source of `soroban-sdk` 30.1.0: `executable_refs.rs`, `deploy.rs` |
+| Stellar's server can answer PENDING to two different transactions with the same account and number, and then drop one | tried on 28 December on testnet: 4 of 6 times |
+| The free server keeps events for about 7 days (120,960 ledgers) | https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getEvents and `getHealth` of the server |
+| `getEvents` looks through about 10,000 ledgers for one question, even if asked for more | measured on testnet, 28 December: the place in its answer. Not found in the documentation |
+| Reflector: `lastprice`, and its testnet address for prices from exchanges | https://developers.stellar.org/docs/data/oracles/oracle-providers and calls to the contract on testnet. Reflector's own documentation page gave no text to a program |
+| Chainlink on Stellar testnet: the XLM feed, its data id, and that it writes when the price moves by half a percent or else about once a day (86,355 seconds) | https://docs.chain.link/data-feeds/stellar, https://docs.chain.link/files/json/feeds-stellar-testnet.json and calls to the contract on testnet |
+| `get_delegated_signers`, `delegate_auth` | installed source of `soroban-sdk` 30.1.0: `custom_account.rs` |
+| `buildWithDelegatesEntry`, `authorizeEntry` with `forAddress` | installed types of `@stellar/stellar-sdk` 17.5.0: `lib/esm/base/auth.d.ts` |
+| `npm audit`, 28 December: 2 high, both `axios` through the Stellar SDK | our built files contain no `axios`. More in [SECURITY.md](../SECURITY.md) |

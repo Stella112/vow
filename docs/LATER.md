@@ -11,3 +11,15 @@
 - A time limit inside the contract for approvals of changes, not only for payments
 - Asking two Stellar servers, so that one dishonest server cannot mislead the page
 - Sentences in Nigerian Pidgin, Yoruba, Igbo and Hausa, written by the contract and checked by native speakers
+- Pages for recovery by two of three helpers. The contract and a proof exist
+- Money from other blockchains, with Circle's CCTP
+- Telling a shop's website that its payment has arrived
+
+Looked at on 28 December 2026 and left out:
+
+- Quantum-safe signatures: the owner's daily passkey is not quantum-safe, so the claim would be half true
+- Private tokens: VOW must read balances to protect them
+- Many deposit addresses: they help shops, not the owner
+- An automatic yield router, or tokenized funds: a different product. The owner chooses when to save
+- Contracts that open trustlines (protocol 26): worth it later, for paying a new person
+- A badge "Built from this public code": only after a rebuild on GitHub has given the same file

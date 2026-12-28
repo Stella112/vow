@@ -52,7 +52,9 @@ If the shop secretly tries to empty her savings, the ending is different. Everyt
 | Reader contract | Reads your savings and loans in Blend |
 | Honest shop | Shows a normal payment |
 | Scam shop | Lets a judge pick a trick and try to steal |
-| Demo swap | Swaps dollars for lumens at a price that can move |
+| Demo swap | Swaps dollars for lumens at the market's price |
+| Price check | Undoes a swap that is much worse than the market, from two price feeds |
+| Family recovery | Two of three helpers must sign to ask for a new key. A contract and a proof, without pages yet |
 | Fee payer | Pays the network fee, so the user needs no XLM |
 
 ## Screens
@@ -64,7 +66,9 @@ If the shop secretly tries to empty her savings, the ending is different. Everyt
 5. **People and apps:** add a name or an app, and hear it before it counts. You are warned if a name sounds like one you already know.
 6. **Lost phone:** a trusted person or your own second device asks for a new key.
 7. **Share a wallet:** two phones, one wallet. The second phone checks the whole request again before it speaks it.
-8. **Swap** and **Blend savings:** the same hear, approve and check.
+8. **Swap** and **Blend savings:** the same hear, approve and check. Blend savings earn interest, and the screen says how much they have grown.
+9. **Read my day:** hear what came in, what went out and what was stopped. It says so if something could not be read.
+10. **Same scam. Two wallets.** and **Be the thief:** no wallet needed. See one scam hit two wallets, or write your own attack.
 
 All screens have big touch areas, large text and strong contrast, and are built for VoiceOver and TalkBack. **Read everything to me** is for people who see the screen but do not read: it speaks every screen, and the first press on a button only says what the button does.
 
@@ -99,7 +103,7 @@ All screens have big touch areas, large text and strong contrast, and are built 
 
 ## What was tested
 
-With Stellar's own test tools on a computer, against the built contract, with a simulated passkey. **All 79 tests pass.**
+With Stellar's own test tools on a computer, against the built contracts, with a simulated passkey. **All 79 tests of the wallet pass, and 9 each for the price check and the family recovery.**
 
 | Attack | Result |
 |---|---|
@@ -119,6 +123,8 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 | Same payment approved twice by mistake | Refused |
 | App's shared code swapped by its owner | Refused |
 | Swap price falls too far after the yes | Refused |
+| Swap offered at a tenth of the market price | Refused |
+| One of three helpers asks for a new key alone | Refused |
 | Swap price falls a little, inside the limit | Went through |
 | Only one of two owners approves | Refused |
 | One owner approves twice | Refused |
@@ -129,7 +135,7 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 
 **Random attacks:** 20,000 random requests were sent. 1,242 went through, and none broke the approved ending. The passkey check was on, and half of the wallets had two owners.
 
-**On Stellar's test network:** an honest payment, saving in Blend and a swap went through. Seven attacks and one swap with a halved price were refused by the wallet contract. In a wallet with two owners, both together paid, and each one alone was refused. Two of the attacks were on Blend's own test pool. The links are in the [README](../README.md).
+**On Stellar's test network:** an honest payment, saving in Blend and a swap went through. Seven attacks and one swap with a halved price were refused by the wallet contract, and a swap at a tenth of the market price by the price check. In a wallet with two owners, both together paid, and each one alone was refused. Two of the attacks were on Blend's own test pool. The links are in the [README](../README.md).
 
 **Cost:** an honest payment reserved about 8.4 million of the 400 million units of work Stellar allows.
 
@@ -141,6 +147,8 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 | Savings kept in other apps | Reader contract checks them | Works on the test network, with real Blend |
 | Unknown app | Refused | Tested |
 | Prices move during a swap | The ending says "at least" | Works on the test network |
+| A shop offers a terrible price | Two price feeds are asked, and the swap is undone | Works on the test network |
+| One dishonest helper | Two of three helpers must sign | Contract and proof on the test network, no pages |
 | Adding a bad app or name | Read aloud, then a 24-hour wait with cancel | Works on the test network |
 | Two people with similar names | Says if this is a new person, and warns about similar names | Works on the test network |
 | Lost phone | A trusted person or second device asks for a new key, with a three-day wait the old phone can cancel | Works on the test network, tested with a 20-second wait |
@@ -158,6 +166,8 @@ With Stellar's own test tools on a computer, against the built contract, with a 
 - If you choose nobody to help with a lost phone, our own test server plays that part.
 - A shared wallet has two owners, not more. The second one is chosen before the wallet is made.
 - A refused payment can still cost a network fee, which our fee payer pays.
+- "Read my day" knows only the last 7 days or so.
+- The price check allows about 2 percent. One of its two prices can be a day old, and the owners of the feeds can change them.
 
 ## Who else is close
 

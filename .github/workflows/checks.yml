@@ -1,0 +1,80 @@
+# Runs on every push. It uses no secrets, sends nothing to Stellar and changes nothing.
+# The browser tests are not here: they need test keys and make real payments on the test network.
+name: checks
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run types
+      - run: npm run test:unit
+      - run: npm run build:local
+
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy && rustup default 1.96.0
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Named tests
+        run: cargo test --locked -- --skip twenty_thousand_random_attacks
+
+  random-attacks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # The attacks are sent at the built contract files, the same ones that are on the test network.
+      VOW_WASM: ${{ github.workspace }}/deployments/wasm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install 1.96.0 --profile minimal && rustup default 1.96.0
+      - run: cargo test --locked -p vow-wallet --test it twenty_thousand_random_attacks -- --nocapture
+
+  # Builds the contracts from this code and compares the wallet with the file that is on the test network.
+  # Another machine can give another file from the same code. That is reported, and never "fixed" by replacing the file.
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLI: https://github.com/stellar/stellar-cli/releases/download/v30.1.0/stellar-cli-30.1.0-x86_64-unknown-linux-gnu.tar.gz
+      CLI_SHA256: 3b63e324c205273d06bced9a629b8b797b39bd160c75badfc261cebf0fcba67b
+      WALLET_SHA256: a9b4f7c2282a61188fc2d3ea10ada40b0ba324d31b4464bd2aae99c67b70ba5a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: The wallet file in this repository is the one on the test network
+        run: echo "$WALLET_SHA256  deployments/wasm/vow_wallet.wasm" | sha256sum --check
+      - run: rustup toolchain install 1.96.0 --profile minimal --target wasm32v1-none && rustup default 1.96.0
+      - name: Stellar CLI 30.1.0
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libdbus-1-3 libudev1
+          mkdir "$RUNNER_TEMP/cli"
+          curl -sSfL "$CLI" -o "$RUNNER_TEMP/cli.tar.gz"
+          echo "$CLI_SHA256  $RUNNER_TEMP/cli.tar.gz" | sha256sum --check
+          tar -C "$RUNNER_TEMP/cli" -xzf "$RUNNER_TEMP/cli.tar.gz"
+          echo "$RUNNER_TEMP/cli" >> "$GITHUB_PATH"
+      - run: stellar contract build --locked
+      - name: Compare
+        run: |
+          echo "| Contract | Built here | Same as deployments/wasm |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for f in deployments/wasm/*.wasm; do
+            here=$(sha256sum "target/wasm32v1-none/release/$(basename "$f")" | cut -d' ' -f1)
+            kept=$(sha256sum "$f" | cut -d' ' -f1)
+            same=no; [ "$here" = "$kept" ] && same=yes
+            echo "| $(basename "$f") | $here | $same |" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

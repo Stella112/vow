@@ -9,3 +9,4 @@ test_snapshots/
 *.log
 test-results/
 playwright-report/
+POLISH_PROMPT.md

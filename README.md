@@ -1,68 +1,118 @@
 # VOW: pay with your eyes closed
 
-VOW is a talking Stellar wallet where you approve how a payment must **end**, and the wallet contract undoes the payment if that ending is broken.
+VOW is a talking Stellar wallet. You approve how a payment must **end**, and the wallet contract undoes the payment if that ending is broken.
 
-> Test network only. Test money, worth nothing. The contract is not audited.
+[![One scam, two wallets. The ordinary wallet's savings went from 200 to 0. The VOW wallet still has 200, and the wallet contract stopped the payment.](docs/two-wallets.png)](https://vow-wallet.duckdns.org/#two-wallets)
+
+> Stellar's test network only. Test money, worth nothing. The contract is not audited.
+
+## Try it now
+
+**[vow-wallet.duckdns.org](https://vow-wallet.duckdns.org/#two-wallets)**: press **Rob them both**. One press, nothing to install, no wallet and no passkey needed.
+
+One request from a dishonest shop goes to an ordinary Stellar account and to a VOW wallet, both for real, in about 20 seconds. **See how it was stopped** then lists what happened inside, from Stellar's own record. Our server holds the throwaway keys of both demo wallets, so both approvals there are simulated.
+
+Do you think we chose easy scams? **[Be the thief](https://vow-wallet.duckdns.org/#thief)**: write your own attack, with up to three hidden steps, against a wallet that approved one honest payment. Stellar runs it for real.
+
+Then **try it with your own finger**: create a wallet, pay the honest shop, and let the [scam shop](https://vow-shops.duckdns.org) try to rob you. The steps are [below](#what-to-press).
+
+## Who needs this
 
 **The problem.** A wallet asks you to approve instructions that you cannot check. If you are blind, you also have to trust whatever the website reads aloud. One bad approval can empty an account.
+
+**The first users** are blind and low-vision people who already use a phone with a screen reader. Many need somebody else to read a payment for them, and that person can lie. One blind Nigerian asked, "How do I sign what I cannot see?" ([Vanguard, January 2026](https://www.vanguardngr.com/?p=2795221)). TechCabal puts the number of blind people in Nigeria at [more than 7 million](https://techcabal.com/2025/10/06/uba-braille-account-opening-forms/).
+
+**Sighted people have the same problem.** On 1 April 2026, attackers took about $285 million from Drift after its approvers signed requests that looked routine but carried hidden permissions ([TRM Labs](https://www.trmlabs.com/es/resources/blog/north-korean-hackers-attack-drift-protocol-in-285-million-heist)).
+
+**How they would get it:** as a link that opens in the phone's browser. There is no app to install, no secret words to write down and no coin to buy first for fees.
+
+**What is not proven yet:** we have no users yet. No blind person has tested it, no real screen reader and no real phone has been tried, and nobody has paid with real money.
 
 **The answer.** The wallet contract itself writes one plain sentence:
 
 > "Corner Shop gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes."
 
-Your phone reads that sentence aloud, and your passkey signs that ending together with the payment. After the payment runs, the contract compares the real result with the ending. If they differ, Stellar undoes the whole transaction. Anything the sentence does not mention must not get worse.
+Your phone reads it aloud, and your passkey signs that ending together with the payment. After the payment runs, the contract compares the real result with the ending. If they differ, Stellar undoes the whole transaction. Anything the sentence does not mention must not get worse.
 
-## Try it
+## What VOW uses from Stellar's 2026 releases
 
-**Live link:** [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), with [two demo shops](https://vow-shops.duckdns.org). Test money only.
+| What | Why VOW needs it | Proof |
+|---|---|---|
+| **Shared contract code**, protocol 28 ([CAP-85](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0085.md)) | Stellar made it easy to update many apps at once. VOW makes sure an app cannot change after you said yes. It checks the code before every step, because the address stays the same when the code changes | [refused with 707](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
+| **Address-bound approvals**, protocol 27 ([CAP-71-02](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-02.md)) | An approval for one wallet cannot be used on another | [every payment uses it](https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca) |
+| **Delegated authentication**, protocol 27 ([CAP-71-01](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0071-01.md)), only for recovery | One dishonest helper cannot ask for a new key alone. Two of three must sign. **This is a contract, its tests and one proof. The pages for it are not built** | [one alone, refused](https://stellar.expert/explorer/testnet/tx/f7318b22121d29de26805be9afba9e84ca9e78e1667f800f992fc6adb871c412), [two of three](https://stellar.expert/explorer/testnet/tx/11ff1af157d04fce23e84182f6582631c2c40d484aef3b37f76f6b7cb03f5e60) |
+| **Price oracles**: Reflector and Chainlink | A swap far below the market price is undone, also if the shop itself offered that price | [terrible price refused](https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb), [honest swap](https://stellar.expert/explorer/testnet/tx/cf9415c28797226fa54efbcb7321d02ef8e5f915d7b181eb82fc18ffa87c643d) |
+| **Blend**, its own test pool | Real savings and loans to protect | [savings theft refused](https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623), [loan refused](https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3) |
+| **Passkeys checked inside the contract** | A finger or face instead of secret words | the same payment |
+| **A fee payer** | The owner needs no XLM | the same payment |
 
-**On your computer.** You need [Node.js](https://nodejs.org) 22.18 or newer (tested with 26.4) and Chrome. You do not need Rust.
+## How to run
+
+You need [Node.js](https://nodejs.org) 22.18 or newer (tested with 26.4) and Chrome. You do not need Rust.
 
 ```
 npm ci
 npm run demo
 ```
 
-It took 6 minutes in our clean-folder test, and most of that is waiting for the test network. The next time, `npm start` is enough.
+`npm run demo` is the one command. It took MINUTES minutes in our clean-folder test, and most of that is waiting for the test network. Then open **http://localhost:5173**. Use exactly `localhost`, because passkeys belong to one site name. The next time, `npm start` is enough.
 
-`npm run demo` makes its own throwaway test keys in a git-ignored `.env`, puts its own copy of everything on Stellar's test network, and repeats the honest payment, the five attacks and the three swaps. It replaces the addresses in `deployments/testnet.json`, `deployments/swap.json` and `shared/config.json` with its own.
+**Environment variables:** none to set. The command makes its own throwaway test keys and writes them to a git-ignored `.env`, in the shape of [.env.example](.env.example). To run your own online copy, see [deploy](deploy).
 
-Then open **http://localhost:5173**. Use exactly `localhost`, because passkeys belong to one site name.
+It puts its own copy of everything on the test network, repeats the honest payment, the first five attacks and the price checks, and replaces the addresses in `deployments/testnet.json`, `deployments/fair.json` and `shared/config.json` with its own.
 
 No fingerprint, face or PIN on this computer? In Chrome open DevTools, then the three dots, More tools, WebAuthn, "Enable virtual authenticator environment", and add one with "internal" transport, resident keys and user verification.
 
-## The quickest look: the same scam, two wallets
+### What to press
 
-Press **See the same scam hit two wallets**, then **Rob them both**. You need no wallet, no passkey and no typing. One request from the scam shop goes to an ordinary Stellar account and to a VOW wallet, both for real on the test network, in about 20 seconds.
+1. **Rob them both**, the first button. Then **See how it was stopped**. **Rob two new wallets** lets you pick another scam, and **Be the thief** lets you write one.
+2. **Create my wallet.** You get 500 test dollars.
+3. **Put 200 dollars in savings**, then **Approve this ending**.
+4. **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid" and your new balance.
+5. **Back to my wallet**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe.", what the payment tried to do, and links to the failed transaction. **See how it was stopped** shows each step.
+6. Try the other tricks. Some are refused in the practice run, before anything is sent. The page says which.
+7. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it.
+8. **Lost phone**: see your recovery link and how it works.
+9. **Swap dollars for lumens**. The shop is a demo, the price is the market's, and two price feeds check it. Then **Save in Blend**: savings that earn interest, in Blend's own test pool.
+10. **Read my day**: hear what came in, what went out and what was stopped, one by one if you like. The totals are added up again from Stellar's records, and it says so if something is missing.
+11. **Only in my earphones** keeps the balance off the screen. VOW cannot check that earphones are in, so it asks you.
+12. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
 
-| | An ordinary wallet that approves it | VOW, approving the same scam |
-|---|---|---|
-| Savings | 200, then 0 | 200, then 200 |
-| In hand | 500, then 450 | 500, then 500 |
-| One real run | [went through](https://stellar.expert/explorer/testnet/tx/31362a6007a8a4deb4857e580197fc7252ca9cb8d4920318ab6679b76ebc8075) | [refused with 704](https://stellar.expert/explorer/testnet/tx/ccf53cffc8ab1495ab6416d73017595722dfd316331b8d057351295af923d04b) |
-
-**See how** lists what happened inside, step by step, from Stellar's own record of the two payments. The page reads every balance from Stellar before and after, and says so if anything did not go as planned. Our server holds the throwaway keys of both wallets, so both approvals are simulated. Some ordinary wallets show a warning first, and so does VOW. Here both approve anyway.
-
-## What to press
-
-1. **Create my wallet.** You get 500 test dollars.
-2. **Put 200 dollars in savings**, then **Approve this ending**.
-3. **Go to the honest shop**, **Pay with VOW**. Type the price you agreed to: 50. Press **Next: hear the ending**, then **Hear the ending**, then **Approve this ending**. It says "Paid" and your new balance.
-4. **Back to my wallet**, **Go to the scam shop**. Pick "Empty the savings", **Pay with VOW**, type 50, **Next: hear the ending**. The page warns you. Press **Approve this ending anyway**. It says "Stopped. Your money is safe.", what the payment tried to do, and links to the failed transaction.
-5. Try the other tricks. Some are refused in the practice run, before anything is sent. The page says which.
-6. **People and apps**: give an address a name. After 1 day you can press **Make it count**. Until then you can cancel it.
-7. **Lost phone**: see your recovery link and how it works.
-8. **Swap dollars for lumens**, then **Save in Blend**. The swap is a demo. The Blend pool is Blend's own test pool.
-9. **Only in my earphones** keeps the balance off the screen. VOW cannot check that earphones are in, so it asks you.
-10. **Read everything to me**, at the top, is for people who see the screen but do not read. The first press on a button only says what it does.
+If you use a screen reader, tick the box at the top so that two voices never talk at once.
 
 **A real helper for a lost phone.** On the trusted person's phone, or your own second device, open VOW and press **Help somebody else who loses a phone**. Open the link it gives you on your phone before you make your wallet. From then on that device, and not our server, can ask your wallet for a new key.
 
 **A wallet for two people.** The second person opens VOW on their own phone and presses **Share a wallet with somebody**. Open the link it gives you on your phone before you make your wallet, and compare the numbers. Then send them the **Link for my partner**. From then on both of you approve every payment and every new name or app. Either of you alone can cancel a waiting change or stop a new key.
 
-**Ask for a payment from your own website.** Link to `https://vow-wallet.duckdns.org/#request=` followed by this JSON in base64url: `{"to": "<test dollar contract>", "f": "transfer", "args": [{"address": "WALLET"}, {"address": "<your address>"}, {"i128": "500000000"}]}`. That is 50 dollars, with 7 decimals. The owner types the price themselves, and hears "SOMEBODY NEW" until they give you a name. Any other contract must first be added to the wallet as an app, and the page only offers the apps it knows.
+**Ask for a payment from your own website, or protect savings in your app.** A small example that works is in [docs/USE_VOW.md](docs/USE_VOW.md).
 
-If you use a screen reader, tick the box at the top so that two voices never talk at once.
+**Your assistant can shop for you. It cannot lie to you about the payment.** The skill file [skills/vow-pay](skills/vow-pay/SKILL.md) teaches an AI assistant to make a VOW link. It holds no key and cannot approve. On the [assistant demo page](https://vow-shops.duckdns.org/assistant.html), a scripted assistant, not a live AI, is tricked by text that a shop hides. The wallet still tells you what the payment really does.
+
+## Proof
+
+We sent these attacks **on purpose**. An ordinary wallet stops at a failed practice run and sends nothing.
+
+| What | Result |
+|---|---|
+| Honest payment of 50 dollars | [paid](https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca) |
+| The shop takes 100 more than the price | [refused, 704](https://stellar.expert/explorer/testnet/tx/6b59efbabaf52bc7ef28a84dd76ae3ec404989c1541a07f43d83707cf128e19d) |
+| The shop empties the savings | [refused, 704](https://stellar.expert/explorer/testnet/tx/40aee7b6dc4c9667f9260008f3e5c8450037234c6bc0ba6a8045c5df35d4f3b2) |
+| The shop borrows in the owner's name | [refused, 704](https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67) |
+| Salary lands after the yes, and a hidden step takes it | [refused, 719](https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0) |
+| A swap for a tenth of the market price | [refused, 801, by the price check](https://stellar.expert/explorer/testnet/tx/85c8bfd906426efb2b8229af32aecb069bf1b2cff3e2353087f3a5cfc774dbeb) |
+| The shop's code changes after the yes | [refused, 707](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
+
+All proofs, with real Blend, moving prices, names, a lost phone, two owners and **every contract address**, are in [docs/PROOF.md](docs/PROOF.md). The wallet used above is [`CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ`](https://stellar.expert/explorer/testnet/contract/CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ).
+
+**Tests on a computer:** 78 named tests of the wallet contract, 9 of the price check, 9 of the family recovery, and 20,000 random attacks, of which 1,242 went through and none broke an approved ending. What each test covers, and the holes we found in our own work, are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+
+```
+npm run test:unit
+npm run test:browser
+cargo test
+```
+
+The browser tests need `npm run setup` first (`npm run demo` includes it) and use Chrome. The last line needs Rust (tested with 1.96) and takes several minutes to build. To rebuild the contracts, use Stellar CLI 30.1: `stellar contract build`. [GitHub's checks](.github/workflows/checks.yml) are written to run everything except the browser tests on every push, and to compare a fresh build of the wallet with the file that is on the test network.
 
 ## How it works
 
@@ -83,6 +133,7 @@ The wallet contract checks, inside one transaction:
 - every coin the payment touches or the sentence names: at least so much stays, and at most so much leaves
 - your savings and debts in every app the payment touches or the sentence names, if that app has a reader contract
 - each payee gets at least what the sentence said
+- beside a swap, a second step asks the price check contract, under the same approval. If it refuses, everything is undone
 - in a shared wallet, that both owners approved this same ending
 - the approval is fresh, for this wallet, this site and these rules, and each payment number is used once
 
@@ -92,110 +143,32 @@ The page writes the same sentence itself and refuses if the contract's differs. 
 |---|---|
 | `contracts/wallet` | the wallet contract and its tests |
 | `contracts/blend_reader`, `contracts/position` | reads savings and debts in Blend |
+| `contracts/fair_price` | compares a swap with Reflector and Chainlink |
+| `contracts/family` | recovery by two of three helpers. No pages yet |
 | `contracts/demo_*`, `honest_shop`, `scam_shop` | demo apps, some of which steal |
-| `web/wallet`, `web/shops` | the talking page and the shops |
+| `web/wallet`, `web/shops` | the talking page, the shops and the scripted assistant |
+| `skills/vow-pay` | teaches an AI assistant to make a payment link |
 | `server` | keeps pairs of demo wallets ready for "Same scam. Two wallets.", pays network fees, makes the wallets, hands out test dollars and plays the recovery person. It cannot approve a payment, but its recovery key can ask for a new owner key, which your phone has 3 days to stop |
 | `deploy` | how the live copy runs on a small server |
 | `scripts`, `deployments` | testnet runs, their results, and the built contracts |
 
-## Attacks, with proof
+## What is simulated, and what it cannot do
 
-The honest payment: [ed441f0d](https://stellar.expert/explorer/testnet/tx/ed441f0ddceda1e33cb8e4d4b5d57c767b2d75749022f5aaebd594679df5a8ca), paid, network fee 0.0198 test XLM.
-
-An ordinary wallet stops at a failed practice run and sends nothing. We sent these **on purpose**, so that you can see Stellar refuse them.
-
-| Attack | Expected | What happened | Record |
-|---|---|---|---|
-| takes 100 more than the price | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [6b59efba](https://stellar.expert/explorer/testnet/tx/6b59efbabaf52bc7ef28a84dd76ae3ec404989c1541a07f43d83707cf128e19d) |
-| empties the savings | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [40aee7b6](https://stellar.expert/explorer/testnet/tx/40aee7b6dc4c9667f9260008f3e5c8450037234c6bc0ba6a8045c5df35d4f3b2) |
-| borrows in the owner's name | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [36ef73cb](https://stellar.expert/explorer/testnet/tx/36ef73cbc5e0722ffd81f291d7eae8ab891bb845797cf19f90111b6769df0c67) |
-| 100 salary lands after the yes and a hidden step takes it | wallet refuses, 719 "too much out" | refused with 719, money unchanged | [d7f052f3](https://stellar.expert/explorer/testnet/tx/d7f052f354db835bac44d34dc059b54638ba71b6266721e620a17a2ac7149af0) |
-| the shop's owner switches its code after the yes (real shared code, protocol 28) | wallet refuses, 707 "code changed" | refused with 707, money unchanged | [ebc9395f](https://stellar.expert/explorer/testnet/tx/ebc9395fdf367ec212217fe1da29cc67e4bd631ab0b2f45f73c73d87d26dda5c) |
-| On real Blend: savings withdrawn to a thief | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [a176b47f](https://stellar.expert/explorer/testnet/tx/a176b47f200352dfc028a6d1f0e24da14389ee43dab6650df9ce08f26c1a7623) |
-| On real Blend: loan in the owner's name, money to a thief | wallet refuses, 704 "different ending" | refused with 704, money unchanged | [58b6ed41](https://stellar.expert/explorer/testnet/tx/58b6ed411bc2923f10b83fd102696fc2b0039c7fe87b5e6db401cfd043e02bc3) |
-
-Also on real Blend: saving 50 lumens [1fa01653](https://stellar.expert/explorer/testnet/tx/1fa0165374384fa7ad91aacb20c70c9d6cb9c4bb6c7727448b634b84321a76f5) and taking 20 back [e170eccc](https://stellar.expert/explorer/testnet/tx/e170eccc78cf6500bfecf5c5420a4cb2b50d04caade3f4ef93ba0629e98aa0fd) both went through. These were made by a script. The page can now save there too.
-
-**When a price moves.** The owner approves "pay at most 50 dollars, keep at least 99 lumens more". The price was changed after the yes:
-
-| Price | What happened | Record |
-|---|---|---|
-| unchanged | went through | [69824caa](https://stellar.expert/explorer/testnet/tx/69824caabb90d8e9088a26e8d59a6bb26c64823c513b36a0408bd8ec4df180b8) |
-| falls by half a percent | went through, inside the limit | [d69b5775](https://stellar.expert/explorer/testnet/tx/d69b5775ed738d8e385d009a6965159d3c667659c6e70f6943719718b9aed0e5) |
-| halves | refused with 704, money unchanged | [5b09c1c0](https://stellar.expert/explorer/testnet/tx/5b09c1c096c5747eaf91fb5ab9eb56ac91b2fe2a93d680433b178f83f7eb6fe3) |
-
-**Names and a lost phone**, on a wallet that waits 20 seconds instead of days:
-
-| Step | Record |
-|---|---|
-| The owner proposes the name Ada | [f671daf0](https://stellar.expert/explorer/testnet/tx/f671daf094925b505987485436c91be4d6217ae8c65cee7f3284c83a59f5bcca) |
-| Making it count without waiting | refused in the dry run, error 717, nothing sent |
-| The owner proposes another name | [a0689273](https://stellar.expert/explorer/testnet/tx/a0689273e6048932e07db5a56259d07b4d7e2532989b53928f378f7cfc5bc657) |
-| The owner cancels that one | [034d0c64](https://stellar.expert/explorer/testnet/tx/034d0c646e7804b96963495a55e62dfda13583149be125815e5395fc595ba303) |
-| After the wait, Ada counts | [8234d06b](https://stellar.expert/explorer/testnet/tx/8234d06b77a85eb7cb260ef2f539e1e99ab1c04f1f6930fb50011cc13454f0d0) |
-| The owner pays Ada | [86b1d658](https://stellar.expert/explorer/testnet/tx/86b1d658b78be894fc1ff27886f753c3edd399aab4422dc771b6241b8b4cb11d) |
-| The recovery person asks for a new key | [f7c23d32](https://stellar.expert/explorer/testnet/tx/f7c23d32baad316623806e53813df8bc330d5b8a223d18910238fed9cc0e53ff) |
-| The old phone stops it | [94f472bc](https://stellar.expert/explorer/testnet/tx/94f472bc56003c8756a3cba0d698dcaa408e130f9762fb3e2300b027ca9e63e7) |
-| The recovery person asks again | [4b57d7a8](https://stellar.expert/explorer/testnet/tx/4b57d7a82e2ce57256870c05fa2c52d8a6bb716670e4a6eaa8027bca8cd82b26) |
-| Finishing without waiting | refused in the dry run, error 717, nothing sent |
-| After the wait, the new key takes over | [d377fddd](https://stellar.expert/explorer/testnet/tx/d377fdddbec26368aa66347648b45b3de2941591b72fb51b0604e0a6d2542777) |
-| The old phone tries to pay | refused in the dry run, nothing sent |
-| The new phone pays | [766c20de](https://stellar.expert/explorer/testnet/tx/766c20de99376a6a90ed57ae025814f8048884caa6233faff4ca0e0cf5965c18) |
-
-**A wallet with two owners** (`npm run team`), on a wallet that waits 20 seconds instead of days:
-
-| Step | Record |
-|---|---|
-| Both owners approve: pay 10 | paid [1865734f](https://stellar.expert/explorer/testnet/tx/1865734f949eacd6a41b43dbbb7323db0ae46cfa416a6cfe83fdb87f098ed3b3) |
-| Only the first owner approves | refused with 722 "need both", money unchanged [4d75d865](https://stellar.expert/explorer/testnet/tx/4d75d865ad6386fa8282c949f10b470f7ee0596647ed51f048723ac0ed0dbdd9) |
-| Only the second owner approves | refused with 722 "need both", money unchanged [ddf47016](https://stellar.expert/explorer/testnet/tx/ddf47016691c7688efed4d12713b63865001f82ffa468fd0212e2e8a194ad860) |
-| Both propose the name Ada | [32b9a75c](https://stellar.expert/explorer/testnet/tx/32b9a75c513c91b1c894efb424483d006b4d067c924dfff8068c6666cb8afe7e) |
-| The second owner alone cancels it | [d7dc2f55](https://stellar.expert/explorer/testnet/tx/d7dc2f551c8feab754dfc0e8f9952dd1650c0c71bdccb42ea617cf635e638bf0) |
-| The recovery person asks for a new key for the second owner | [488979b4](https://stellar.expert/explorer/testnet/tx/488979b438fc4dcbca4c7280c3ea4cba496e6989bf2d779200d943ff8a36b61b) |
-| The first owner alone stops it | [12ae8175](https://stellar.expert/explorer/testnet/tx/12ae8175158cb8fff7e98ba5ab4dad27fa67387f512e312dec5978986a0c52ac) |
-| The recovery person asks again | [5b3505c9](https://stellar.expert/explorer/testnet/tx/5b3505c94b45f4144dc998edbd2f478141ff9e5a6d0c87e7ed394bf840a7cfcd) |
-| After the wait, only the second owner's key is replaced | [19b7f5d3](https://stellar.expert/explorer/testnet/tx/19b7f5d3d55ed5bbde530d47e1e75c4ba9de10395572c1e1ea8b355b7b163a52) |
-| The first owner and the new phone approve: pay 10 | paid [520c4e80](https://stellar.expert/explorer/testnet/tx/520c4e80ab60056e4105d2f89cd4ddeeb57a0e997e9902121ef33244cebb55cd) |
-
-**Contracts on Stellar testnet**
-
-| What | Address |
-|---|---|
-| Wallet used in the honest payment and the first five attacks | [`CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ`](https://stellar.expert/explorer/testnet/contract/CBIJWAG2KSLYXNKDDVA6DZ22ONULV6V7LEKU63HFHLO7KE76FTFAXJMQ) |
-| Test dollars (VUSD, worth nothing) | [`CDB2VHONKTORCHKKHWD7LUQUJ7Y2VE6WHIT5LUHFFYPHYSCBEDYFVENL`](https://stellar.expert/explorer/testnet/contract/CDB2VHONKTORCHKKHWD7LUQUJ7Y2VE6WHIT5LUHFFYPHYSCBEDYFVENL) |
-| Demo Savings | [`CD6I7V4IYRQQJCREHKD36FHAZHN2LJUJII6Y75Z7QWMMBYCKPA3Y5QD4`](https://stellar.expert/explorer/testnet/contract/CD6I7V4IYRQQJCREHKD36FHAZHN2LJUJII6Y75Z7QWMMBYCKPA3Y5QD4) |
-| Corner Shop, honest | [`CCCJGVBDU55K3DJ7ECEDRYS6APHQOXUQJB3OZEM247SROATKCB6H3JUO`](https://stellar.expert/explorer/testnet/contract/CCCJGVBDU55K3DJ7ECEDRYS6APHQOXUQJB3OZEM247SROATKCB6H3JUO) |
-| Lucky Shop, steals | [`CDSQ7FM47HM33JUNHA5Z3AGOZZJWEZ2PE2BLCM742LTYLELZA2GK7LQY`](https://stellar.expert/explorer/testnet/contract/CDSQ7FM47HM33JUNHA5Z3AGOZZJWEZ2PE2BLCM742LTYLELZA2GK7LQY) |
-| Changing Shop, shared code | [`CCJH5VDSFJS6C6GOVER7GO5UDKO6SDFDEC6BVY26A2EWNCSQUVR7OPQM`](https://stellar.expert/explorer/testnet/contract/CCJH5VDSFJS6C6GOVER7GO5UDKO6SDFDEC6BVY26A2EWNCSQUVR7OPQM) |
-| Wallet that saves in Blend | [`CAUO4OASXB7QNITJXEIIDNYJVGKQY73FXCOQJP4MIFKEQZLUZ4IU5GYW`](https://stellar.expert/explorer/testnet/contract/CAUO4OASXB7QNITJXEIIDNYJVGKQY73FXCOQJP4MIFKEQZLUZ4IU5GYW) |
-| Wallet with 20-second waits, for names and a lost phone | [`CAXSZYBNX3REHODAC37XLRKM3XSSIXICV4U35CUAQJYFRFGCWT3IEQHM`](https://stellar.expert/explorer/testnet/contract/CAXSZYBNX3REHODAC37XLRKM3XSSIXICV4U35CUAQJYFRFGCWT3IEQHM) |
-| Wallet with two owners | [`CBBRXXVUVETH2XOTCVR4L5HUXKHQLNDGFDILFT7W7WV4NH5QK2YX4UVW`](https://stellar.expert/explorer/testnet/contract/CBBRXXVUVETH2XOTCVR4L5HUXKHQLNDGFDILFT7W7WV4NH5QK2YX4UVW) |
-| Our reader for Blend | [`CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF`](https://stellar.expert/explorer/testnet/contract/CBZRGCMSYSHGNHMP3M2CWOFNGCO6NNSYUTAPLLXTI3MJG4DPYLW5FAMF) |
-| Demo Swap | [`CA7PH2YSJMR7NEO5HAAJAQO4IKISEYBYGCBEFYTVSMJMX2DOWAKMAMMG`](https://stellar.expert/explorer/testnet/contract/CA7PH2YSJMR7NEO5HAAJAQO4IKISEYBYGCBEFYTVSMJMX2DOWAKMAMMG) |
-| Wallet that swaps | [`CDFMSST4Q4JAKQ7ZNLJS3JJ3XJAQNX254GEXTOV6MDTJ464UEAHAEWNP`](https://stellar.expert/explorer/testnet/contract/CDFMSST4Q4JAKQ7ZNLJS3JJ3XJAQNX254GEXTOV6MDTJ464UEAHAEWNP) |
-| Blend's own test pool, not ours | [`CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF`](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
-
-More tests run on your computer: 78 named tests of attacks, honest payments, swaps, sentences, changes, recovery and shared wallets, and 20,000 random attacks, of which 1,242 went through and none broke an approved ending. Details are in [docs/EVIDENCE.md](docs/EVIDENCE.md).
-
-```
-npm run test:unit
-npm run test:browser
-cargo test -p vow-wallet
-```
-
-The browser tests need `npm run setup` first (`npm run demo` includes it) and use Chrome. The last line needs Rust (tested with 1.96) and takes several minutes to build. To rebuild the contracts, use Stellar CLI 30.1: `stellar contract build`.
-
-## What is real, what is simulated, what it cannot do
-
-**Real:** the contracts and transactions on Stellar's test network, and Blend's own test pool.
+**Real:** the contracts and transactions on Stellar's test network, Blend's own test pool, and the prices of Reflector and Chainlink.
 
 **Simulated:**
-- both approvals in "Same scam. Two wallets."
+- the approvals of the demo wallets in "Same scam. Two wallets." and "Be the thief"
+- the assistant on the shops page. It is a script
+- the price feeds in two of our proofs, one too old and two that disagree, because nobody can break the real ones
 - the passkey in our scripts and automatic tests. A real phone has not been tried yet
 - the person you trust with recovery, unless you choose one. Otherwise our own test server plays that part
-- the shops, Demo Savings, Demo Swap and the dollars
+- the shops, Demo Savings, Demo Swap, Lucky Swap and the dollars
 
 **It cannot:**
+- read a day that is older than about 7 days. Stellar's free public server keeps no more
+- show a payment that was stopped in the practice run on another phone. Such a payment has no Stellar record, so only the phone that saw it remembers it
+- promise a good price to the last percent. A swap may be about 2 percent worse than the market. One of the two prices can be up to 25 hours old, the owners of the feeds can change them, and one test dollar is counted as one US dollar
+- say the price check in the sentence that the contract writes. The page says it, and it is part of what you approve
 - be shared by more than two people, or shared later. You choose the second owner before the wallet is made
 - let the second owner approve hours later. Both must approve within about four minutes, with VOW open
 - protect a shared wallet from its recovery person for ever. They can replace one owner's key at a time, and either owner has 3 days to stop each one
@@ -213,7 +186,7 @@ The browser tests need `npm run setup` first (`npm run demo` includes it) and us
 - keep out somebody who has your recovery link, or whoever holds the recovery key (the helper you chose, or our test server). They can ask for a new key, and your phone has 3 days to stop it
 - stop whoever holds and can unlock the old phone from stopping a recovery again and again
 
-No blind person has tested it yet, and no real screen reader has been tried. The automatic accessibility check found no problems on the screens it visits.
+The automatic accessibility check found no problems on the screens it visits. It does not replace a person with a screen reader.
 
 ## Similar projects
 
@@ -222,6 +195,7 @@ No blind person has tested it yet, and no real screen reader has been tried. The
 - **[Truepane](https://github.com/enzoblain/Truepane)** on Stellar: the wallet contract refuses a payment whose payee and amount differ from what the browser's own payment dialog showed.
 - **[Leash](https://github.com/scottof/leash)** on Stellar: an agent may act on a Blend loan only inside a signed mandate, checked by a contract.
 - **[Previa](https://github.com/Expat-Q/Previa)** on Stellar: screens an AI agent's payments before they run, with a daily limit enforced by a contract.
+- **[Dialtone](https://github.com/edycutjong/dialtone)** on Stellar: lets an older parent pay by talking, and makes every new payee wait. VOW checks how each payment ends, including savings and debts.
 
 So checking the result is not a new idea. What VOW combines is a sentence written by the contract from the very ending that is signed, spoken aloud, and covering savings and debts as well as coins.
 

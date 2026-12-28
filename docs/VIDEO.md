@@ -1,23 +1,29 @@
 # Video script, under 2 minutes
 
-These steps passed in Chrome on this PC with a simulated passkey. Check by ear that the voice speaks before you record. Record the screen with its sound on, so that the wallet's voice is heard. Before you start: make a wallet. The page keeps a few pairs of demo wallets ready, so do not press "Rob them both" many times just before you record.
+**Before you record**
+- Use your own phone or iPad for the part with the finger. Then nothing needs the words "simulated passkey", except the note that is already on the two-wallets page.
+- Make a wallet first, put 200 dollars in savings, and swap 20 dollars for lumens. Tidy the screen: no notifications.
+- Listen once: is the voice loud enough in the recording? Record the sound of the phone too.
+- The page keeps four pairs of demo wallets ready. Do not press "Rob them both" many times just before.
+- You may cut the waiting, but write "wait cut" on the screen.
 
 | Time | On the screen | Say |
 |---|---|---|
-| 0:00 | Black screen | "Close your eyes. Would you approve a payment now? Blind people often have to trust what the website reads to them." |
-| 0:12 | "See the same scam hit two wallets", then "Rob them both" | "One scam, two wallets. Both approve it, for real, on Stellar's test network." |
-| 0:20 | The steps appear while it waits. You may cut this wait, but write "wait cut" on the screen | Stay silent. |
-| 0:30 | "One wallet was robbed" | Stay silent. Let the page say the result. |
-| 0:46 | "See how" | "The shop was paid, then it took the savings. The ordinary wallet kept that. VOW compared the ending with the one it approved, and Stellar undid everything." |
-| 1:02 | VOW, "Your wallet", then the honest shop, "Pay with VOW", type 50, "Next: hear the ending" | "Now with my own finger. The shop asks for 50 dollars." |
-| 1:12 | Press "Hear the ending" | Stay silent. Let the wallet speak its sentence. |
-| 1:22 | "Approve this ending", passkey, "Paid" | "The wallet contract wrote that sentence, and my passkey signed that ending." |
-| 1:32 | README, the table of attacks | "We did the same against Blend's own test pool. Savings theft and a loan in my name were both refused." |
-| 1:42 | "What it cannot do" in the README | "It is a test, it is not audited, and it cannot stop you trusting a scammer by choice." |
-| 1:52 | Name and link | "VOW. Pay with your eyes closed." |
+| 0:00 | The welcome screen. Press "Rob them both" | "Same scam. Two wallets. A dishonest shop asks both for 50 dollars, for real, on Stellar's test network." |
+| 0:10 | The steps appear while it waits (wait cut) | Stay silent. |
+| 0:14 | "One wallet was robbed" | Let the page say it: "The ordinary wallet lost 200 dollars. VOW lost nothing." |
+| 0:22 | You, with your eyes closed, holding the phone | "Now close your eyes. Blind people have to trust whatever a website reads to them. Would you approve this?" |
+| 0:32 | The honest shop, "Pay with VOW", 50, "Next: hear the ending", "Hear the ending" | Stay silent. The wallet says: "Corner Shop gets 50 dollars. You pay at most 50 dollars and keep at least 450. Nothing else changes." |
+| 0:46 | "Approve this ending", your finger, "Paid" | "The wallet contract wrote that sentence. My finger signed that ending, not a set of instructions." |
+| 0:56 | The scam shop, "Empty the savings", approve anyway, "Stopped" | "This shop also says 50 dollars. But it wants my savings too." |
+| 1:06 | "See how it was stopped", scroll slowly | "The shop was paid, the savings left, VOW compared the ending, and Stellar undid every step. This list comes from Stellar's own record." |
+| 1:20 | "Save in Blend", save 10 lumens, "Paid" | "It protects real savings too. This is Blend's own test pool, and it was not made by us." |
+| 1:32 | "Be the thief", three hidden steps, "Stopped" | "Think I chose easy scams? Write your own. The link is below." |
+| 1:42 | The README, "What it cannot do" | "It is a test. It is not audited, it cannot stop you trusting a scammer by choice, and a hacked phone can lie." |
+| 1:52 | The welcome screen with the name and the link | "VOW. Pay with your eyes closed." |
 
-Do not say: first, secure, audited, or that a blind person tested it.
+**Do not say:** first, secure, audited, or that a blind person tested it, unless one did and agreed.
 
-If it is recorded with Chrome's virtual passkey, put "simulated passkey" on the screen. With a real finger or face, that is not needed.
+**If you record on a computer** with Chrome's virtual passkey instead of a real finger, write "simulated passkey" on the screen from 0:22 on.
 
-The two-wallets page says on the screen that its approvals are simulated. Do not cover that note.
+**If Stellar or the page is slow on that day:** the two-wallets page can show one earlier robbery. It says on the screen that it was recorded. Leave that sentence visible.
