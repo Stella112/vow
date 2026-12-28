@@ -10,7 +10,7 @@ VOW is a talking Stellar wallet. You approve how a payment must **end**, and the
 
 **[vow-wallet.duckdns.org](https://vow-wallet.duckdns.org/#two-wallets)**: press **Rob them both**. One press, nothing to install, no wallet and no passkey needed.
 
-One request from a dishonest shop goes to an ordinary Stellar account and to a VOW wallet, both for real, in about 20 seconds. **See how it was stopped** then lists what happened inside, from Stellar's own record. Our server holds the throwaway keys of both demo wallets, so both approvals there are simulated.
+One request from a dishonest shop goes to an ordinary Stellar account and to a VOW wallet, both for real, in about half a minute. **See how it was stopped** then lists what happened inside, from Stellar's own record. Our server holds the throwaway keys of both demo wallets, so both approvals there are simulated.
 
 Do you think we chose easy scams? **[Be the thief](https://vow-wallet.duckdns.org/#thief)**: write your own attack, with up to three hidden steps, against a wallet that approved one honest payment. Stellar runs it for real. An attack that could never work is not sent, and the page says so.
 
@@ -55,7 +55,7 @@ npm ci
 npm run demo
 ```
 
-`npm run demo` is the one command. It took MINUTES minutes in our clean-folder test, and most of that is waiting for the test network. Then open **http://localhost:5173**. Use exactly `localhost`, because passkeys belong to one site name. The next time, `npm start` is enough.
+`npm run demo` is the one command. It took 8 and a half minutes in our clean-folder test, and most of that is waiting for the test network. Then open **http://localhost:5173**. Use exactly `localhost`, because passkeys belong to one site name. The next time, `npm start` is enough.
 
 **Environment variables:** none to set. The command makes its own throwaway test keys and writes them to a git-ignored `.env`, in the shape of [.env.example](.env.example). To run your own online copy, see [deploy](deploy).
 

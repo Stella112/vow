@@ -45,7 +45,7 @@ function welcome() {
     announce("Your device will ask for your finger, face or screen lock.");
     try {
       const passkey = await createPasskey();
-      announce("Making your wallet. This takes about ten seconds.");
+      announce("Making your wallet. This takes about 15 seconds.");
       const made = await createWallet(passkey.key, helper, partner);
       keep("vow", JSON.stringify({ ...made, passkey: btoa(String.fromCharCode(...passkey.id)), key: btoa(String.fromCharCode(...passkey.key)) } satisfies Saved));
       keep("partner", "");

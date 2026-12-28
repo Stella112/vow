@@ -54,7 +54,7 @@ export function beTheThief(back: Back) {
 async function attack(hidden: Hidden[], back: Back) {
   const steps = el("ol", { className: "steps live" });
   const now = el("p", { className: "sentence" }, "Attacking the wallet.");
-  const here = show(TITLE, now, steps, el("p", { className: "note" }, "This takes about 15 seconds, because the payment is real."), button("Stop watching", () => beTheThief(back)));
+  const here = show(TITLE, now, steps, el("p", { className: "note" }, "This takes 15 to 25 seconds, because the payment is real."), button("Stop watching", () => beTheThief(back)));
   talk("Attacking the wallet.");
   const tell = (text: string) => {
     if (!here()) return;

@@ -9,7 +9,7 @@ npm ci
 npm run demo
 ```
 
-It takes about MINUTES minutes, sets itself up on the test network, and serves the wallet on http://localhost:5173 and the shops on http://localhost:5174. No environment variables are needed. It writes throwaway test keys to a git-ignored `.env`. Later, `npm start` is enough.
+It takes about 10 minutes, sets itself up on the test network, and serves the wallet on http://localhost:5173 and the shops on http://localhost:5174. No environment variables are needed. It writes throwaway test keys to a git-ignored `.env`. Later, `npm start` is enough.
 
 **Tests**
 

@@ -45,7 +45,7 @@ export async function robThem(back: Back) {
   const scam = picked;
   const steps = el("ol", { className: "steps live" });
   const now = el("p", { className: "sentence" }, "Robbing both wallets.");
-  const here = show(TITLE, now, el("p", {}, LIES[scam].what), steps, el("p", { className: "note" }, `This takes about 20 seconds, because the payments are real. ${SIMULATED}`), button("Stop watching", () => twoWallets(back)));
+  const here = show(TITLE, now, el("p", {}, LIES[scam].what), steps, el("p", { className: "note" }, `This takes about half a minute, because the payments are real. ${SIMULATED}`), button("Stop watching", () => twoWallets(back)));
   // Said from the press itself: phones only let a page speak later if it has spoken from a press.
   talk("Robbing both wallets.");
   try {
@@ -85,8 +85,9 @@ async function robbery(scam: ScamName, here: () => boolean, tell: (text: string)
   if (!p.finish || !p.unsigned) throw new Error("The practice run failed, so nothing was sent.");
   tell(`VOW will approve this ending: ${p.sentence}`);
   const { hash, answer } = await robPair(pair.id, { scam }, p.unsigned);
+  tell("Both wallets approved.");
   const vowHash = await p.finish(answer, false, pair.pass);
-  tell("Both wallets approved, and both payments are sent. Waiting for Stellar.");
+  tell("Both payments are sent. Waiting for Stellar.");
   const [one, two] = await Promise.all([record(hash), record(vowHash)]);
   if (!one || !two) throw new Error("Stellar did not say in time how the two payments ended.");
   const [ordinaryHas, vowHas] = await Promise.all([dollars(pair.ordinary, one.ledger), dollars(pair.vow, two.ledger)]);

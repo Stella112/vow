@@ -2,7 +2,7 @@
 // wallet, each with 500 test dollars and 200 in Demo Savings. Every pair goes to one visitor.
 // Both keys are throwaway keys in this server's memory, so both approvals are SIMULATED. The
 // payments are real testnet transactions.
-import { Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Asset, BASE_FEE, Keypair, Operation, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { Refused, hex, makeWallet, need, server, spec, submit, type Env } from "./ledger.ts";
 import { again } from "../shared/again.ts";
 import { approvable, payloadOf, type Answer } from "../shared/approval.ts";
@@ -87,7 +87,8 @@ async function touch(finger: CryptoKey, payload: Uint8Array, origin: string): Pr
 }
 
 async function simulate(wallet: string, f: string, args: xdr.ScVal[], auth?: xdr.SorobanAuthorizationEntry[]) {
-  const draft = new TransactionBuilder(await again(() => server.getAccount(config.payer)), { fee: BASE_FEE, networkPassphrase: config.passphrase })
+  // A practice run does not look at the account's number, so nobody has to ask Stellar for it.
+  const draft = new TransactionBuilder(new Account(config.payer, "0"), { fee: BASE_FEE, networkPassphrase: config.passphrase })
     .addOperation(Operation.invokeContractFunction({ contract: wallet, function: f, args, auth })).setTimeout(90).build();
   const practice = await again(() => server.simulateTransaction(draft));
   if (!rpc.Api.isSimulationSuccess(practice)) throw new Error(practice.error);
