@@ -38,6 +38,7 @@ test("honest shop, start to finish, every screen accessible", async ({ page }) =
   await press(page, "People and apps", "Show my balance", "Back to my wallet");
 
   await press(page, "Pay");
+  await accessible(page);
   await page.getByRole("link", { name: "Go to the honest shop" }).click();
   const shop = await new AxeBuilder({ page }).analyze();
   expect(shop.violations.map((v) => v.id)).toEqual([]);
