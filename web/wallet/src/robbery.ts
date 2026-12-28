@@ -129,7 +129,7 @@ function results(r: Robbery, back: Back) {
   const loss = (s: Side) => { const n = lost(s, PRICE); return n === 0n ? "nothing" : `${amount(n)} dollars`; };
   const when = r.recorded ? `Recorded earlier, on ${r.recorded}. This is not happening now.` : "";
   const text = [when, `The ordinary wallet lost ${loss(r.ordinary)}. VOW lost ${loss(r.vow)}.`].filter(Boolean).join(" ");
-  const how = button("See how it was stopped", () => { how.replaceWith(steps(r)); document.querySelector<HTMLElement>("#how")!.focus(); });
+  const how = button("See how it was stopped", () => { how.replaceWith(steps(r)); document.querySelector<HTMLElement>("#how")!.focus(); }, true);
   const here = show(title,
     ...(when ? [el("p", { className: "alarm" }, when)] : []),
     el("p", {}, what),
@@ -140,7 +140,7 @@ function results(r: Robbery, back: Back) {
     button("Hear this", () => talk(text)),
     button(r.recorded ? "Try it for real" : "Rob two new wallets", () => twoWallets(back)),
     button("Be the thief: write your own attack", () => beTheThief(back)),
-    el("p", { className: "sentence" }, SIMULATED),
+    el("p", { className: "simulated" }, SIMULATED),
     leave(back),
     el("p", { className: "note" }, "Our server holds the throwaway keys of both wallets. Some ordinary wallets show a warning first. This one approves."),
     el("p", { className: "note" }, r.tried ? `VOW would have warned you too. Its practice run saw that the shop tried to ${r.tried}. We sent it anyway, to show that Stellar undoes it.`

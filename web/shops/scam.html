@@ -21,22 +21,27 @@
       <p class="note">Demo shop on the test network. Nothing is really sold.</p>
     </header>
     <main>
-      <h1>Try to be robbed</h1>
+      <h1>This shop steals</h1>
+      <p>It says 50 dollars, and then it tries something else. Pick a trick, pay, and see what your wallet does.</p>
       <p class="sentence">Price: 50 dollars</p>
-      <p>This shop says 50 dollars and then tries something else. It is made for testing, and the money is test money.</p>
       <fieldset>
         <legend>Pick a trick</legend>
         <label class="check"><input type="radio" name="trick" value="more" checked /> Take 100 more than the price</label>
         <label class="check"><input type="radio" name="trick" value="other" /> Send the money to somebody else</label>
-        <label class="check"><input type="radio" name="trick" value="savings" /> Empty the savings</label>
         <label class="check"><input type="radio" name="trick" value="borrow" /> Borrow in your name</label>
-        <label class="check"><input type="radio" name="trick" value="code" /> Use a shop whose code was secretly changed</label>
-        <label class="check"><input type="radio" name="trick" value="price" /> Swap your dollars at a terrible price</label>
-        <label class="check"><input type="radio" name="trick" value="fake" /> Use a fake coin with the same name</label>
-        <label class="check"><input type="radio" name="trick" value="permission" /> Hide a permission to take money later</label>
+        <details>
+          <summary>More tricks</summary>
+          <label class="check"><input type="radio" name="trick" value="savings" /> Empty the savings</label>
+          <p class="note">For this one, first put 200 dollars in savings in your wallet.</p>
+          <label class="check"><input type="radio" name="trick" value="code" /> Use a shop whose code was secretly changed</label>
+          <p class="note">The shop's code was changed right after your wallet was made.</p>
+          <label class="check"><input type="radio" name="trick" value="price" /> Swap your dollars at a terrible price</label>
+          <label class="check"><input type="radio" name="trick" value="fake" /> Use a fake coin with the same name</label>
+          <label class="check"><input type="radio" name="trick" value="permission" /> Hide a permission to take money later</label>
+        </details>
       </fieldset>
-      <p class="note">For the savings trick, first put 200 dollars in savings in your wallet. For the code trick, the shop's code was changed right after your wallet was made.</p>
       <button type="button" class="main" id="pay" disabled>Pay with VOW</button>
+      <p><a class="plain" href="__WALLET__/">Back to VOW</a></p>
       <script type="module" src="/src/shop.ts"></script>
     </main>
   </body>

@@ -1,7 +1,7 @@
 // Savings, loans and swapping. All of them only make a request. The ending is heard and approved like any other.
 import { blendEnding, blendStep, closeEnding, config, loanEnding, money, readBook, readRecords, swapEnding, swapStep, toClose, type Money, type Step } from "./chain.ts";
 import { growth } from "./day.ts";
-import { announce, button, el, hidden, show, talk, type Saved } from "./ui.ts";
+import { announce, button, el, hidden, lines, show, talk, type Saved } from "./ui.ts";
 import { about, amount, owing, parseAmount } from "./words.ts";
 import type { Ending } from "../../kit/ending.ts";
 
@@ -60,10 +60,11 @@ export async function savingsScreen(me: Saved, ready: Ready, demo: () => void, h
       : [m.blend.shares > 0n ? `Your savings in Blend are worth about ${about(m.blend.worth)} lumens today.` : "You have no savings in Blend yet.",
         ...(m.blend.owed > 0n ? [`You owe about ${owing(m.blend.owed)} lumens to Blend.`] : [])]),
   ].join(" ");
-  const now = show(TITLE, el("p", { className: "sentence" }, text), button("Hear this", () => (hidden() ? announce(text) : talk(text))),
-    ...(blend && m.blend ? inBlend(me, ready, m, m.blend, again, () => now()) : []),
-    el("h2", {}, "Demo Savings"), button("Put 200 dollars in savings", demo),
-    ...(knows(config.lumens, config.swap, config.fairPrice) ? [el("h2", {}, "Dollars and lumens"), button("Swap dollars for lumens", () => swapScreen(me, ready, again))] : []),
+  const swap = knows(config.lumens, config.swap, config.fairPrice) ? [button("Swap dollars for lumens", () => swapScreen(me, ready, again))] : [];
+  const now = show(TITLE, el("p", { className: "sentence small" }, ...lines(text)), button("Hear this", () => (hidden() ? announce(text) : talk(text))),
+    el("h2", {}, "Demo Savings"), el("p", { className: "note" }, "A small savings app of ours, to try things with."),
+    button("Put 200 dollars in savings", demo),
+    ...(blend && m.blend ? inBlend(me, ready, m, m.blend, again, () => now(), swap) : swap),
     button("Back to my wallet", home));
   announce(text);
 }
@@ -73,7 +74,8 @@ export function closeLoan(me: Saved, ready: Ready) {
   void ready(me, (m) => blendStep(me.wallet, "repay", toClose(m)), closeEnding, (m) => (m.lumens < toClose(m) ? "lumens" : null));
 }
 
-function inBlend(me: Saved, ready: Ready, m: Money, { worth, owed }: NonNullable<Money["blend"]>, again: () => void, here: () => boolean) {
+/** `swap` is the button that gets lumens, and those come before everything else in Blend. */
+function inBlend(me: Saved, ready: Ready, m: Money, { worth, owed }: NonNullable<Money["blend"]>, again: () => void, here: () => boolean, swap: HTMLElement[]) {
   const units = "Blend counts shares, so the ending you hear speaks of units.";
   const gone = (n: bigint) => (x: Money) => (x.lumens < n ? "lumens" : null);
   const save = () => askAmount("Save lumens in Blend", units, "How many lumens do you want to save?",
@@ -106,15 +108,16 @@ function inBlend(me: Saved, ready: Ready, m: Money, { worth, owed }: NonNullable
     announce(text);
   }, again);
   return [
-    el("h2", {}, "Savings that earn interest (Blend)"),
-    el("p", { className: "note" }, "Blend is a lending app that VOW did not make. This is its test pool. It counts your savings in shares, not in lumens."),
-    ...(m.lumens > 0n ? [button("Save lumens in Blend", save, true)] : [el("p", {}, "You have no lumens to save. Swap some dollars for lumens first.")]),
-    ...(worth > 0n ? [button("Take lumens out of Blend", take), grown] : []),
     ...(owed > 0n || room > 0n ? [
       el("h2", {}, "Your loan"),
       el("p", { className: "note" }, "A loan costs interest every moment. If you owe too much compared with your savings there, Blend can sell those savings to pay it."),
       ...(owed > 0n ? [el("p", { className: "note" }, LITTLE_MORE), button("Close my loan", close, true), button("Pay back some", payBack)] : []),
       ...(room > 0n ? [button("Borrow lumens from Blend", borrow)] : []),
     ] : []),
+    el("h2", {}, "Savings that earn interest (Blend)"),
+    el("p", { className: "note" }, "Blend is a real lending app that VOW did not make. This is its test version. It works with lumens, Stellar's own coin, and not with dollars."),
+    ...(m.lumens > 0n ? [button("Save lumens in Blend", save)] : [el("p", {}, "You have no lumens to save. Swap some dollars for lumens first.")]),
+    ...(worth > 0n ? [button("Take lumens out of Blend", take), grown] : []),
+    ...swap,
   ];
 }

@@ -4,6 +4,7 @@ import { flatLine, hush, speak } from "./speech.ts";
 
 const main = document.querySelector<HTMLElement>("#main")!;
 const status = document.querySelector<HTMLElement>("#status")!;
+const footer = document.querySelector<HTMLElement>("footer")!;
 export const reader = document.querySelector<HTMLInputElement>("#reader")!;
 /** "Read everything to me", for people who see the screen but do not read. */
 export const aloud = document.querySelector<HTMLInputElement>("#aloud")!;
@@ -50,8 +51,14 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object 
   node.append(...children);
   return node;
 }
+/** Blue: go on. A speaker: it only talks. An arrow: back. Every other button is a choice. */
+const look = (text: string) => (/^(Hear|Repeat$|Tell me|Slower$|Stop talking$)/.test(text) ? "hear" : /^(Back|Stop watching)/.test(text) ? "back" : "");
 export const button = (text: string, click: () => void, important = false) =>
-  el("button", { type: "button", className: important ? "main" : "", onclick: click }, text);
+  el("button", { type: "button", className: important ? "main" : look(text), onclick: click }, text);
+/** One sentence under the other. Not one letter is changed. A first sentence of one word, like "Warning.", stays with the next. */
+export const lines = (text: string) => text.split(/(?<=\s\S*[.!?]) /).flatMap((s, i) => [...(i ? [" "] : []), el("span", {}, s)]);
+/** Links to the demos and the proofs, only where nobody is in the middle of something. */
+export const withLinks = () => { footer.hidden = false; };
 
 const letters = (s: string) => s.replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -131,6 +138,7 @@ export function show(title: string, ...children: Child[]) {
   hush();
   flatLine(false);
   status.textContent = "";
+  footer.hidden = true;
   const mine = ++screenNumber;
   const heading = el("h1", { tabIndex: -1 }, title);
   main.replaceChildren(heading, ...children);

@@ -3,7 +3,7 @@ import { config, knownIn, money, readBook, readRecords } from "./chain.ts";
 import { PARTLY, dayName, midnight, tellDay, wholeDays } from "./day.ts";
 import { balanceText } from "./more.ts";
 import { hush, pace } from "./speech.ts";
-import { announce, button, earOnly, el, hidden, reader, show, stops, talk, why, type Saved } from "./ui.ts";
+import { announce, button, earOnly, el, hidden, lines, reader, show, stops, talk, why, type Saved } from "./ui.ts";
 
 const NORMAL = 0.95, SLOW = 0.7;
 
@@ -50,12 +50,11 @@ async function read(me: Saved, home: () => void, ear: boolean) {
       });
       const before = days[days.indexOf(day) + 1];
       const quiet = "Your day is only for your earphones.";
-      show(title, el("p", { className: records.whole ? "sentence" : "sentence alarm" }, ear ? quiet : short),
+      show(title, el("p", { className: records.whole ? "sentence small" : "sentence small alarm" }, ...lines(ear ? quiet : short)),
         button("Hear this day", () => say(`${title}. ${short}`), true),
-        ...(items.length ? [each] : []),
-        button("Repeat", () => talk(last, ear)), slower, button("Stop talking", hush),
-        ...(before === undefined ? [] : [button(before === midnight(now, -1) ? "Yesterday" : "The day before", () => open(before))]),
-        button("Choose a day", choose), button("Back to my wallet", home),
+        el("div", { className: "pair" }, ...(items.length ? [each] : []), button("Repeat", () => talk(last, ear)), slower, button("Stop talking", hush)),
+        el("div", { className: "pair" }, ...(before === undefined ? [] : [button(before === midnight(now, -1) ? "Yesterday" : "The day before", () => open(before))]), button("Choose a day", choose)),
+        button("Back to my wallet", home),
         ...(ear || !items.length ? [] : [el("h2", {}, "Each one"), el("ol", { className: "steps day" }, ...items.map((i) => el("li", {}, el("span", {}, i.text),
           ...(i.tx ? [el("a", { className: "plain", href: config.explorer + i.tx, target: "_blank", rel: "noopener" }, "Open the Stellar record (new tab)")] : []))))]));
       announce(ear ? quiet : short);

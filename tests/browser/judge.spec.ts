@@ -15,7 +15,11 @@ async function deposit(page: Page) {
 async function askFrom(page: Page, trick?: string, price = "50") {
   await press(page, "Pay");
   await page.getByRole("link", { name: trick ? "Go to the scam shop" : "Go to the honest shop" }).click();
-  if (trick) await page.getByLabel(trick).check();
+  if (trick) {
+    // Five of the eight tricks are behind "More tricks".
+    if (!(await page.getByLabel(trick).isVisible())) await page.getByText("More tricks").click();
+    await page.getByLabel(trick).check();
+  }
   await press(page, "Pay with VOW");
   await heading(page, "A shop wants a payment");
   await page.getByLabel("What price did you agree to, in dollars?").fill(price);
@@ -147,6 +151,10 @@ test("scams the wallet never allows, and saying no", async ({ page }) => {
   // The eighth scam: a real swap, for a tenth of what the dollars are worth.
   await press(page, "Pay");
   await page.getByRole("link", { name: "Go to the scam shop" }).click();
+  // By keyboard, like every other screen: a closed list opens with Enter.
+  await page.getByText("More tricks").focus();
+  await page.keyboard.press("Enter");
+  await accessible(page);
   await page.getByLabel("Swap your dollars at a terrible price").check();
   await press(page, "Pay with VOW");
   await heading(page, "A shop wants to swap");

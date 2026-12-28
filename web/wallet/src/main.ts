@@ -16,7 +16,7 @@ import { beTheThief } from "./thief.ts";
 import { inTime } from "../../../shared/again.ts";
 import { flatLine, hush } from "./speech.ts";
 import { receipt, seeHow } from "./steps.ts";
-import { aloud, announce, button, earOnly, el, hidden, keep, load, now, passkeyId, readScreen, reader, rememberStop, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { aloud, announce, button, earOnly, el, hidden, keep, lines, load, now, passkeyId, readScreen, reader, rememberStop, saved, show, talk, talkUnasked, why, withLinks, type Saved } from "./ui.ts";
 import { amount, parseAmount } from "./words.ts";
 import type { Ending } from "../../kit/ending.ts";
 
@@ -57,19 +57,48 @@ function welcome() {
       announce(why(error));
     }
   }, true);
-  const intro = "A talking wallet. You approve how a payment must end, and if that ending is broken, the payment is undone.";
-  const rob = "See one scam hit an ordinary wallet and a VOW wallet, for real, on the test network.";
-  show("Welcome to VOW", el("p", {}, intro), el("p", {}, rob), robButton(),
-    el("p", { className: "note" }, "It is read aloud. If you use a screen reader, tick the box at the top first."),
+  const intro = "VOW tells you how a payment will end, before you say yes. If it ends any other way, it is cancelled.";
+  const thief = "A thief attacks two wallets: an ordinary one, and VOW. The payments are real, with test money.";
+  show("Pay with your eyes closed", el("p", { className: "tagline" }, "You approve how it ends."), el("p", {}, intro),
+    el("h2", {}, "1. See a thief try"),
+    el("p", { className: "note" }, `${thief} It is read aloud. With a screen reader, tick the box at the top first.`),
+    robButton(),
+    el("h2", {}, "2. Try it yourself"),
+    el("p", { className: "note" }, "You get 500 test dollars. There are no secret words to write down."),
+    ...(partner ? [el("p", {}, "This wallet will have two owners. Both must approve every payment.")] : []),
+    ...(helper ? [el("p", {}, "You chose who helps if you lose this phone.")] : []),
     make,
-    el("p", { className: "note" }, "No secret words to write down. You get 500 test dollars."),
-    button("Hear this", () => talk(`${intro} ${rob}`)),
-    el("h2", {}, "With somebody else"),
-    ...(partner ? [el("p", { className: "note" }, "This wallet will have two owners. Both must approve every payment."), button("Do not share it", () => { keep("partner", ""); welcome(); })]
-      : [button("Share a wallet with somebody", () => void joinSomebody(back))]),
+    ...(partner ? [button("Do not share it", () => { keep("partner", ""); welcome(); })] : []),
+    ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []),
+    button("Hear this", () => talk(`You approve how it ends. ${intro} ${thief}`)),
+    button("Share a wallet, or help somebody", withSomebody));
+  withLinks();
+}
+
+/** Two people, before there is a wallet. */
+function withSomebody() {
+  show("With somebody else",
+    el("h2", {}, "One wallet for two people"),
+    el("p", { className: "note" }, "Both of you must approve every payment."),
+    button("Share a wallet with somebody", () => void joinSomebody(back)),
+    el("h2", {}, "If somebody else loses a phone"),
+    el("p", { className: "note" }, "You can help them to get their wallet back."),
     button("Help somebody else who loses a phone", () => void helpSomebody(back)),
-    el("p", { className: "note" }, helper ? "You chose who helps if you lose this phone." : "Want a trusted person or a second device to help if you lose this phone? Open their helper link here before you make your wallet. Without one, our test server plays that part."),
-    ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []));
+    el("h2", {}, "If you lose this phone"),
+    el("p", {}, "A person you trust can help you, too. Ask for their helper link, and open it on this phone before you make your wallet. Without one, our test server plays that part."),
+    button("Back", () => start()));
+}
+
+/** Everything that needs no wallet. */
+function demos(back: Back) {
+  const link = (name: string, hash: string, note: string) => [el("a", { className: "button", href: hash }, name), el("p", { className: "note under" }, note)];
+  show("Demos", el("p", {}, "The payments are real, on Stellar's test network. Only the last one needs a wallet."),
+    ...link("Same scam. Two wallets.", "/#two-wallets", "One thief, an ordinary wallet and VOW. Pick one of four scams."),
+    ...link("Be the thief", "/#thief", "Write your own attack on a VOW wallet."),
+    ...link("A loan that is still there", "/#loan", "Pay a loan back. The payment works, but a little is still owed. VOW can refuse that."),
+    ...link("A tricked assistant", `${SHOPS}/assistant.html`, "A shop fools a scripted assistant. Your wallet still says how the payment ends. You need a wallet for this."),
+    button("Back to VOW", () => back(saved())));
+  withLinks();
 }
 
 const robButton = () => {
@@ -82,7 +111,7 @@ async function home(me: Saved) {
   const words = el("p", { className: "sentence" }, "Reading your balance.");
   let text = "";
   const paint = () => {
-    words.textContent = text === "" ? "Reading your balance." : earOnly() ? "Your balance is only for your earphones." : hidden() ? "Your balance is hidden." : text;
+    words.replaceChildren(...lines(text === "" ? "Reading your balance." : earOnly() ? "Your balance is only for your earphones." : hidden() ? "Your balance is hidden." : text));
   };
   const hear = () => {
     if (!earOnly()) return hidden() ? announce("Your balance is hidden. Show it first.") : talk(text || "Still reading your balance.");
@@ -91,15 +120,23 @@ async function home(me: Saved) {
     announce(ask);
   };
   const [alarm, asked, team] = [el("div"), el("div"), el("div")];
+  const tile = (name: string, icon: string, open: () => void, important = false) => {
+    const it = button(name, open, important);
+    it.classList.add("tile", icon);
+    return it;
+  };
   const here = show("Your wallet", alarm, asked, words,
-    button("Hear my balance", hear, true),
-    el("h2", {}, "What do you want to do?"),
-    button("Pay", () => pay(me)),
-    button("Read my day", () => void myDay(me, () => void home(me))),
-    button("Savings and loans", () => void savingsScreen(me, ready, () => void saving(me), () => void home(me))),
-    button("People and apps", () => void peopleAndApps(me, back)),
+    button("Hear my balance", hear),
+    ...(load("tried") ? [] : [el("p", {}, "New here? Press Pay, and buy bread in the demo shop.")]),
+    el("div", { className: "tiles" },
+      tile("Pay", "pay", () => pay(me), true),
+      tile("Read my day", "day", () => void myDay(me, () => void home(me))),
+      tile("Savings and loans", "save", () => void savingsScreen(me, ready, () => void saving(me), () => void home(me))),
+      tile("People and apps", "people", () => void peopleAndApps(me, back))),
     team,
   );
+  words.classList.add("balance");
+  withLinks();
   paint();
   try {
     const [m, book] = await Promise.all([money(me.wallet), readBook(me.wallet)]);
@@ -158,6 +195,19 @@ function oldWallet() {
 const back = (me: Saved | null) => (me ? void home(me) : start());
 
 function pay(me: Saved) {
+  show("Pay",
+    el("h2", {}, "In a demo shop"),
+    el("a", { className: "button main", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
+    el("p", { className: "note under" }, "Bread for 50 test dollars. It takes the right price."),
+    el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
+    el("p", { className: "note under" }, "It says 50 dollars, and then tries to steal. See what your wallet does."),
+    el("h2", {}, "To a person"),
+    button("Pay a person", () => payPerson(me)),
+    el("p", { className: "note under" }, "You need their Stellar address."),
+    button("Back to my wallet", () => void home(me)));
+}
+
+function payPerson(me: Saved) {
   const to = el("input", { type: "text", id: "to", autocomplete: "off", spellcheck: false });
   const price = el("input", { type: "text", id: "price", inputMode: "decimal", autocomplete: "off" });
   const next = () => {
@@ -171,14 +221,11 @@ function pay(me: Saved) {
     const step = payPersonStep(who, n!);
     void ready(me, step, (m) => paymentEnding(step, n!, m), short(n!));
   };
-  show("Pay", el("h2", {}, "A person"), el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
+  show("Pay a person", el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
     el("label", { htmlFor: "to" }, "Their Stellar address"), to,
     el("label", { htmlFor: "price" }, "How much, in dollars?"), price,
     el("button", { type: "submit", className: "main" }, "Next: hear the ending")),
-  el("h2", {}, "A demo shop"),
-  el("a", { className: "button", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
-  el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
-  button("Back to my wallet", () => void home(me)));
+  button("Cancel", () => pay(me)));
 }
 
 async function saving(me: Saved) {
@@ -203,7 +250,7 @@ function request(me: Saved, step: Step) {
   };
   const form = el("form", { onsubmit: (e: Event) => { e.preventDefault(); next(); } },
     el("label", { htmlFor: "price" }, swap ? "How many dollars did you agree to swap?" : "What price did you agree to, in dollars?"),
-    el("p", { id: "price-help", className: "note" }, swap ? "You will hear the least you get back for them." : "The shop does not tell the wallet the price. You do."),
+    el("p", { id: "price-help", className: "note" }, swap ? "You will hear the least you get back for them." : "Type the price you agreed to in the shop. The shop cannot fill it in for you."),
     input,
     el("button", { type: "submit", className: "main" }, "Next: hear the ending"));
   show(swap ? "A shop wants to swap" : "A shop wants a payment", form, button("Cancel", () => cancelled(me)));
@@ -240,11 +287,12 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
   if (p.practice === "blocked") return p.reason ? refusedEarly(me, p) : problem(me, "The other side failed in the practice run, so nothing was sent. A person must be able to hold this test coin.");
 
   const warning = `Warning. In a practice run, this payment tried to ${p.tried}. If you approve, your wallet checks the real ending. If it is not the ending below, all of it is undone.`;
+  const odd = p.practice === "different";
   // These are the page's words, so they stay apart from the wallet contract's sentence.
   const checked = p.priced && p.practice === "same" ? "Price checked against two sources." : "";
   const closes = p.closes && p.practice === "same" ? "This closes your loan." : "";
-  const all = p.practice === "different" ? `${warning} The ending you would approve: ${p.sentence}` : `${closes} ${p.sentence} ${checked}`.trim();
-  const yes = button(p.practice === "different" ? "Approve this ending anyway" : "Approve this ending", async () => {
+  const all = odd ? `${warning} The ending you would approve: ${p.sentence}` : `${closes} ${p.sentence} ${checked}`.trim();
+  const yes = button(odd ? "Approve this ending anyway" : "Approve this ending", async () => {
     hush();
     if (performance.now() > p.staleAt) {
       announce("This request is too old. Hear it again.");
@@ -270,17 +318,17 @@ function decide(me: Saved, p: Plan, again: () => void, asked = "") {
       yes.disabled = false;
       announce(why(error));
     }
-  }, true);
-  const stay = show(p.practice === "different" ? "Be careful" : "How this will end",
-    ...(p.practice === "different" ? [el("p", { className: "alarm" }, warning), el("h2", {}, "The ending you would approve")] : []),
+  }, !odd);
+  const fix = odd ? rightAmount(me, p) : [];
+  const cancel = button("Cancel", no, odd && !fix.length);
+  const stay = show(odd ? "Be careful" : "How this will end",
+    ...(odd ? [el("p", { className: "alarm" }, ...lines(warning)), el("h2", {}, "The ending you would approve")] : []),
     ...(closes ? [el("p", {}, `${closes} That is the page's summary. Your wallet contract says:`)] : []),
-    el("p", { className: "sentence", id: "sentence" }, p.sentence),
+    el("p", { className: "sentence", id: "sentence" }, ...lines(p.sentence)),
     ...(checked ? [el("p", {}, `${checked} They are Reflector and Chainlink.`)] : []),
     button("Hear the ending", () => talk(all)),
-    ...(p.practice === "different" ? rightAmount(me, p) : []),
-    yes,
-    button("Cancel", no),
-    button("Repeat", () => talk(all)),
+    // The safe choice comes first when something is wrong.
+    ...(odd ? [...fix, cancel, yes] : [yes, cancel]),
   );
   announce(all);
 }
@@ -321,11 +369,13 @@ async function lookAgain(me: Saved, p: Plan, hash?: string) {
 /** The end of a payment: a title, the short truth, and what it means for the owner. */
 function ending(me: Saved, end: Outcome, title: string, short: string, rest: string, ...links: Node[]) {
   const text = [`${title}.`, short, rest].filter(Boolean).join(" ");
-  show(title, ...(short ? [el("p", { className: `sentence ${end}` }, short)] : []), ...(rest ? [el("p", {}, rest)] : []),
+  keep("tried", "1");
+  show(title, ...(short ? [el("p", { className: `sentence ${end}` }, short)] : []), ...(rest ? [el("p", { className: "said" }, ...lines(rest))] : []),
     ...links.filter((l) => l instanceof HTMLButtonElement),
     button("Hear this", () => talk(text)),
     ...links.filter((l) => !(l instanceof HTMLButtonElement)),
     button("Back to my wallet", () => void home(me), end !== "unknown"));
+  document.querySelector("#main h1")!.classList.add(end);
   flatLine(end === "stopped");
   announce(text);
   talkUnasked(text);
@@ -386,7 +436,7 @@ function problem(me: Saved | null, text: string) {
 // ----- start -----
 
 /** A request arrives after the #, which browsers do not send to any server. */
-/** Opened from a link to one of the two demo pages. */
+/** Opened from a link to one of the demo pages. */
 let demo: ((back: Back) => void) | null = null;
 let waitingRequest = "";
 let recoveryLink: [wallet: string, code: string] | null = null;
@@ -408,6 +458,7 @@ function takeRequest() {
   if (location.hash === "#two-wallets") demo = twoWallets;
   if (location.hash === "#thief") demo = beTheThief;
   if (location.hash === "#loan") demo = loanDemo;
+  if (location.hash === "#demos") demo = demos;
   const lost = /^#recover=(C[A-Z2-7]{55})\.([0-9a-f]{64})$/.exec(location.hash);
   const help = HELP.exec(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname);

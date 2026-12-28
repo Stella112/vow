@@ -14,8 +14,10 @@ test("one press: paid with a limit and still owed, refused when the loan must en
   const asked: string[] = [];
   page.on("request", (r) => { if (r.url().endsWith("/api/repay")) asked.push(r.postData()!); });
   await page.goto(WALLET);
-  await page.getByRole("link", { name: "A loan that is still there" }).focus();
-  await page.keyboard.press("Enter");
+  await byKey(page, "All demos", "link");
+  await heading(page, "Demos");
+  await accessible(page);
+  await byKey(page, "A loan that is still there", "link");
   await heading(page, TITLE);
   await accessible(page);
   await byKey(page, "Pay it back, twice");

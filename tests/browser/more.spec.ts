@@ -84,7 +84,7 @@ test("a balance only for earphones is never shown or said by itself", async ({ p
   await balance(page, "Your balance is only for your earphones.");
 
   // The result of a payment does not give it away either, and the receipt waits for a press.
-  await press(page, "Pay");
+  await press(page, "Pay", "Pay a person");
   await page.getByLabel("Their Stellar address").fill(config.thief);
   await page.getByLabel("How much, in dollars?").fill("5");
   await press(page, "Next: hear the ending", "Approve this ending");
@@ -111,11 +111,11 @@ test("read everything to me: the first press only says the button", async ({ pag
   const last = async () => (await spoken()).at(-1) ?? "";
   await page.goto("/");
   await page.getByLabel("Read everything to me").check();
-  await expect.poll(last).toContain("Welcome to VOW. A talking wallet. You approve how a payment must end");
+  await expect.poll(last).toContain("Pay with your eyes closed. You approve how it ends. VOW tells you how a payment will end, before you say yes.");
   await expect.poll(last).toContain("You can press: Rob them both, Create my wallet, Hear this");
   await press(page, "Create my wallet");
   await expect.poll(last).toBe("Create my wallet. Press again to do this.");
-  await heading(page, "Welcome to VOW");
+  await heading(page, "Pay with your eyes closed");
   await press(page, "Create my wallet");
   await heading(page, "Your wallet");
   await expect.poll(last).toContain("You have 500 dollars.");
@@ -173,7 +173,7 @@ test("a lost phone comes back through a trusted person's own device, not our ser
   };
   const open = async (on: Page, link: string) => { await on.goto("about:blank"); await on.goto(link); };
   const [friend, phone, stranger] = [await device(), await device(), await device()];
-  await press(friend, "Help somebody else who loses a phone");
+  await press(friend, "Share a wallet, or help somebody", "Help somebody else who loses a phone");
   await heading(friend, "Help somebody");
   await accessible(friend);
   const numbers = /numbers: ([\d ]+)\./.exec(await friend.locator("main").innerText())![1]!;
@@ -191,7 +191,7 @@ test("a lost phone comes back through a trusted person's own device, not our ser
   const tell = await page.getByLabel("The link for my trusted person").inputValue();
 
   // Somebody else's device cannot become the helper.
-  await press(stranger, "Help somebody else who loses a phone");
+  await press(stranger, "Share a wallet, or help somebody", "Help somebody else who loses a phone");
   await heading(stranger, "Help somebody");
   await open(stranger, tell);
   await expect(stranger.locator("main")).toContainText("did not choose this device");

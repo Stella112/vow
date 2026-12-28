@@ -23,11 +23,13 @@
 }
 * { box-sizing: border-box; }
 html { font: 125%/1.5 system-ui, sans-serif; background: var(--back); color: var(--ink); }
-body { max-width: 34rem; margin: 0 auto; padding: 1rem; min-height: 100vh; }
-header { border-bottom: 2px solid var(--line); margin-bottom: 1.5rem; }
+body { max-width: 34rem; margin: 0 auto; padding: 0.6rem 1rem 1rem; min-height: 100vh; }
+header { border-bottom: 2px solid var(--line); margin-bottom: 1.1rem; }
+header .note { margin-bottom: 0.2rem; }
+.top { display: flex; align-items: center; gap: 1rem; }
 .brand { font-weight: 800; font-size: 1.4rem; margin: 0; letter-spacing: 0.08em; }
 /* The sound line: it moves while VOW speaks, and lies flat when a payment is stopped. Words always say the same. */
-.line { display: block; width: 100%; max-width: 15rem; height: 1.75rem; margin: 0.1rem 0 0.4rem; fill: var(--main); }
+.line { display: block; flex: 1; min-width: 0; max-width: 11rem; height: 1.3rem; fill: var(--main); }
 .line rect { transform-box: fill-box; transform-origin: center; transition: transform 0.5s; }
 [data-line="speaking"] .line rect { animation: speak 0.5s ease-in-out infinite alternate; }
 [data-line="speaking"] .line rect:nth-child(3n) { animation-duration: 0.38s; }
@@ -37,19 +39,49 @@ header { border-bottom: 2px solid var(--line); margin-bottom: 1.5rem; }
 @keyframes speak { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .line rect { animation: none !important; transition: none; } }
 .note { margin: 0 0 0.75rem; font-size: 0.85rem; color: var(--quiet); }
-h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 1rem; }
-h2 { font-size: 1.2rem; margin: 2rem 0 0.75rem; }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 0.75rem; }
+h2 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
 h1:focus { outline: none; }
-.sentence { font-size: 1.6rem; line-height: 1.4; font-weight: 600; margin: 0 0 1.5rem; overflow-wrap: anywhere; }
+.tagline { font-size: 1.3rem; font-weight: 600; line-height: 1.3; margin: -0.4rem 0 0.75rem; }
+.sentence { font-size: 1.5rem; line-height: 1.3; font-weight: 600; margin: 0 0 1.2rem; overflow-wrap: anywhere; }
+.sentence.small { font-size: 1.2rem; }
+/* One sentence under the other. The words stay the same. */
+.sentence > span, .alarm > span, .said > span { display: block; }
+.sentence > span + span { margin-top: 0.5rem; }
+.sentence.small > span + span { margin-top: 0.3rem; }
+.balance > span:first-child { font-size: 1.8rem; font-weight: 700; }
+.balance > span + span { font-size: 1rem; margin-top: 0.2rem; }
+.simulated { font-weight: 600; margin: 1rem 0; }
 .alarm { border-left: 0.4rem solid var(--alarm); padding-left: 0.9rem; color: var(--alarm); font-weight: 600; }
-.paid { color: var(--good); }
-.stopped { color: var(--good); }
+.paid, .stopped { color: var(--good); }
+h1.paid, h1.stopped { display: flex; align-items: center; gap: 0.6rem; font-size: 2rem; }
+h1.paid::before, h1.stopped::before { content: ""; flex: none; width: 2.2rem; height: 2.2rem; background: currentColor; -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+h1.paid { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M7.5 12.5l3 3 6-6.5'/%3E%3C/svg%3E"); }
+h1.stopped { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.5l8 3v6c0 4.8-3.2 8.3-8 10-4.8-1.7-8-5.2-8-10v-6z'/%3E%3Cpath d='M8.5 12l2.5 2.5 4.5-5'/%3E%3C/svg%3E"); }
 button, .button {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.4rem; margin: 0 0 0.9rem;
   padding: 0.6rem 1rem; font: inherit; font-weight: 700; text-align: center; text-decoration: none;
   color: var(--ink); background: transparent; border: 3px solid var(--line); border-radius: 0.6rem; cursor: pointer;
 }
 button.main, .button.main { background: var(--main); border-color: var(--main); color: var(--on-main); }
+/* It only talks. */
+button.hear { min-height: 48px; padding: 0.3rem 1rem; border-width: 2px; font-weight: 600; }
+/* The way back is never the first thing to press. */
+button.back { min-height: 48px; padding: 0.3rem 0; border-color: transparent; justify-content: flex-start; font-weight: 600; text-decoration: underline; color: var(--main); }
+button.hear::before, button.back::before, .tile::before { content: ""; flex: none; width: 1.3rem; height: 1.3rem; margin-right: 0.6rem; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.hear { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z'/%3E%3Cpath d='M16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11'/%3E%3C/svg%3E"); }
+.back { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M11 6l-6 6 6 6'/%3E%3C/svg%3E"); }
+.pay { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M7.5 12h9M12.5 8l4 4-4 4'/%3E%3C/svg%3E"); }
+.day { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4M8 14h8M8 17h5'/%3E%3C/svg%3E"); }
+.save { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cellipse cx='12' cy='6' rx='7' ry='3'/%3E%3Cpath d='M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6'/%3E%3C/svg%3E"); }
+.people { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.6c1.9.9 3 2.9 3 5.4'/%3E%3C/svg%3E"); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 0.8rem; margin: 0 0 1rem; }
+button.tile { flex-direction: column; gap: 0.4rem; min-height: 6.4rem; margin: 0; line-height: 1.25; }
+button.tile::before { width: 2.2rem; height: 2.2rem; margin: 0; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 0.6rem; margin: 0 0 0.9rem; }
+.pair button { margin: 0; padding-left: 0.5rem; padding-right: 0.5rem; }
+/* A note under a button belongs to that button. */
+.note.under { margin: -0.45rem 0 1.3rem; }
 button[disabled] { opacity: 1; border-style: dashed; color: var(--quiet); background: transparent; cursor: default; }
 :focus-visible { outline: 5px solid var(--main); outline-offset: 4px; }
 button.main:focus-visible, .button.main:focus-visible { outline-color: var(--ink); }
@@ -59,12 +91,15 @@ input[type="text"], input[type="number"], select {
   color: var(--ink); background: var(--back); border: 3px solid var(--line); border-radius: 0.6rem;
 }
 select { font-size: 1rem; }
-input:disabled { border-style: dashed; color: var(--quiet); opacity: 1; }
 .hidden-step { border-top: 2px solid var(--line); padding-top: 0.75rem; }
-.check { display: flex; align-items: center; gap: 0.8rem; min-height: 3rem; }
+.voice { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); column-gap: 0.8rem; }
+.check { display: flex; align-items: center; gap: 0.8rem; min-height: max(2.6rem, 48px); }
 .check > span { min-width: 0; overflow-wrap: anywhere; }
 .check input { width: 1.8rem; height: 1.8rem; flex: none; accent-color: var(--main); }
-#status { min-height: 1.5em; font-weight: 600; }
+.voice .check { gap: 0.5rem; margin: 0; font-size: 0.8rem; line-height: 1.2; }
+.voice .check input { width: 1.4rem; height: 1.4rem; margin: 0; }
+summary { display: flex; align-items: center; min-height: 48px; font-weight: 700; color: var(--main); text-decoration: underline; cursor: pointer; }
+#status { min-height: 1.5em; margin: 0.5rem 0; font-weight: 600; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 footer nav { display: flex; flex-wrap: wrap; column-gap: 1.4rem; font-size: 0.9rem; }
 footer { border-top: 2px solid var(--line); margin-top: 1.5rem; padding-top: 0.75rem; }
@@ -75,6 +110,10 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 .book { list-style: none; padding: 0; margin: 0 0 1rem; }
 .book li { border-top: 2px solid var(--line); padding: 0.75rem 0 0; }
 .book span { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+.book li.row { display: flex; align-items: center; gap: 1rem; padding: 0.4rem 0; }
+.book .row > span { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.book .row button { width: auto; min-height: 48px; margin: 0; padding: 0.2rem 0.9rem; border-width: 2px; font-weight: 600; }
+.book .row button span { margin: -1px; }
 /* Same scam. Two wallets. */
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; margin-bottom: 1rem; }
 .card { border: 3px solid var(--line); border-radius: 0.6rem; padding: 1rem; min-width: 0; overflow-wrap: anywhere; }
@@ -86,7 +125,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 .change { font-weight: 600; position: relative; }
 .change b + .unseen + b::before { content: "\00a0\2192  "; content: "\00a0\2192  " / ""; }
 .change.big { font-size: 1.2rem; }
-.change.big b { display: inline-block; font-size: 2.2rem; line-height: 1.1; }
+.change.big b { display: inline-block; font-size: 2rem; line-height: 1.1; }
 .change .less { color: var(--alarm); }
 .card.safe .change.big b { color: var(--good); }
 .verdict { font-size: 1.2rem; font-weight: 700; }

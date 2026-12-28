@@ -118,7 +118,7 @@ async function results(limit: Try, closes: Try, back: Back) {
     button("Hear this", () => talk(text)),
     button("Try it again with a new loan", () => loanDemo(back)),
     el("h2", {}, "And closing it for good"), ...more,
-    el("p", { className: "sentence" }, SIMULATED),
+    el("p", { className: "simulated" }, SIMULATED),
     leave(back),
     el("p", { className: "note" }, "Both payments are from the same VOW wallet. The refused one was sent first, because it changes nothing. We did not test another company's wallet here."),
     el("p", { className: "note" }, "What is owed was read from Blend before and after each payment. In your own wallet, VOW would have warned you in the practice run."));

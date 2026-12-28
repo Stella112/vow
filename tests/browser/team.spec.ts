@@ -19,6 +19,8 @@ async function device(browser: Browser, at: string) {
 /** Bola makes a key, the owner accepts it and makes the wallet, Bola joins. */
 async function share(page: Page, browser: Browser, at: string) {
   const bola = await device(browser, at);
+  await press(bola, "Share a wallet, or help somebody");
+  await accessible(bola);
   await press(bola, "Share a wallet with somebody");
   await heading(bola, "Share a wallet");
   await accessible(bola);
@@ -42,7 +44,7 @@ async function share(page: Page, browser: Browser, at: string) {
 }
 
 async function askToPay(page: Page, dollars: string) {
-  await press(page, "Pay");
+  await press(page, "Pay", "Pay a person");
   await page.getByLabel("Their Stellar address").fill(config.thief);
   await page.getByLabel("How much, in dollars?").fill(dollars);
   await press(page, "Next: hear the ending");

@@ -8,7 +8,7 @@ import { askThem, helpSomebody, tellHelper } from "./helper.ts";
 import { soundsLike } from "./names.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import { hush } from "./speech.ts";
-import { announce, button, earOnly, el, hidden, keep, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { announce, button, earOnly, el, hidden, keep, lines, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import type { Change } from "./words.ts";
 
 type Back = (me: Saved | null) => void;
@@ -88,8 +88,8 @@ async function confirm(me: Saved, title: string, prepare: () => Promise<[text: s
   }, true);
   const no = () => { if (fromPartner) void answerPartner(me, fromPartner, { no: true }); again(); };
   const all = warning ? `${warning} ${text}` : text;
-  const stay = show(title, ...(warning ? [el("p", { className: "alarm" }, warning)] : []), el("p", { className: "sentence", id: "sentence" }, text),
-    button("Hear this change", () => talk(all)), yes, button("Cancel", no), button("Repeat", () => talk(all)));
+  const stay = show(title, ...(warning ? [el("p", { className: "alarm" }, warning)] : []), el("p", { className: "sentence", id: "sentence" }, ...lines(text)),
+    button("Hear this change", () => talk(all)), yes, button("Cancel", no));
   announce(all);
 }
 
@@ -134,7 +134,12 @@ export async function peopleAndApps(me: Saved, back: Back) {
   }, `Your wallet is waiting. You can make the change count after ${wait}, and you can cancel it until then.`, again, mistaken(book, c));
 
   const list = (items: [string, string][], verb: string, tag: "RemoveName" | "RemoveApp", none: string) => items.length === 0 ? el("p", {}, none)
-    : el("ul", { className: "book" }, ...items.map(([at, name]) => el("li", {}, el("span", {}, name), button(`${verb} ${name}`, change(`${verb} ${name}`, { tag, values: [at] })))));
+    : el("ul", { className: "book" }, ...items.map(([at, name]) => {
+      const it = button("", change(`${verb} ${name}`, { tag, values: [at] }));
+      // Everybody sees the name next to it. A screen reader hears it in the button.
+      it.append(verb, el("span", { className: "unseen" }, ` ${name}`));
+      return el("li", { className: "row" }, el("span", {}, name), it);
+    }));
   const pending = book.waiting.map((w) => el("li", {}, el("p", {}, w.sentence),
     ...(w.ready <= book.ledgerTime
       ? [el("p", { className: "note" }, "The wait is over."), button("Make it count", () => void send(() => sendOpen(me.wallet, me.pass, "apply", { id: w.id }), "It counts now.", again), true)]
@@ -147,14 +152,16 @@ export async function peopleAndApps(me: Saved, back: Back) {
     el("h2", {}, "People"),
     list(book.people, "Forget", "RemoveName", "You have not named anybody. A person without a name is called SOMEBODY NEW."),
     button("Add a person", () => addPerson(change, again), true),
-    el("h2", {}, "Apps and coins"),
-    list(book.apps, "Remove", "RemoveApp", "Your wallet knows no apps."),
-    ...more.map((app) => button(`Add ${app.name}`, change(`Add ${app.name}`, { tag: "AddApp", values: [app] }))),
     el("h2", {}, "This phone"),
     button("Lost phone", () => void lostPhone(me, back)),
     ...privacy(),
+    el("h2", {}, "Apps and coins"),
+    el("p", { className: "note" }, "Your wallet only deals with these. A change needs your approval, and then a wait."),
+    list(book.apps, "Remove", "RemoveApp", "Your wallet knows no apps."),
+    ...more.map((app) => button(`Add ${app.name}`, change(`Add ${app.name}`, { tag: "AddApp", values: [app] }))),
     button("Back to my wallet", () => back(me)));
-  announce(`${book.people.length} people, ${book.apps.length} apps and coins, ${book.waiting.length} waiting.`);
+  // Everybody else sees the lists.
+  announce(`${book.people.length} people, ${book.apps.length} apps and coins, ${book.waiting.length} waiting.`, true);
 }
 
 /** Who may see or hear the balance. */

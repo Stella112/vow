@@ -29,7 +29,7 @@ test.describe("two wallets", () => {
     let asked: string | null = null;
     page.on("request", (r) => { if (r.url().endsWith("/api/rob")) asked ??= r.postData(); });
     await page.goto(WALLET);
-    await heading(page, "Welcome to VOW");
+    await heading(page, "Pay with your eyes closed");
     await accessible(page);
     // One press on the very first button. Nothing to choose, nothing to type.
     await expect(page.getByRole("main").getByRole("button").first()).toHaveText("Rob them both");
@@ -100,7 +100,7 @@ test.describe("two wallets", () => {
     // With a screen reader our voice stays silent.
     await page.getByLabel("I use a screen reader").check();
     await press(page, "Now try it with your own finger");
-    await heading(page, "Welcome to VOW");
+    await heading(page, "Pay with your eyes closed");
     const before = (await heard()).length;
     await robbed(page);
     await expect(page.getByRole("status")).toHaveText(said);

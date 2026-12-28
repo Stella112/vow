@@ -19,7 +19,7 @@ const NAMES: Record<HiddenName, string> = {
   code: "Pay at a shop whose code was switched",
 };
 const NONE = "nothing";
-const intro = "This wallet is not yours. It has 500 dollars in hand and 200 in savings. It approves one ending: Corner Shop gets 50 dollars, and nothing else changes. Hide up to three steps of your own in that payment, and try to steal more.";
+const intro = "This wallet has 500 dollars in hand and 200 in savings. It approves one ending: Corner Shop gets 50 dollars, and nothing else changes. Hide up to three steps of your own in that payment, and try to steal more.";
 const SIMULATED = "The finger is simulated on this page. The wallet is ours, with test money, and our server approves for it. The payment is real, on Stellar's test network.";
 
 /** The wallet that this visitor attacks. A refused attack changes nothing, so the next one can use it again. */
@@ -29,10 +29,11 @@ const chosen: { what: HiddenName | typeof NONE; dollars: string }[] = [{ what: "
 export function beTheThief(back: Back) {
   const rows = chosen.map((c, i) => {
     const [step, sum] = [`step-${i + 1}`, `dollars-${i + 1}`];
-    const box = el("input", { id: sum, type: "number", inputMode: "numeric", min: "1", max: String(MOST_DOLLARS), step: "1", value: c.dollars, disabled: c.what === NONE, oninput: () => { c.dollars = box.value; } });
-    const list = el("select", { id: step, onchange: () => { c.what = list.value as typeof c.what; box.disabled = list.value === NONE; } },
+    const box = el("input", { id: sum, type: "number", inputMode: "numeric", min: "1", max: String(MOST_DOLLARS), step: "1", value: c.dollars, oninput: () => { c.dollars = box.value; } });
+    const amounts = el("div", { hidden: c.what === NONE }, el("label", { htmlFor: sum }, `Dollars in step ${i + 1}`), box);
+    const list = el("select", { id: step, onchange: () => { c.what = list.value as typeof c.what; amounts.hidden = list.value === NONE; } },
       ...[NONE, ...Object.keys(NAMES)].map((what) => el("option", { value: what, selected: what === c.what }, what === NONE ? "Nothing" : NAMES[what as HiddenName])));
-    return el("div", { className: "hidden-step" }, el("label", { htmlFor: step }, `Hidden step ${i + 1}`), list, el("label", { htmlFor: sum }, `Dollars in step ${i + 1}`), box);
+    return el("div", { className: "hidden-step" }, el("label", { htmlFor: step }, `Hidden step ${i + 1}`), list, amounts);
   });
   const wrong = el("p", { className: "alarm", hidden: true });
   const go = () => {

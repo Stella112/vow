@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import config from "../../shared/config.json" with { type: "json" };
-import { accessible, addPasskey, balance, heading, newWallet, press, test } from "./helpers.ts";
+import { accessible, addPasskey, balance, byKey, heading, newWallet, press, test } from "./helpers.ts";
 
 const QUICK = "http://localhost:5175/"; // waits of 20 seconds instead of days
 const ADA = config.thief; // an account that can hold the test coin
@@ -53,6 +53,7 @@ test("a person gets a name after the wait, and is paid by name", async ({ page }
   await expect(page.getByRole("button", { name: "Forget Ada" })).toBeVisible();
   await press(page, "Back to my wallet");
   await press(page, "Pay");
+  await byKey(page, "Pay a person");
   await accessible(page);
   await page.getByLabel("Their Stellar address").fill(ADA);
   await page.getByLabel("How much, in dollars?").fill("5.5");
@@ -91,7 +92,7 @@ test("a lost phone: stopped by the old phone once, then recovered", async ({ pag
   await press(phone, "Check again");
   await heading(phone, "Not your wallet's phone");
   await press(phone, "Forget this wallet on this phone");
-  await heading(phone, "Welcome to VOW");
+  await heading(phone, "Pay with your eyes closed");
 
   await ask();
   await expect(async () => {

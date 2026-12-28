@@ -53,7 +53,7 @@ export async function accessible(page: Page) {
 
 export async function newWallet(page: Page, at = "/") {
   await page.goto(at);
-  await heading(page, "Welcome to VOW");
+  await heading(page, "Pay with your eyes closed");
   await press(page, "Create my wallet");
   await heading(page, "Your wallet");
   await balance(page, "You have 500 dollars. You have 0 dollars in Demo Savings.");
