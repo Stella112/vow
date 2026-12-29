@@ -1,6 +1,6 @@
-# Status, 28 December 2026
+# Status, 29 December 2026
 
-**Online** at [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), code at [github.com/Stella112/vow](https://github.com/Stella112/vow). All the pages below are online since 28 December 2026.
+**Online** at [vow-wallet.duckdns.org](https://vow-wallet.duckdns.org), code at [github.com/Stella112/vow](https://github.com/Stella112/vow). All the pages below are online since 28 December 2026, and the simpler screens since 29 December.
 
 | Part | Status |
 |---|---|
