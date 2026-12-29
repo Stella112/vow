@@ -51,10 +51,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: object 
   node.append(...children);
   return node;
 }
-/** Blue: go on. A speaker: it only talks. An arrow: back. Every other button is a choice. */
+/** Black: go on. Pale blue with a speaker: it only talks. An arrow: back. Every other button is a choice. */
 const look = (text: string) => (/^(Hear|Repeat$|Tell me|Slower$|Stop talking$)/.test(text) ? "hear" : /^(Back|Stop watching)/.test(text) ? "back" : "");
 export const button = (text: string, click: () => void, important = false) =>
   el("button", { type: "button", className: important ? "main" : look(text), onclick: click }, text);
+/** A white card with its own small title. */
+export const group = (title: string, ...children: Child[]) => el("section", { className: "card group" }, el("h2", {}, title), ...children);
 /** One sentence under the other. Not one letter is changed. A first sentence of one word, like "Warning.", stays with the next. */
 export const lines = (text: string) => text.split(/(?<=\s\S*[.!?]) /).flatMap((s, i) => [...(i ? [" "] : []), el("span", {}, s)]);
 /** Links to the demos and the proofs, only where nobody is in the middle of something. */

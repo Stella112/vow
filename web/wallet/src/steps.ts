@@ -41,7 +41,7 @@ export function receipt(wallet: string, found: { ok: boolean; events: xdr.Diagno
   const source = found.ok ? "The right side is what your wallet contract read on Stellar in this payment."
     : "A refused payment leaves no record inside your wallet contract. This receipt is built from the failed transaction on Stellar. All of it was undone.";
   const text = `${rows.map((r) => `You approved: ${r.approved}. ${right}: ${r.broken ? "Not kept. " : ""}${r.happened}.`).join(" ").replaceAll("..", ".")} ${source}`;
-  return el("section", {}, el("h2", {}, "Receipt"),
+  return el("section", { className: "card" }, el("h2", {}, "Receipt"),
     el("table", { className: "receipt" },
       el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "What you approved"), el("th", { scope: "col" }, right))),
       el("tbody", {}, ...rows.map((r) => el("tr", { className: r.broken ? "broken" : "" }, el("th", { scope: "row" }, r.approved), el("td", {}, r.broken ? `Not kept. ${r.happened}` : r.happened))))),

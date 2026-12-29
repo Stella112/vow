@@ -8,7 +8,7 @@ import { askThem, helpSomebody, tellHelper } from "./helper.ts";
 import { soundsLike } from "./names.ts";
 import { approve, createPasskey } from "./passkey.ts";
 import { hush } from "./speech.ts";
-import { announce, button, earOnly, el, hidden, keep, lines, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
+import { announce, button, earOnly, el, group, hidden, keep, lines, now, passkeyId, saved, show, talk, talkUnasked, why, type Saved } from "./ui.ts";
 import type { Change } from "./words.ts";
 
 type Back = (me: Saved | null) => void;
@@ -148,17 +148,17 @@ export async function peopleAndApps(me: Saved, back: Back) {
   const more = KNOWN.filter((app) => !book.apps.some(([at]) => at === app.at));
 
   show("People and apps",
-    ...(pending.length ? [el("h2", {}, "Waiting"), el("ul", { className: "book" }, ...pending)] : []),
-    el("h2", {}, "People"),
-    list(book.people, "Forget", "RemoveName", "You have not named anybody. A person without a name is called SOMEBODY NEW."),
-    button("Add a person", () => addPerson(change, again), true),
-    el("h2", {}, "This phone"),
-    button("Lost phone", () => void lostPhone(me, back)),
-    ...privacy(),
-    el("h2", {}, "Apps and coins"),
-    el("p", { className: "note" }, "Your wallet only deals with these. A change needs your approval, and then a wait."),
-    list(book.apps, "Remove", "RemoveApp", "Your wallet knows no apps."),
-    ...more.map((app) => button(`Add ${app.name}`, change(`Add ${app.name}`, { tag: "AddApp", values: [app] }))),
+    ...(pending.length ? [group("Waiting", el("ul", { className: "book" }, ...pending))] : []),
+    group("People",
+      list(book.people, "Forget", "RemoveName", "You have not named anybody. A person without a name is called SOMEBODY NEW."),
+      button("Add a person", () => addPerson(change, again), true)),
+    group("This phone",
+      button("Lost phone", () => void lostPhone(me, back)),
+      ...privacy()),
+    group("Apps and coins",
+      el("p", { className: "note" }, "Your wallet only deals with these. A change needs your approval, and then a wait."),
+      list(book.apps, "Remove", "RemoveApp", "Your wallet knows no apps."),
+      ...more.map((app) => button(`Add ${app.name}`, change(`Add ${app.name}`, { tag: "AddApp", values: [app] })))),
     button("Back to my wallet", () => back(me)));
   // Everybody else sees the lists.
   announce(`${book.people.length} people, ${book.apps.length} apps and coins, ${book.waiting.length} waiting.`, true);

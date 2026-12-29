@@ -16,7 +16,7 @@ import { beTheThief } from "./thief.ts";
 import { inTime } from "../../../shared/again.ts";
 import { flatLine, hush } from "./speech.ts";
 import { receipt, seeHow } from "./steps.ts";
-import { aloud, announce, button, earOnly, el, hidden, keep, lines, load, now, passkeyId, readScreen, reader, rememberStop, saved, show, talk, talkUnasked, why, withLinks, type Saved } from "./ui.ts";
+import { aloud, announce, button, earOnly, el, group, hidden, keep, lines, load, now, passkeyId, readScreen, reader, rememberStop, saved, show, talk, talkUnasked, why, withLinks, type Saved } from "./ui.ts";
 import { amount, parseAmount } from "./words.ts";
 import type { Ending } from "../../kit/ending.ts";
 
@@ -60,43 +60,45 @@ function welcome() {
   const intro = "VOW tells you how a payment will end, before you say yes. If it ends any other way, it is cancelled.";
   const thief = "A thief attacks two wallets: an ordinary one, and VOW. The payments are real, with test money.";
   show("Pay with your eyes closed", el("p", { className: "tagline" }, "You approve how it ends."), el("p", {}, intro),
-    el("h2", {}, "1. See a thief try"),
-    el("p", { className: "note" }, `${thief} It is read aloud. With a screen reader, tick the box at the top first.`),
-    robButton(),
-    el("h2", {}, "2. Try it yourself"),
-    el("p", { className: "note" }, "You get 500 test dollars. There are no secret words to write down."),
-    ...(partner ? [el("p", {}, "This wallet will have two owners. Both must approve every payment.")] : []),
-    ...(helper ? [el("p", {}, "You chose who helps if you lose this phone.")] : []),
-    make,
-    ...(partner ? [button("Do not share it", () => { keep("partner", ""); welcome(); })] : []),
-    ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []),
+    el("div", { className: "two" },
+      group("1. See a thief try",
+        el("p", { className: "note" }, `${thief} It is read aloud. With a screen reader, tick the box at the top first.`),
+        robButton()),
+      group("2. Try it yourself",
+        el("p", { className: "note" }, "You get 500 test dollars. There are no secret words to write down."),
+        ...(partner ? [el("p", {}, "This wallet will have two owners. Both must approve every payment.")] : []),
+        ...(helper ? [el("p", {}, "You chose who helps if you lose this phone.")] : []),
+        make,
+        ...(partner ? [button("Do not share it", () => { keep("partner", ""); welcome(); })] : []),
+        ...(helper ? [button("Forget the helper I chose", () => { keep("trust", ""); welcome(); })] : []))),
     button("Hear this", () => talk(`You approve how it ends. ${intro} ${thief}`)),
     button("Share a wallet, or help somebody", withSomebody));
+  document.querySelector("#main")!.prepend(el("p", { className: "chip" }, "A talking wallet"));
   withLinks();
 }
 
 /** Two people, before there is a wallet. */
 function withSomebody() {
   show("With somebody else",
-    el("h2", {}, "One wallet for two people"),
-    el("p", { className: "note" }, "Both of you must approve every payment."),
-    button("Share a wallet with somebody", () => void joinSomebody(back)),
-    el("h2", {}, "If somebody else loses a phone"),
-    el("p", { className: "note" }, "You can help them to get their wallet back."),
-    button("Help somebody else who loses a phone", () => void helpSomebody(back)),
-    el("h2", {}, "If you lose this phone"),
-    el("p", {}, "A person you trust can help you, too. Ask for their helper link, and open it on this phone before you make your wallet. Without one, our test server plays that part."),
+    group("One wallet for two people",
+      el("p", { className: "note" }, "Both of you must approve every payment."),
+      button("Share a wallet with somebody", () => void joinSomebody(back))),
+    group("If somebody else loses a phone",
+      el("p", { className: "note" }, "You can help them to get their wallet back."),
+      button("Help somebody else who loses a phone", () => void helpSomebody(back))),
+    group("If you lose this phone",
+      el("p", {}, "A person you trust can help you, too. Ask for their helper link, and open it on this phone before you make your wallet. Without one, our test server plays that part.")),
     button("Back", () => start()));
 }
 
 /** Everything that needs no wallet. */
 function demos(back: Back) {
-  const link = (name: string, hash: string, note: string) => [el("a", { className: "button", href: hash }, name), el("p", { className: "note under" }, note)];
+  const link = (name: string, hash: string, note: string) => el("section", { className: "card go" }, el("a", { href: hash }, name), el("p", { className: "note" }, note));
   show("Demos", el("p", {}, "The payments are real, on Stellar's test network. Only the last one needs a wallet."),
-    ...link("Same scam. Two wallets.", "/#two-wallets", "One thief, an ordinary wallet and VOW. Pick one of four scams."),
-    ...link("Be the thief", "/#thief", "Write your own attack on a VOW wallet."),
-    ...link("A loan that is still there", "/#loan", "Pay a loan back. The payment works, but a little is still owed. VOW can refuse that."),
-    ...link("A tricked assistant", `${SHOPS}/assistant.html`, "A shop fools a scripted assistant. Your wallet still says how the payment ends. You need a wallet for this."),
+    link("Same scam. Two wallets.", "/#two-wallets", "One thief, an ordinary wallet and VOW. Pick one of four scams."),
+    link("Be the thief", "/#thief", "Write your own attack on a VOW wallet."),
+    link("A loan that is still there", "/#loan", "Pay a loan back. The payment works, but a little is still owed. VOW can refuse that."),
+    link("A tricked assistant", `${SHOPS}/assistant.html`, "A shop fools a scripted assistant. Your wallet still says how the payment ends. You need a wallet for this."),
     button("Back to VOW", () => back(saved())));
   withLinks();
 }
@@ -125,8 +127,8 @@ async function home(me: Saved) {
     it.classList.add("tile", icon);
     return it;
   };
-  const here = show("Your wallet", alarm, asked, words,
-    button("Hear my balance", hear),
+  const here = show("Your wallet", alarm, asked,
+    el("section", { className: "card" }, words, button("Hear my balance", hear)),
     ...(load("tried") ? [] : [el("p", {}, "New here? Press Pay, and buy bread in the demo shop.")]),
     el("div", { className: "tiles" },
       tile("Pay", "pay", () => pay(me), true),
@@ -196,14 +198,14 @@ const back = (me: Saved | null) => (me ? void home(me) : start());
 
 function pay(me: Saved) {
   show("Pay",
-    el("h2", {}, "In a demo shop"),
-    el("a", { className: "button main", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
-    el("p", { className: "note under" }, "Bread for 50 test dollars. It takes the right price."),
-    el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
-    el("p", { className: "note under" }, "It says 50 dollars, and then tries to steal. See what your wallet does."),
-    el("h2", {}, "To a person"),
-    button("Pay a person", () => payPerson(me)),
-    el("p", { className: "note under" }, "You need their Stellar address."),
+    group("In a demo shop",
+      el("a", { className: "button main", href: `${SHOPS}/honest.html` }, "Go to the honest shop"),
+      el("p", { className: "note under" }, "Bread for 50 test dollars. It takes the right price."),
+      el("a", { className: "button", href: `${SHOPS}/scam.html` }, "Go to the scam shop"),
+      el("p", { className: "note under" }, "It says 50 dollars, and then tries to steal. See what your wallet does.")),
+    group("To a person",
+      button("Pay a person", () => payPerson(me)),
+      el("p", { className: "note under" }, "You need their Stellar address.")),
     button("Back to my wallet", () => void home(me)));
 }
 

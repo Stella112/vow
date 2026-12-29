@@ -52,7 +52,7 @@ export async function clean(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
   // Only what is on the screen: a hidden link is 0 pixels tall, and nobody can press it.
-  const small = await page.locator("button, a.button, a.plain, label.check, input[type=text], input[type=number], select, summary").evaluateAll((all) => all.filter((x) => x.checkVisibility() && x.getBoundingClientRect().height < 48).map((x) => x.textContent));
+  const small = await page.locator("button, a.button, a.plain, .go a, label.check, input[type=text], input[type=number], select, summary").evaluateAll((all) => all.filter((x) => x.checkVisibility() && x.getBoundingClientRect().height < 48).map((x) => x.textContent));
   expect(small, "touch areas under 48 pixels").toEqual([]);
 }
 
