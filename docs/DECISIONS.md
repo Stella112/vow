@@ -64,6 +64,7 @@ Made on 27 and 28 December 2026.
 | A fee account is held until its transaction is in, and a lost one is sent again | Stellar's server can accept two transactions with the same number and drop one. Tried: 4 of 6 times both were "accepted" |
 | Recovery by two of three helpers is a contract and a proof, without pages | Three phones are needed to use it. The fee payer accepts no such request yet |
 | The assistant on the shops page is a script | An AI may not decide or write anything in VOW, and a script does the same thing every time |
-| Simpler screens, 29 December | The owner said the pages were very confusing, and was right. The top took 40% of a phone on every screen, eight demo links hung under every payment, and all buttons looked the same. Now one button is blue, a speaker marks what only talks, and the demos are on one page |
+| Simpler screens, 29 December | The owner said the pages were very confusing, and was right. The top took 40% of a phone on every screen, eight demo links hung under every payment, and all buttons looked the same. Now one button is filled, a speaker marks what only talks, and the demos are on one page |
 | No separate "Repeat" button when a payment is approved | "Hear the ending" says it again as often as it is pressed. "Read my day" keeps its "Repeat" |
-| "Cancel" is the blue button after a warning | The easiest press must be the safe one |
+| "Cancel" is the filled button after a warning | The easiest press must be the safe one |
+| The look follows acctual.com, 29 December | The owner chose it: a pale page, white cards, black round buttons. We took the style, and none of their pictures, logo, words or font files. Their pale grey and light blue are too weak for people who see badly, so ours are darker. The ending lies on the screen like a paper to sign |

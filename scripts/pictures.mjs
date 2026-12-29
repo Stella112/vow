@@ -12,7 +12,7 @@ try {
   await page.goto("http://localhost:5179/");
   await page.getByRole("button", { name: "Rob them both" }).click();
   await page.getByRole("heading", { level: 1, name: "One wallet was robbed" }).waitFor({ timeout: 90_000 });
-  await page.evaluate(() => { document.querySelector("header").style.border = "0"; document.activeElement.blur(); });
+  await page.evaluate(() => { document.activeElement.blur(); });
   const box = async (...selectors) => {
     const all = await Promise.all(selectors.map((s) => page.locator(s).first().boundingBox()));
     const [x, y] = [Math.min(...all.map((b) => b.x)), Math.min(...all.map((b) => b.y))];
@@ -21,7 +21,7 @@ try {
   await page.screenshot({ path: "docs/two-wallets.png", clip: await box("h1", ".two") });
   // For links in chats: the same screen in 1200 by 630, without the small print.
   await page.setViewportSize({ width: 800, height: 420 });
-  await page.addStyleTag({ content: "header .note, header .check, header svg, .change:not(.big), .card a, .card > p:first-of-type, .two ~ *, h1 + p { display: none !important; } body { max-width: 46rem; padding: 0.8rem 1.5rem; } header { margin: 0 0 0.4rem; } h1 { margin-bottom: 0.7rem; } .line { max-width: 20rem; }" });
+  await page.addStyleTag({ content: "header .note, header .check, header svg, .change:not(.big), .card a, .card > p:first-of-type, .two ~ *, h1 + p { display: none !important; } body { max-width: 46rem; padding: 0.8rem 1.5rem; } main { max-width: none; } header { margin: 0 0 0.4rem; padding: 0; background: none; box-shadow: none; } h1 { margin-bottom: 0.7rem; } .line { max-width: 20rem; }" });
   await page.evaluate(() => scrollTo(0, 0));
   const share = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   await share.setContent(`<body style="margin:0"><img width="1200" height="630" src="data:image/png;base64,${(await page.screenshot()).toString("base64")}">`);

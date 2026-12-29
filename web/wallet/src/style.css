@@ -178,7 +178,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 0.5rem; }
 .change { font-weight: 600; position: relative; }
 .change b + .unseen + b::before { content: "\00a0\2192  "; content: "\00a0\2192  " / ""; }
 .change.big { font-size: 1.2rem; }
-.change.big b { display: inline-block; font-size: 2rem; line-height: 1.1; }
+.change.big b { display: inline-block; font-size: 1.7rem; line-height: 1.1; }
 .change .less { color: var(--alarm); }
 .card.safe .change.big b { color: var(--good); }
 .verdict { font-size: 1.2rem; font-weight: 700; }
